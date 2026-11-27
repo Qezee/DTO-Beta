@@ -2683,6 +2683,12 @@
       throwAim.t = 0; hideArc();
     }
     if (!a.throwHeld) throwAim.armed = true;
+    // 2026-11-27 (Laurent): empty hands: left click punches with the left fist, right click with the right (X still alternates)
+    var fistsOn = !!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on);
+    if (fistsOn && Weapons.thrownCurrent() && !player.waterArmed) { a.punchL = !!a.fire; a.punchR = !!(a.aim && a.aimPress); }
+    else if (fistsOn && player.waterArmed && Weapons.waterHands() === 'fists') { a.punchL = !!a.waterPunchL; a.punchR = !!a.waterPunchR; }
+    else a.punchL = a.punchR = false;
+    a.waterPunchL = a.waterPunchR = false;
     if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = false; if (!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on)) a.melee = false; } // bare hands: the Shiv is on the floor (2026-11-27: F punches, Fists)
     var before = ammoTotals();
     Weapons.setPools(before); // spare ammo = the stacks in the grid
@@ -3504,8 +3510,56 @@
   // 2026-11-22 (R1300 to R1303): your legs, seen only while seated; built once per look and seat height, on the seat, turned to
   // its front (swivel seats: with you). CONFIG.playerLegs, models/player-legs.js
   var legsObj = null, legsKey = '';
+  // 2026-11-27 (Laurent: "add the legs to the character even when not sitting down, particularly for the leech interaction"):
+  // standing legs (CONFIG.playerLegs.stand, PlayerLegs.buildStanding). The feet are planted while they carry you: the stride's phase
+  // runs on the distance you really moved (turning on the spot shuffles them), each foot is solved onto its spot (PlayerLegs.solve),
+  // and the hips drop when a foot would not reach. A leg a Leech holds barely steps. Hidden while seated, swimming, climbing or dead.
+  var standObj = null, standKey = '', gaitL = { ph: 0, amp: 0, S: 0.3, dir: { f: 1, s: 0 }, x: null, z: null, yaw: 0, t: 0, H: null, c: 0 };
+  function legsStand(hide) {
+    var L = CONFIG.playerLegs, D = L && L.stand, now = performance.now() / 1000, dt = gaitL.t ? Math.min(0.1, now - gaitL.t) : 0;
+    gaitL.t = now;
+    var show = !hide && !!(D && D.on && L.on && scene && typeof PlayerLegs !== 'undefined' && PlayerLegs.buildStanding) && !player.seat &&
+      !player.swimming && !player.climbing && !player.pull && player.hp > 0 && (state === 'playing' || state === 'walk' || state === 'hub');
+    if (!show) { if (standObj) standObj.visible = false; gaitL.x = null; return; }
+    var key = PlayerLegs.lookOf(L.look);
+    if (!standObj || standKey !== key) { if (standObj) scene.remove(standObj); standObj = PlayerLegs.buildStanding(L.look); standKey = key; scene.add(standObj); }
+    var d = standObj.userData.dims, P = standObj.userData.parts, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    // how far you moved this frame, and which way (in your own frame: forward, right)
+    var mx = gaitL.x == null ? 0 : player.x - gaitL.x, mz = gaitL.z == null ? 0 : player.z - gaitL.z, moved = Math.hypot(mx, mz);
+    if (moved > 1) { moved = 0; mx = mz = 0; } // a teleport or a floor crossing
+    var dyaw = gaitL.x == null ? 0 : Math.atan2(Math.sin(player.yaw - gaitL.yaw), Math.cos(player.yaw - gaitL.yaw));
+    gaitL.x = player.x; gaitL.z = player.z; gaitL.yaw = player.yaw;
+    var ground = !!player.onGround, step = ground ? moved + Math.abs(dyaw) * D.turn : 0, v = dt > 0 ? moved / dt : 0;
+    if (moved > 1e-4) { var f0 = (mx * fx + mz * fz) / moved, s0 = (mx * rx + mz * rz) / moved; gaitL.dir.f += (f0 - gaitL.dir.f) * Math.min(1, dt * 12); gaitL.dir.s += (s0 - gaitL.dir.s) * Math.min(1, dt * 12); }
+    else if (step > 1e-4) { gaitL.dir.f += (1 - gaitL.dir.f) * Math.min(1, dt * 6); gaitL.dir.s *= Math.max(0, 1 - dt * 6); } // turning: shuffle forward and back
+    var want = ground && step / Math.max(dt, 1e-3) > 0.15 ? 1 : 0;
+    gaitL.amp += (want - gaitL.amp) * Math.min(1, dt * D.blend);
+    gaitL.S += (Math.min(D.stride.max, D.stride.min + D.stride.perMs * v) - gaitL.S) * Math.min(1, dt * 4);
+    gaitL.ph = (gaitL.ph + Math.PI * step / (2 * gaitL.S)) % (Math.PI * 2);
+    if (gaitL.amp < 0.02 && want === 0) gaitL.ph = 0; // settled: both feet down together
+    var dn = Math.hypot(gaitL.dir.f, gaitL.dir.s) || 1, df = gaitL.dir.f / dn, ds = gaitL.dir.s / dn;
+    gaitL.c += ((player.crouchAmt || 0) - gaitL.c) * Math.min(1, dt * 12);
+    var held = {}; if (typeof Leeches !== 'undefined') Leeches.all().forEach(function (l) { if (l.s.prey === 'player' && (l.s.state === 'grab' || l.s.state === 'coiled')) held[l.s.leg] = true; });
+    var feet = ['L', 'R'].map(function (n, i) {
+      var ps = (gaitL.ph + (i ? Math.PI : 0)) % (Math.PI * 2), u, lift;
+      if (ps < Math.PI) { u = gaitL.S * (1 - 2 * ps / Math.PI); lift = 0; }                                // planted, sliding back under you
+      else { var t = (ps - Math.PI) / Math.PI, sm = t * t * (3 - 2 * t); u = gaitL.S * (2 * sm - 1); lift = D.lift * Math.sin(Math.PI * t); } // swinging forward
+      var k = gaitL.amp * (held[n] ? D.leeched : 1);
+      u *= k; lift *= k;
+      if (!ground) { lift = D.air.lift; u = D.air.fwd * (i ? -1 : 1); }
+      return { n: n, z: u * df, x: -u * ds, y: lift, toe: lift > 0 ? 0.25 * lift / D.lift : 0 }; // local +x is your left
+    });
+    var H = d.H0 - gaitL.c * D.crouch, reach = d.L1 + d.L2 - 0.004;
+    feet.forEach(function (f) { if (f.y === 0) { var hz = Math.hypot(f.z, f.x); H = Math.min(H, d.AY + Math.sqrt(Math.max(0, reach * reach - hz * hz))); } });
+    gaitL.H = gaitL.H == null ? H : gaitL.H + (H - gaitL.H) * Math.min(1, dt * 20);
+    P.pelvis.position.y = gaitL.H;
+    feet.forEach(function (f) { PlayerLegs.solve({ hip: P['hip' + f.n], knee: P['knee' + f.n], ankle: P['ankle' + f.n] }, d, gaitL.H, f.x, f.y, f.z, f.toe); });
+    standObj.position.set(player.x - fx * D.back, player.y, player.z - fz * D.back);
+    standObj.rotation.y = player.yaw + Math.PI; standObj.visible = true;
+  }
   function legsUpdate() {
     var L = CONFIG.playerLegs, st = player.seat, f = st ? Math.min(1, st.t / CONFIG.seats.blend) : 0;
+    legsStand(false);
     var show = !!(L && L.on && st && scene && typeof PlayerLegs !== 'undefined') && (st.phase === 'sit' || (st.phase === 'down' ? f >= L.showAt : f < L.showAt));
     if (!show) { if (legsObj) legsObj.visible = false; return; }
     var key = PlayerLegs.lookOf(L.look) + ':' + st.kind.seatH;
@@ -3530,6 +3584,7 @@
   function eyePos() { return Player.headAt(player); }
 
   function render() {
+    if (standObj && (state === 'dead' || state === 'closing' || state === 'menu')) standObj.visible = false; // 2026-11-27: no standing legs once dead or out of the run (a pause keeps them)
     var sink = state === 'dead' ? Math.min(1, deadT / 0.8) : 0, bo = biteOffset();
     var gk = state === 'playing' ? Weapons.viewShake() : { pitch: 0, yaw: 0, roll: 0, push: 0 }; // R371: the screen kick of each shot
     var bx = Math.sin(player.yaw) * gk.push, bz = Math.cos(player.yaw) * gk.push;            // shoved back along the view

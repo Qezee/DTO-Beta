@@ -7,7 +7,7 @@ var Input = (function () {
   var ctx = { menu: false, target: '' }, fake = null, padCrouch = false;
   var xT = 0, xDone = true, xMenu = false, bT = 0, dT = 0, dDone = true, nav = { dir: '', t: 0, next: 0 };
   var forced = null; // used by automated tests: an object of actions to force
-  var mouse = {}, clicked = false; // clicked: a left click since the last poll (catches very fast clicks)
+  var mouse = {}, clicked = false, aimPrev = false; // clicked: a left click since the last poll (catches very fast clicks)
   var wheel = 0;
   var rT = -1, rDone = false, vT = -1, vDone = false, xPend = -1; // 2026-11-18 (R743, R748): R held, View held, time since a lone X press
   var l3T = -1, l3Hold = false; // R955: s since the last L3 press (-1 none), and the toggle press still held
@@ -217,6 +217,7 @@ var Input = (function () {
     var len = Math.sqrt(a.moveX * a.moveX + a.moveZ * a.moveZ);
     if (len > 1) { a.moveX /= len; a.moveZ /= len; }
 
+    a.aimPress = a.aim && !aimPrev; aimPrev = a.aim; // 2026-11-27 (Laurent): a right click (or LT) press, for the right fist
     if (forced) for (var k in forced) a[k] = forced[k];
     prevKeys = {}; for (var k2 in keys) prevKeys[k2] = keys[k2];
     return a;

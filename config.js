@@ -2834,6 +2834,9 @@ var CONFIG = {
   },
 
   inventory: {
+    // 2026-11-27 (Laurent): splitting a stack in the stash (invui.js): shift-drag takes `share` off at once (a shift-click is still the
+    // quick move), alt-drag asks how many when you let go (1 to the whole stack, `share` filled in)
+    split: { on: true, share: 0.5 }, // [CLAUDE] share: half (rounded down, at least 1; the bigger part stays)
     // 2026-11-21 (Laurent, R1033 B): the item Dossier (dossier.js). Double-click an item anywhere in the inventory screen (stash, grids,
     // slots) or press the left stick on it: a panel slides in from the right with the turning model, stats and a description.
     // Right-click does what double-click did before (use, equip, open a case, stash to inventory); R1035, R1036.
@@ -6525,6 +6528,23 @@ var CONFIG = {
     look: 'C',               // R1304 (Laurent 2026-11-22): C, bloused into tall boots ('A' work trousers, 'B' coverall and mag boots)
     showAt: 0.5,             // shown once the sit-down glide is this far along, hidden at the same point standing up
     back: 0.04,              // m the hips sit behind the seat spot (the legs start under you, not in front)
+    // 2026-11-27 (Laurent: "add the legs to the character even when not sitting down, particularly for the leech interaction"):
+    // standing legs, same look, jointed and walked with a planted-foot step (models/player-legs.js buildStanding, game.js legsStand).
+    // Not shown while seated (the seated legs), swimming, climbing or pulling up, or dead. [CLAUDE: every number]
+    stand: {
+      on: true,
+      thigh: 0.44, shin: 0.42, ankle: 0.11, // m: hip to knee, knee to ankle, ankle over the floor
+      bend: 0.01,            // m the knees are soft at rest (the hip this much under a straight leg)
+      side: 0.12,            // m each hip from the middle (= CONFIG.leeches.game.legSide, where a Leech wraps)
+      back: 0.16,            // m the hips sit behind the eye, so looking down shows your feet in front of you
+      stride: { min: 0.22, perMs: 0.07, max: 0.5 }, // m half a stride: min + perMs x speed (m/s), at most max
+      lift: 0.11,            // m a swinging foot rises
+      turn: 0.18,            // m of stepping per radian turned on the spot (the feet shuffle round)
+      crouch: 0.36,          // m the hips drop fully crouched (the knees bend forward)
+      air: { lift: 0.12, fwd: 0.06 }, // feet tucked while off the floor
+      blend: 8,              // 1/s: how fast the stride starts and settles
+      leeched: 0             // a leg a Leech holds stays planted where it wraps (it drags)
+    },
     colours: {
       trouser: 0x4a4d48,     // the sleeve colour
       pocket: 0x3f423d, panel: 0x1f1f1d, pad: 0x1c1d1e, strap: 0x141414, shell: 0x363a36,

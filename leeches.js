@@ -95,7 +95,10 @@ var Leeches = (function () {
   }
   function bodies(ctx) {
     var out = [], pl = ctx.player;
-    if (pl && pl.hp > 0) out.push({ key: 'player', x: pl.x, z: pl.z, y: pl.y || 0, yaw: pl.yaw, legs: legsOf(pl.x, pl.z, pl.yaw), ref: pl, eye: Player.eyeHeight(pl) });
+    if (pl && pl.hp > 0) { // 2026-11-27: your standing legs are CONFIG.playerLegs.stand.back behind your eye; the Leech wraps the shin you see
+      var SB = CONFIG.playerLegs && CONFIG.playerLegs.stand, bk = SB && SB.on && !pl.seat ? SB.back : 0, lx = pl.x + Math.sin(pl.yaw) * bk, lz = pl.z + Math.cos(pl.yaw) * bk;
+      out.push({ key: 'player', x: pl.x, z: pl.z, y: pl.y || 0, yaw: pl.yaw, legs: legsOf(lx, lz, pl.yaw), ref: pl, eye: Player.eyeHeight(pl) });
+    }
     (ctx.pirates || []).forEach(function (p) {
       if (p.hp > 0) out.push({ key: 'pirate' + p.id, x: p.x, z: p.z, y: p.y || 0, yaw: p.yaw || 0, legs: legsOf(p.x, p.z, p.yaw || 0), ref: p, eye: 1.5, pirate: true });
     });
@@ -186,7 +189,9 @@ var Leeches = (function () {
     var leg = b.legs[s.leg], dx = (l.trail[0] || s).x - leg.x, dz = (l.trail[0] || s).z - leg.z;
     var th = Math.atan2(dz, dx), hx = Math.sin(s.heading), hz = Math.cos(s.heading);
     var hand = (-Math.sin(th) * hx + Math.cos(th) * hz) >= 0 ? 1 : -1;
-    var m = l.model, fit = LeechAnim.wrapFit(m, C().anim.shin), y = LeechAnim.centreHeight(m, l.flood.depth);
+    // 2026-11-27 (Laurent: "Leech was invisible and unkillable" in The RIG's Pantry, sunk 3.2 m): the wrap is placed at the body's
+    // feet (b.y, in pose), so its height is the water over those feet; it was the surface's own height, counted twice in a sunk room
+    var m = l.model, fit = LeechAnim.wrapFit(m, C().anim.shin), y = LeechAnim.centreHeight(m, l.flood.depth - (b.y || 0));
     l.wrap = LeechAnim.wrapPath(V(0, 0, 0), { r: fit.r, pitch: fit.pitch, turns: C().anim.wrapTurns, y: y, hand: hand, at: th, runIn: m.userData.length + 0.3 });
     l.wrap.yaw0 = b.yaw; l.wrap.t = 0;
   }
@@ -289,10 +294,11 @@ var Leeches = (function () {
     var f = Hazards.floodUnder(player); if (!f) return null;
     var taken = holdingPlayer().map(function (l) { return l.s.leg; }), leg = taken.indexOf('L') < 0 ? 'L' : taken.indexOf('R') < 0 ? 'R' : null;
     if (!leg) return null;
-    var lg = legsOf(player.x, player.z, player.yaw)[leg], fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    var SB = CONFIG.playerLegs && CONFIG.playerLegs.stand, bk = SB && SB.on ? SB.back : 0, bx0 = player.x + Math.sin(player.yaw) * bk, bz0 = player.z + Math.cos(player.yaw) * bk;
+    var lg = legsOf(bx0, bz0, player.yaw)[leg], fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
     var l = make(f, lg.x + fx * 0.4, lg.z + fz * 0.4, Math.atan2(-fx, -fz));
     l.s.state = 'grab'; l.s.t = 0; l.s.prey = 'player'; l.s.leg = leg; l.s.x = lg.x; l.s.z = lg.z;
-    startWrap(l, [{ key: 'player', x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, legs: legsOf(player.x, player.z, player.yaw) }]);
+    startWrap(l, [{ key: 'player', x: player.x, z: player.z, y: player.y || 0, yaw: player.yaw, legs: legsOf(bx0, bz0, player.yaw) }]);
     return l;
   }
   function skipRoll() { sp.t = C().rules.spawn.every; }

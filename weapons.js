@@ -25,7 +25,7 @@ var Weapons = (function () {
   // 2026-11-12: the off-hand Shiv strike (F with a gun and a Shiv in the other slot): its rig, elapsed s (-1 = none), length
   var offRig = null, offT = -1, offTime = 0;
   // 2026-11-27 (Laurent): fists, empty hands' melee (src/anim/fists.js): the two rigs, elapsed s (-1 = none), length, which fist (0 right, 1 left)
-  var fistRigs = null, fistT = -1, fistTime = 0, fistSide = 1;
+  var fistRigs = null, fistT = -1, fistTime = 0, fistSide = 1, fistWant = -1; // fistWant: the fist a click asked for (0 right click, 1 left click, -1 X: alternate)
   // 2026-11-18 (R747, R748): the ammo check in progress (t < 0: none); label = the word on the weapon (Plasma and Fuel guns)
   var chk = { t: -1, id: '', told: false, word: '', onGun: false }, chkLabel = null;
   var mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
@@ -1678,8 +1678,11 @@ var Weapons = (function () {
     var fistU = fistT >= 0 ? fistT / fistTime : -1;
     var isMelee = mode === 'melee' && !leftOnly && !fists;
     // R80 for bare melee: an F press in the last bufferWindow s of the cooldown is kept and swings as soon as it's over
-    if (!isMelee && a.melee && CONFIG.melee.buffer && meleeCd > 0 && meleeCd <= CONFIG.melee.bufferWindow + 1e-9) bareBuffered = true;
-    var bareStart = !isMelee && (a.melee || bareBuffered) && meleeCd <= 0 && w.reloading <= 0 && switchT <= 0;
+    // 2026-11-27 (Laurent): with fists, left click punches with the left fist and right click with the right; X alternates
+    var punchAsk = fists && (a.punchL || a.punchR), meleeAsk = a.melee || punchAsk;
+    if (punchAsk) fistWant = a.punchL ? 1 : 0; else if (a.melee) fistWant = -1;
+    if (!isMelee && meleeAsk && CONFIG.melee.buffer && meleeCd > 0 && meleeCd <= CONFIG.melee.bufferWindow + 1e-9) bareBuffered = true;
+    var bareStart = !isMelee && (meleeAsk || bareBuffered) && meleeCd <= 0 && w.reloading <= 0 && switchT <= 0;
     if (isMelee) updateMelee(dt, a, s, ctx); // a melee weapon in hand: left click / F = primary, right click = secondary
     else if (bareStart && MeleeRules.offhandShiv(cfg, slots, cur, leftOnly) >= 0 && offRig) {
       // 2026-11-12 (Laurent): a Shiv in the other slot: the left hand stabs with it, with the Shiv's own numbers
@@ -1700,7 +1703,7 @@ var Weapons = (function () {
       // 2026-11-12: a pistol is raised first and the hit lands as it comes down (bash.pistol.hitAt); otherwise at once
       if (fists) { // a punch: the fist comes up, is drawn back and drives in; the hit lands at fists.hitAt
         var FC = CONFIG.anim.viewmodel.fists;
-        fistTime = swingTime; fistT = 0; fistU = 0; swing = 0; fistSide = FC.alternate ? 1 - fistSide : 0;
+        fistTime = swingTime; fistT = 0; fistU = 0; swing = 0; fistSide = fistWant >= 0 ? fistWant : FC.alternate ? 1 - fistSide : 0; fistWant = -1;
         bareHit = { t: FC.hitAt * swingTime, slot: cur, fist: true, side: fistSide };
         bareWhoosh = FC.path[1].u * swingTime; // as the fist leaves the chin
       } else {

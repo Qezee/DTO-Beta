@@ -96,5 +96,85 @@ var PlayerLegs = (function () {
     m.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
     g.add(m); g.userData.tris = K().tris(m); return g;
   }
-  return { build: build, looks: Object.keys(LOOKS), lookOf: lookOf };
+
+  // ---- Standing legs (2026-11-27, Laurent: "add the legs to the character even when not sitting down, particularly for the
+  // leech interaction"). The same three looks, in a jointed rig: pelvis > hipL / hipR > kneeL / kneeR > ankleL / ankleR.
+  // Origin on the floor under the hips; +z forward, +x the player's left (as the seated legs, turned the same way by game.js).
+  // Each pivot is at its joint; the thigh and shin hang straight down (-y) at rest, the foot points along +z.
+  // PlayerLegs.buildStanding(look) -> THREE.Group, userData.parts = the pivots, userData.dims = { L1, L2, AY, H0, side }
+  function buildStanding(look) {
+    var D = CONFIG.playerLegs.stand, L1 = D.thigh, L2 = D.shin, AY = D.ankle, H0 = L1 + L2 + AY - D.bend, W = D.side;
+    var lk = lookOf(look), b = K().builder();
+    b.pivot('pelvis', 'root', [0, H0, 0]);
+    var col = C('trouser'), wide = lk !== 'A', e = wide ? 0.008 : 0;
+    // the hips only: a low rounded seat of trouser joining the thighs (there is no body above; looking down you see the legs, not a waist)
+    b.add('pelvis', 'cloth', col, ball(0.17, 12), [0, 0.0, -0.015], null, { scale: [1.0, 0.42, 0.6] });
+    [1, -1].forEach(function (s) {
+      var n = s > 0 ? 'L' : 'R', hip = 'hip' + n, knee = 'knee' + n, ank = 'ankle' + n;
+      b.pivot(hip, 'pelvis', [s * W, 0, 0]); b.pivot(knee, hip, [0, -L1, 0]); b.pivot(ank, knee, [0, -L2, 0]);
+      // trousers: thigh, knee, shin, calf
+      b.add(hip, 'cloth', col, taperY(0.066 + e, 0.09 + e, L1 + 0.04), [0, -L1 / 2 + 0.02, 0]);
+      b.add(knee, 'cloth', col, ball(0.066 + e), [0, 0, 0.004], null, { scale: [1, 1.05, 1.1] });
+      b.add(knee, 'cloth', col, taperY(0.05 + e, 0.062 + e, L2), [0, -L2 / 2, 0]);
+      b.add(knee, 'cloth', col, ball(0.058 + e), [0, -L2 * 0.3, -0.018], null, { scale: [1, 1.9, 1] });
+      var ay = -L2; // the ankle, in the knee's space
+      if (lk === 'A') {
+        b.add(hip, 'cloth', C('pocket'), bx(0.02, 0.16, 0.1, 0.008), [s * 0.083, -0.17, 0]);                        // cargo pocket
+        b.add(hip, 'cloth', C('pocket'), bx(0.024, 0.03, 0.11, 0.006), [s * 0.084, -0.09, 0]);                       // its flap
+        b.add(knee, 'polymer', C('pad'), bx(0.12, 0.15, 0.045, 0.02), [0, -0.01, 0.066], [-0.1, 0, 0]);             // knee pad
+        b.add(knee, 'polymer', C('strap'), taperY(0.066, 0.066, 0.022, 12), [0, -0.075, 0]);
+        b.add(knee, 'glove', C('boot'), taperY(0.06, 0.058, 0.14, 12), [0, ay + 0.03, 0]);                          // boot shaft
+      } else if (lk === 'B') {
+        b.add(knee, 'cloth', C('panel'), bx(0.13, 0.16, 0.03, 0.014), [0, -0.015, 0.066], [-0.08, 0, 0]);
+        b.add(knee, 'cloth', C('panel'), bx(0.09, L2 * 0.5, 0.016, 0.006), [0, -L2 * 0.5, 0.062]);
+        b.add(hip, 'cloth', C('panel'), bx(0.012, L1 * 0.85, 0.02), [s * 0.085, -L1 / 2, 0]);                       // seam welt
+        b.add(knee, 'paint', C('magBoot'), taperY(0.072, 0.068, 0.16, 12), [0, ay + 0.04, 0]);
+        b.add(knee, 'steel', C('steel'), cylY(0.078, 0.03, 10), [0, ay + 0.12, 0]);                                  // ankle ring
+      } else {
+        var top = L2 * 0.55;
+        b.add(knee, 'cloth', col, ball(0.074), [0, ay + top + 0.025, 0.002], null, { scale: [1, 0.6, 1] });         // blousing
+        b.add(knee, 'paint', C('shell'), ball(0.075, 12), [0, -0.005, 0.025], [-0.15, 0, 0], { scale: [0.85, 1.05, 0.7] }); // knee cap
+        b.add(knee, 'polymer', C('strap'), taperY(0.066, 0.066, 0.02, 12), [0, -0.075, 0]);
+        b.add(knee, 'glove', C('boot'), taperY(0.06, 0.064, top + 0.03, 12), [0, ay + top / 2, 0.002]);            // tall boot shaft
+        [0.35, 0.75].forEach(function (k) {
+          var y = ay + top * k;
+          b.add(knee, 'polymer', C('strap'), taperY(0.067, 0.067, 0.02, 12), [0, y, 0.002]);
+          b.add(knee, 'steel', C('steel'), bx(0.024, 0.028, 0.012, 0.004), [s * 0.045, y, 0.049], [0, s * 0.7, 0]);  // buckle
+        });
+      }
+      // the foot, in the ankle's space: the floor is AY below, the heel a little behind the ankle
+      var big = lk === 'B', Lf = big ? 0.31 : 0.29, h = big ? 0.11 : 0.1, z0 = -0.08, zc = z0 + Lf / 2, fl = -AY;
+      var kind = big ? 'paint' : 'glove', bc = big ? C('magBoot') : C('boot');
+      b.add(ank, kind, bc, bx(0.11, h, Lf, 0.03), [0, fl + 0.035 + h / 2, zc]);
+      b.add(ank, kind, bc, bx(0.1, h * 0.75, 0.08, 0.035), [0, fl + 0.035 + h * 0.37, z0 + Lf - 0.03]);
+      b.add(ank, 'polymer', C('sole'), bx(0.12, 0.035, Lf + 0.02, 0.008), [0, fl + 0.0175, zc + 0.005]);
+      b.add(ank, 'polymer', C('sole'), bx(0.122, 0.012, Lf * 0.3, 0.004), [0, fl + 0.04, z0 + 0.05]);
+      if (lk === 'A') b.add(ank, 'polymer', C('strap'), bx(0.06, 0.012, 0.14), [0, fl + 0.14, z0 + 0.12], [-0.35, 0, 0]);
+      if (lk === 'B') {
+        b.add(ank, 'steel', C('steel'), bx(0.135, 0.03, Lf + 0.03, 0.008), [0, fl + 0.015, zc + 0.005]);
+        b.add(ank, 'steel', C('steel'), bx(0.1, 0.045, 0.03, 0.01), [0, fl + 0.075, z0 + Lf + 0.002]);
+      }
+      if (lk === 'C') b.add(ank, 'steel', C('steel'), bx(0.104, 0.06, 0.06, 0.02), [0, fl + 0.07, z0 + Lf - 0.025]);
+    });
+    var g = b.build('standLegs:' + lk);
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
+    g.userData.dims = { L1: L1, L2: L2, AY: AY, H0: H0, side: W };
+    g.userData.tris = K().tris(g);
+    return g;
+  }
+
+  // Two-bone leg (sagittal plane, plus a hip roll for a sideways foot): the hip at height H over the floor, the ankle wanted at
+  // (x side, y lift over its rest height, z forward) from under the hip. Sets the hip, knee and ankle turns; the foot stays level.
+  function solve(P, d, H, x, y, z, toe) {
+    var L1 = d.L1, L2 = d.L2, dy = Math.max(0.05, H - (d.AY + y)), dz = z;
+    var Dm = Math.min(L1 + L2 - 1e-3, Math.max(0.12, Math.hypot(dz, dy)));
+    var beta = Math.atan2(dz, dy);
+    var ca = (L1 * L1 + Dm * Dm - L2 * L2) / (2 * L1 * Dm), cg = (L1 * L1 + L2 * L2 - Dm * Dm) / (2 * L1 * L2);
+    var alpha = Math.acos(Math.max(-1, Math.min(1, ca))), gam = Math.PI - Math.acos(Math.max(-1, Math.min(1, cg)));
+    P.hip.rotation.set(-(beta + alpha), 0, Math.atan2(x, dy));
+    P.knee.rotation.set(gam, 0, 0);
+    P.ankle.rotation.set(beta + alpha - gam - (toe || 0), 0, -Math.atan2(x, dy));
+  }
+
+  return { build: build, buildStanding: buildStanding, solve: solve, looks: Object.keys(LOOKS), lookOf: lookOf };
 })();

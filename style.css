@@ -163,6 +163,15 @@ table.stats td:last-child { color: var(--txt); text-align: right; }
 /* 2026-11-11: hidden items in a container being searched: grey, slightly transparent, real shape */
 .item.ghost { background: rgba(120, 124, 126, 0.32); border: 1px solid rgba(170, 174, 176, 0.45); color: rgba(220, 220, 220, 0.55); cursor: default; pointer-events: none; }
 .item.ghost i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); width: 0; }
+/* 2026-11-27: the stash split's how-many box (invui.js splitAskShow) */
+#invSplitAsk { position: fixed; z-index: 80; width: 200px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--amber); color: var(--txt); font-size: 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.7); }
+#invSplitAsk .t { letter-spacing: 2px; margin-bottom: 8px; color: var(--amber); }
+#invSplitAsk input[type=range] { width: 100%; accent-color: var(--amber); }
+#invSplitAsk .r { display: flex; align-items: center; gap: 6px; margin: 6px 0 8px; }
+#invSplitAsk input[type=number] { width: 64px; background: rgba(0,0,0,0.5); color: var(--txt); border: 1px solid var(--amber-dim); font: inherit; padding: 2px 4px; }
+#invSplitAsk .b { display: flex; gap: 8px; }
+#invSplitAsk button { flex: 1; margin: 0; padding: 4px 0; }
+#invSplitAsk button:hover { border-color: var(--amber); color: var(--amber); }
 #invGhost { position: fixed; z-index: 70; /* 2026-11-22: above the Dossier (z 60) */ pointer-events: none; opacity: 0.85; }
 #hpTags { color: #9fd0ff; letter-spacing: 1px; margin-left: 6px; }
 #hp .bar.extra { background: #5aa8ff; }

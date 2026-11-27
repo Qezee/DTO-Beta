@@ -1158,7 +1158,104 @@ var InvUI = (function () {
     try { fn(); } finally { held = Sfx.unhush(); }
     if (spotOf(it) !== was && held.indexOf('thunk') < 0) Sfx.item('move', it); else Sfx.replay(held);
   }
+  // 2026-11-27 (Laurent): splitting a stack in the stash. Shift-drag takes half off (CONFIG.inventory.split.share, the bigger part
+  // stays; a shift-click without moving is still the quick move); alt-drag carries the stack and asks how many when it is dropped.
+  // The part split off goes to the first free stash spot and is dragged (or dropped) from there like any stash item; a drop that
+  // goes nowhere puts it back on the stack it came from (splitEnd).
+  var splitPend = null, splitAsk = null; // splitPend: a shift press on a stack, waiting to see if it drags; splitAsk: the how-many box up
+  // 2026-11-27 (Laurent: "Yes, everywhere"): every grid of the inventory screen (your grid, the worn bag, an open case, the stash) and
+  // an open container's list. splitGrid: the grid an item from there sits in (null for a container: a list, no spots)
+  function splitGrid(from) { return from === 'inv' ? inv : from === 'worn' ? wg() : from === 'case' ? (cs && cs.inner) : from === 'stash' ? st : null; }
+  function splitHas(it, from) { var g = from === 'box' ? box : splitGrid(from); return !!g && g.items.indexOf(it) >= 0; }
+  function splitOk(it, from) {
+    var SP = CONFIG.inventory.split || {};
+    return SP.on !== false && ['inv', 'worn', 'case', 'stash', 'box'].indexOf(from) >= 0 && splitHas(it, from) && !!InvRules.stackKey(it) && it.count > 1;
+  }
+  function plainEv(e) { return { button: 0, clientX: e.clientX, clientY: e.clientY, shiftKey: false, altKey: false, preventDefault: function () {} }; }
+  // n off stack it, as a new stack in the first free spot of the same grid (in a container: put in with the others); returns the part, or null (no room)
+  function splitOff(it, n, from) {
+    var part = Object.assign({}, it, { uid: LootRules.newUid(), count: n, x: -1, y: -1 });
+    if (from === 'box') { it.count -= n; Loot.put(box, part); part._splitAt = { from: it, box: true }; return part; }
+    var g = splitGrid(from), spot = g && InvRules.findSpot(g, part);
+    if (!spot) { toast(from === 'stash' ? 'STASH FULL' : 'NO ROOM TO SPLIT'); deny(); return null; }
+    it.count -= n;
+    InvRules.place(g, part, spot.x, spot.y, spot.rot);
+    part._splitAt = { from: it, x: spot.x, y: spot.y };
+    return part;
+  }
+  function splitUndo(part, from) { var src = part._splitAt.from; src.count += part.count; if (from === 'box') Loot.take(box, part); else InvRules.remove(splitGrid(from), part); }
+  function splitHalf(e, it, from) {
+    var n = Math.max(1, Math.floor(it.count * ((CONFIG.inventory.split || {}).share || 0.5)));
+    var part = splitOff(it, n, from); if (!part) return;
+    startDragRun(plainEv(e), part, from);
+    if (drag && drag.item === part) { drag.split = part._splitAt; drag.moved = true; }
+    else splitUndo(part, from);
+    delete part._splitAt;
+    render();
+  }
+  // The alt-drag dropped: ask how many (1 .. the whole stack), then drop that many where it was let go
+  function splitAskShow(d, e) {
+    var it = d.item, from = d.from, at = { clientX: e.clientX, clientY: e.clientY }, rot = d.rot;
+    var box = document.createElement('div'); box.id = 'invSplitAsk';
+    var def = Math.max(1, Math.floor(it.count * ((CONFIG.inventory.split || {}).share || 0.5)));
+    box.innerHTML = '<div class="t">SPLIT HOW MANY?</div><input type="range" min="1" max="' + it.count + '" value="' + def + '">' +
+      '<div class="r"><input type="number" min="1" max="' + it.count + '" value="' + def + '"><span>/ ' + it.count + '</span></div>' +
+      '<div class="b"><button data-k="ok">OK</button><button data-k="no">CANCEL</button></div>';
+    document.body.appendChild(box);
+    var bw = 200, bh = 120;
+    box.style.left = Math.max(4, Math.min(window.innerWidth - bw - 4, e.clientX + 12)) + 'px';
+    box.style.top = Math.max(4, Math.min(window.innerHeight - bh - 4, e.clientY - 20)) + 'px';
+    var rng = box.querySelector('input[type=range]'), num = box.querySelector('input[type=number]');
+    function val() { var v = Math.round(+num.value); return Math.max(1, Math.min(it.count, isFinite(v) ? v : def)); }
+    rng.oninput = function () { num.value = rng.value; };
+    num.oninput = function () { rng.value = val(); };
+    function done(ok) {
+      if (!splitAsk) return;
+      splitAsk = null; box.remove(); document.removeEventListener('mousedown', outside, true);
+      window.removeEventListener('keydown', keys, true); window.removeEventListener('keyup', keysUp, true);
+      if (!ok || !open || !splitHas(it, from)) { render(); return; }
+      var n = Math.min(val(), it.count), item = it, split = null;
+      if (n < it.count) { var part = splitOff(it, n, from); if (!part) { render(); return; } item = part; split = part._splitAt; delete part._splitAt; }
+      drag = { item: item, from: from, rot: rot, x0: at.clientX, y0: at.clientY, moved: true, last: at, ghost: document.createElement('div'), split: split };
+      onUp(at);
+    }
+    function outside(ev) { if (!box.contains(ev.target)) done(false); }
+    box.onmousedown = function (ev) { ev.stopPropagation(); };
+    // keys while the box is up: on the window, capture, so they come before the HUB's Esc (which closes the menu) and the game's keys
+    function keys(ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopImmediatePropagation(); done(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); done(false); }
+      else if (box.contains(ev.target)) ev.stopImmediatePropagation(); // typing a number is not a game key
+    }
+    function keysUp(ev) { if (box.contains(ev.target)) ev.stopImmediatePropagation(); }
+    window.addEventListener('keydown', keys, true); window.addEventListener('keyup', keysUp, true);
+    box.querySelector('[data-k=ok]').onclick = function () { done(true); };
+    box.querySelector('[data-k=no]').onclick = function () { done(false); };
+    setTimeout(function () { document.addEventListener('mousedown', outside, true); }, 0);
+    splitAsk = { done: done };
+    num.focus(); num.select();
+  }
+  // After the drop: the split part still where it was made (not dropped there on purpose) goes back on its stack
+  function splitEnd(d, e) {
+    var sp = d && d.split; if (!sp) return;
+    var part = d.item, from = d.from;
+    if (sp.box) { // a container: still in it after the drop (dropped nowhere, or back on the container) goes back on its stack
+      if (!box || box.items.indexOf(part) < 0 || box.items.indexOf(sp.from) < 0) return;
+      InvRules.merge(part, sp.from, CONFIG.loot.stackLimit); if (part.count <= 0) Loot.take(box, part);
+      return;
+    }
+    var g = splitGrid(from); if (!g) return;
+    var spotFn = { inv: gridSpot, worn: wornSpot, 'case': caseSpot, stash: stashSpot }[from], ssp = spotFn ? spotFn(e, d) : { inside: false };
+    if (g.items.indexOf(part) < 0 || part.x !== sp.x || part.y !== sp.y) return; // moved, merged or dropped
+    if (d.moved && ssp.inside && ssp.x === sp.x && ssp.y === sp.y) return; // put down on its own spot
+    if (g.items.indexOf(sp.from) >= 0) { InvRules.merge(part, sp.from, CONFIG.loot.stackLimit); if (part.count <= 0) InvRules.remove(g, part); }
+  }
   function startDrag(e, it, from, slot) {
+    if (splitAsk) return; // the how-many box is up
+    if (e.button === 0 && !drag && splitOk(it, from)) {
+      if (e.shiftKey) { e.preventDefault(); splitPend = { e: e, it: it, from: from, slot: slot }; return; } // a click quick-moves, a drag splits half (onMove / onUp)
+      if (e.altKey) { startDragRun(plainEv(e), it, from, slot); if (drag && drag.item === it) drag.ask = true; return; } // asks how many on the drop
+    }
     if (e.button === 0 && e.shiftKey && !drag) { moving(it, function () { startDragRun(e, it, from, slot); }); return; } // a quick move (shift-click)
     startDragRun(e, it, from, slot);
   }
@@ -1245,6 +1342,7 @@ var InvUI = (function () {
   }
   function onMove(e) {
     if (movePanel(e)) return; // 2026-11-18: a panel dragged by its title bar
+    if (splitPend && e && Math.abs(e.clientX - splitPend.e.clientX) + Math.abs(e.clientY - splitPend.e.clientY) > 4) { var spd = splitPend; splitPend = null; splitHalf(e, spd.it, spd.from); } // 2026-11-27: shift-drag splits half
     if (!drag || !e) return;
     drag.last = e;
     if (!drag.moved && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 4) { drag.moved = true; if (window.Sfx && Sfx.item) Sfx.item('pickup', drag.item); } // 2026-11-25 (Laurent, R1478): grabbing it in the grid plays its pickup sound as it lifts (not on a bare click or the Dossier double-click)
@@ -1279,8 +1377,18 @@ var InvUI = (function () {
   }
   function clearSlotMarks() { Array.prototype.forEach.call(document.querySelectorAll('#inv .eqBox, #inv .attBox'), function (b0) { b0.classList.remove('ok', 'bad'); }); }
   function onUp(e) { // 2026-11-25: the drop runs inside moving() (the item's move sound)
+    if (splitPend) { var sp0 = splitPend; splitPend = null; moving(sp0.it, function () { startDragRun(sp0.e, sp0.it, sp0.from, sp0.slot); }); return; } // a shift-click: the quick move
+    if (drag && drag.ask && !panelDrag) { // 2026-11-27: the alt-drag let go: put the stack down where it was and ask how many
+      var da = drag; drag = null;
+      da.ghost.remove(); $('invHl').style.display = 'none'; $('invBox').classList.remove('drop'); $('inv').classList.remove('discard');
+      ['invCaseHl', 'invWornHl', 'invStashHl'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
+      clearSlotMarks(); render();
+      if (da.moved) splitAskShow(da, e);
+      return;
+    }
     if (!drag || panelDrag) { onUpRun(e); return; }
-    var it = drag.item; moving(it, function () { onUpRun(e); });
+    var it = drag.item, d0 = drag; moving(it, function () { onUpRun(e); splitEnd(d0, e); });
+    if (d0.split) { h.changed(); render(); }
   }
   function onUpRun(e) {
     if (endPanel()) return;
@@ -1472,6 +1580,7 @@ var InvUI = (function () {
     render();
   }
   function hide() {
+    splitPend = null; if (splitAsk) splitAsk.done(false); // 2026-11-27: a split being asked is cancelled when the inventory closes
     open = false; box = null; cs = null; st = null; $('inv').classList.remove('hubMode', 'stashStack', 'shopMode'); endPanel();
     if (typeof Dossier !== 'undefined') Dossier.hide();
     ['left', 'top', 'width', 'height'].forEach(function (k) { $('inv').style[k] = ''; }); // the HUB shop places it (hub.js shopInvPlace)

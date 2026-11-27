@@ -197,7 +197,7 @@ var InvRules = (function () {
   function usedCells(inv) { return inv.items.reduce(function (s, o) { return s + o.w * o.h; }, 0); }
 
   return { create: create, size: size, canPlace: canPlace, place: place, remove: remove, findSpot: findSpot,
-    ammoTotal: ammoTotal, bestCell: bestCell, addAmmo: addAmmo, takeAmmo: takeAmmo, takeCell: takeCell, cellCap: cellCap, autoAdd: autoAdd, merge: merge, stackable: stackable, stackLimit: stackLimit, itemAt: itemAt, usedCells: usedCells,
+    ammoTotal: ammoTotal, bestCell: bestCell, addAmmo: addAmmo, takeAmmo: takeAmmo, takeCell: takeCell, cellCap: cellCap, autoAdd: autoAdd, merge: merge, stackable: stackable, stackKey: stackKey, stackLimit: stackLimit, itemAt: itemAt, usedCells: usedCells,
     innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isBolts: isBolts, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
     quickOk: quickOk, quickIndex: quickIndex };
 })();
