@@ -1,0 +1,294 @@
+:root {
+  --amber: #f0b43c;
+  --amber-dim: rgba(240, 180, 60, 0.55);
+  --panel: rgba(18, 22, 24, 0.82);
+  --ink: #e6dcc6;
+  --txtR: 242,242,242; --txt: rgb(var(--txtR)); /* 2026-11-21: UI text white (ui-look.css sets the same) */
+  --red: #d0453a;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #0b0e10; color: var(--ink); font-family: Verdana, Geneva, sans-serif; overflow: hidden; user-select: none; }
+#view, #view canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+/* Screens */
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(20,26,28,0.75), rgba(5,7,8,0.95)); z-index: 10; }
+.panel { background: var(--panel); border: 1px solid var(--amber-dim); padding: 28px 36px; max-width: 640px; width: calc(100% - 32px); text-align: center; }
+.panel.small { max-width: 380px; }
+h1 { color: var(--txt); letter-spacing: 6px; font-size: 34px; margin: 0 0 6px; font-weight: bold; }
+h2 { color: var(--txt); letter-spacing: 4px; margin: 0 0 18px; }
+.sub { color: #9aa3a3; font-size: 12px; letter-spacing: 2px; margin-bottom: 22px; }
+button { font-family: inherit; background: transparent; color: var(--txt); border: 1px solid var(--amber-dim); padding: 8px 16px; margin: 6px; cursor: pointer; letter-spacing: 2px; }
+button:hover, button:focus { background: rgba(240,180,60,0.15); outline: none; }
+button.big { font-size: 18px; padding: 12px 34px; display: block; margin: 10px auto 18px; }
+table.controls { margin: 8px auto 12px; border-collapse: collapse; font-size: 12px; text-align: left; }
+table.controls td, table.controls th { padding: 3px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+table.controls th { color: var(--txt); font-weight: normal; }
+table.stats { margin: 0 auto 10px; font-size: 14px; }
+table.stats td { padding: 4px 12px; text-align: left; }
+table.stats td:last-child { color: var(--txt); text-align: right; }
+.note { font-size: 11px; color: #8b9292; margin-top: 8px; }
+
+/* HUD */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+#crosshair { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--amber); opacity: 0.8; border-radius: 50%; }
+/* Hammer charge gauge: a thin vertical bar right of the crosshair; the mark at the top is full charge */
+#meleeGauge { position: absolute; left: 50%; top: 50%; margin: -28px 0 0 22px; width: 6px; height: 56px; background: rgba(10,12,14,0.45);
+  border: 1px solid var(--amber-dim); visibility: hidden; }
+#meleeGauge.on { visibility: visible; }
+#meleeGaugeFill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: var(--amber); opacity: 0.85; }
+#meleeGauge.full #meleeGaugeFill { background: #fff2c8; opacity: 1; }
+#meleeGaugeMark { position: absolute; left: -4px; right: -4px; top: -1px; height: 2px; background: var(--amber); }
+#meleeGaugeText { position: absolute; left: 11px; bottom: -2px; color: var(--txt); font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+#meleeGauge.full #meleeGaugeText { color: #fff2c8; }
+#prompt { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); background: rgba(10,12,14,0.6); color: var(--txt); padding: 6px 14px; font-size: 14px; letter-spacing: 1px; border: 1px solid var(--amber-dim); text-align: center; }
+#holdBar { height: 3px; background: rgba(255,255,255,0.1); margin-top: 5px; display: none; }
+#holdBar.on { display: block; }
+#holdFill { height: 100%; width: 0; background: var(--amber); }
+#place { position: absolute; left: 24px; top: 20px; color: var(--txt); font-size: 13px; letter-spacing: 3px; opacity: 0.85; }
+#clock { position: absolute; right: 24px; top: 20px; color: var(--txt); font-size: 13px; letter-spacing: 2px; opacity: 0.7; }
+#clock.closing { color: var(--red); opacity: 1; } /* R395: the airlock closes soon */
+.hudLabel { color: var(--txt); font-size: 10px; letter-spacing: 2px; margin-bottom: 4px; opacity: 0.85; }
+#hpBox { position: absolute; left: 24px; bottom: 24px; background: rgba(10,12,14,0.45); padding: 8px 10px; }
+#hp { display: flex; gap: 3px; }
+#hp .bar { width: 14px; height: 22px; background: var(--amber); opacity: 0.9; position: relative; overflow: hidden; }
+#hp .bar .empty { position: absolute; left: 0; right: 0; top: 0; background: rgba(40,40,40,0.9); }
+#hp.low .bar:not(.armour):not(.extra) { background: var(--red); }
+#hp .bar.armour { margin-left: 0; } /* R413: the armour layer (colour from CONFIG.armour.hudColour) */
+#noiseBox { position: absolute; left: 24px; bottom: 104px; background: rgba(10,12,14,0.45); padding: 6px 10px; width: 176px; }
+#noiseMeter { height: 6px; background: rgba(255,255,255,0.08); }
+#noiseFill { height: 100%; width: 0; background: var(--amber); transition: width 0.08s linear; }
+
+/* Debug */
+#debug { position: fixed; right: 12px; top: 50px; width: 270px; background: rgba(12,14,16,0.92); border: 1px solid #555; padding: 10px; font-size: 11px; z-index: 20; color: #cfd6d6; }
+#debug .dbgTitle { color: var(--txt); margin-bottom: 8px; letter-spacing: 2px; }
+#debug .dbgTitle span { color: #777; letter-spacing: 0; }
+#debug label { display: block; margin: 6px 0; }
+#debug { max-height: calc(100vh - 70px); overflow-y: auto; }
+#debug .dbgGroup { border-top: 1px solid #333; margin: 6px 0; padding-top: 4px; }
+#debug .dbgGroup summary { cursor: pointer; color: var(--txt); }
+.reportRow { margin: 10px 0 4px; }
+.reportRow button { padding: 4px 10px; margin-right: 6px; font-size: 12px; }
+.reportRow { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.reportRow button { margin: 0; }
+.reportRow .copyMsg { flex-basis: 100%; text-align: center; color: #9fc4c0; font-size: 12px; min-height: 14px; }
+#debug input[type=range] { width: 100%; }
+#debug button { padding: 2px 6px; margin: 2px; font-size: 11px; letter-spacing: 0; }
+#debug #dbgInfo { margin-top: 8px; font-family: Menlo, monospace; white-space: pre; color: #9fc4c0; }
+#debug .dbgHint { color: #777; margin-top: 6px; }
+#debug .dbgLegend { margin: 4px 0; color: #999; }
+#debug .dbgLegend b { font-weight: normal; margin-right: 4px; }
+
+/* Milestone 2: weapon HUD, hits, damage, death */
+#ammoBox { position: absolute; right: 24px; bottom: 24px; background: rgba(10,12,14,0.45); padding: 8px 12px; text-align: right; min-width: 150px; }
+#ammoRow { color: var(--txt); }
+#ammoMag { font-size: 30px; font-weight: bold; }
+#ammoRes { font-size: 15px; margin-left: 6px; opacity: 0.75; }
+#ammoBox.low #ammoMag { color: var(--red); }
+#ammoNote { font-size: 10px; letter-spacing: 2px; color: var(--red); min-height: 12px; }
+#reloadBar { height: 3px; background: rgba(255,255,255,0.1); margin-top: 4px; visibility: hidden; }
+#reloadBar.on { visibility: visible; }
+#reloadFill { height: 100%; width: 0; background: var(--amber); }
+#hitmarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; }
+#hitmarker i { position: absolute; width: 9px; height: 2px; background: #f2f2f2; }
+#hitmarker i:nth-child(1) { left: 5px; top: 5px; transform: rotate(45deg); }
+#hitmarker i:nth-child(2) { left: -14px; top: 5px; transform: rotate(-45deg); }
+#hitmarker i:nth-child(3) { left: 5px; top: -7px; transform: rotate(-45deg); }
+#hitmarker i:nth-child(4) { left: -14px; top: -7px; transform: rotate(45deg); }
+#hitmarker.head i { background: #ff5a4a; }
+#hitmarker.kill i { width: 13px; }
+#hurtFire, #hurtShock { position: absolute; inset: 0; opacity: 0; pointer-events: none; } /* 2026-11-22 tints, colours set by ui.js from CONFIG.player.hitTint */
+#hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 45%, rgba(170,20,10,0.75) 100%); }
+#toast { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); color: var(--txt); font-size: 13px; letter-spacing: 2px; opacity: 0; transition: opacity 0.3s; }
+#toast.on { opacity: 1; transition: none; }
+#godTag { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); color: #9fc4c0; font-size: 11px; letter-spacing: 3px; }
+.deadTitle { color: var(--red) !important; }
+#blackout { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9; } /* 2026-11-16: the airlock closed (extraction window) */
+#dead { background: radial-gradient(ellipse at center, rgba(60,8,6,0.6), rgba(8,2,2,0.95)); }
+
+/* Weapon test: slot strip and Coil charge bar */
+#slots { display: flex; gap: 3px; justify-content: flex-end; margin-bottom: 4px; }
+#slots .slot { font-size: 10px; width: 15px; height: 15px; line-height: 15px; text-align: center; color: #aab; opacity: 0.5; border-bottom: 2px solid #777; }
+#slots .slot.ballistic { border-color: #d2a54f; } #slots .slot.fuel { border-color: #ee7446; } #slots .slot.plasma { border-color: #4fb8e2; }
+#slots .slot.on { opacity: 1; color: #fff; background: rgba(255,255,255,0.12); }
+#chargeBar { height: 3px; background: rgba(255,255,255,0.12); margin-top: 3px; visibility: hidden; }
+#chargeBar.on { visibility: visible; }
+#chargeFill { height: 100%; width: 0; background: #4fb8e2; }
+#chargeFill.full { background: #bff0ff; }
+#maxSpawnTag { position: absolute; left: 50%; top: 36px; transform: translateX(-50%); color: #ff7a5a; font-size: 11px; letter-spacing: 3px; }
+
+/* Milestone 4: inventory, containers, meds */
+/* 2026-11-16 (Laurent): the inventory panel always sits in the middle of the screen; an open case goes on its left, a container on its right */
+#inv { position: fixed; inset: 0; z-index: 8; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 20px;
+  background: rgba(5,7,8,0.55); }
+#invMain { grid-column: 2; }
+.invSide { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+#invSideL { grid-column: 1; align-items: flex-end; }
+#invSideR { grid-column: 3; align-items: flex-start; }
+.invPanel { background: var(--panel); border: 1px solid var(--amber-dim); padding: 12px 14px; }
+.invHead { color: var(--txt); font-size: 12px; letter-spacing: 3px; margin-bottom: 8px; }
+.invHead span { color: #8b9292; letter-spacing: 1px; margin-left: 8px; }
+#invGrid { position: relative; background-color: rgba(255,255,255,0.03);
+  background-image: linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px); }
+#invHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
+#invHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+#invHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+#invUse { color: #9fd0ff; font-size: 11px; min-height: 14px; margin-top: 6px; letter-spacing: 1px; }
+#invBox { width: 360px; max-width: calc(100% - 30px); box-sizing: border-box; flex: none; } /* Feedback Round 01 #2: a fixed width, so the panels never shift while a container is searched */
+#invBox.drop { outline: 2px solid var(--amber); }
+#invBoxItems { display: flex; flex-wrap: wrap; gap: 4px; align-items: flex-start; min-height: 60px; }
+.howPanel { max-width: 720px; max-height: calc(100vh - 60px); overflow-y: auto; text-align: left; }
+.howPanel h2 { text-align: center; }
+.howPanel h3 { color: var(--txt); font-size: 12px; letter-spacing: 3px; margin: 16px 0 6px; }
+.howPanel ul { margin: 0; padding-left: 18px; color: #c8c2b4; font-size: 12px; line-height: 1.5; }
+.item { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; text-align: center;
+  background: color-mix(in srgb, var(--rc, #9a9a9a) 28%, #15191b); border: 1px solid var(--rc, #9a9a9a); color: #eee; cursor: grab; font-size: 10px; line-height: 1.2; }
+#invBoxItems .item { position: relative; box-sizing: border-box; } /* revealed items take exactly the space of their grey shape */
+.item b { font-size: 11px; letter-spacing: 1px; }
+.item small { font-size: 8px; letter-spacing: 1px; opacity: 0.85; }
+.item.unknown { background: #3a3d3f; color: #cfcfcf; }
+.item.unknown b { color: var(--rc); }
+/* Round 54: named loot items (Upgrade, Bio, Valuable) before their models: grey like ??? items, the name wraps to fit 1 cell */
+.item.loot { background: #3a3d3f; color: #cfcfcf; }
+.item.loot b { color: var(--rc); font-size: 9px; letter-spacing: 0.5px; line-height: 1.1; text-align: center; padding: 0 2px; }
+.item.loot b.long { font-size: 7px; letter-spacing: 0; }
+.item.med b { font-size: 9px; letter-spacing: 0.5px; line-height: 1.1; text-align: center; padding: 0 2px; } /* 2026-11-17: med names */
+.item.med b.long { font-size: 7px; letter-spacing: 0; }
+.item.med b.xlong { font-size: 6px; letter-spacing: -0.5px; } /* a word of 10+ letters in a 1-cell-wide med */
+.item.ammo { border-left-width: 4px; }
+.item.f-ballistic { border-left-color: #d2a54f; } .item.f-fuel { border-left-color: #ee7446; } .item.f-plasma { border-left-color: #4fb8e2; } .item.f-shells { border-left-color: #b8503c; }
+.item.dragging { opacity: 0.25; }
+.item.searching { background: #202426; border: 1px dashed #666; color: #888; cursor: default; }
+.item.searching i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); width: 0; }
+/* 2026-11-11: hidden items in a container being searched: grey, slightly transparent, real shape */
+.item.ghost { background: rgba(120, 124, 126, 0.32); border: 1px solid rgba(170, 174, 176, 0.45); color: rgba(220, 220, 220, 0.55); cursor: default; pointer-events: none; }
+.item.ghost i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--amber); width: 0; }
+#invGhost { position: fixed; z-index: 70; /* 2026-11-22: above the Dossier (z 60) */ pointer-events: none; opacity: 0.85; }
+#hpTags { color: #9fd0ff; letter-spacing: 1px; margin-left: 6px; }
+#hp .bar.extra { background: #5aa8ff; }
+#useBar { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: 220px; text-align: center; display: none; }
+#useBar.on { display: block; }
+#useTrack { height: 4px; background: rgba(255,255,255,0.12); }
+#useFill { height: 100%; width: 0; background: #9fd0ff; }
+label.wt { display: block; font-size: 12px; color: #9aa3a3; margin: -8px 0 14px; }
+.exRar { font-size: 11px; margin-top: 2px; }
+#invHands { font-size: 10px; color: #8b9292; margin: -2px 0 8px; letter-spacing: 1px; }
+#invHands span { margin-left: 8px; color: #b8b0a0; }
+#invHands span.on { color: var(--txt); }
+#invHands span.free { color: #666; }
+#invHands span[data-slot] { display: inline-block; padding: 3px 5px; border: 1px solid transparent; } /* R396: drop ammo on a weapon here */
+#invHands span.ok { border-color: var(--amber); background: rgba(255,190,80,0.12); }
+#invHands span.bad { border-color: var(--red); }
+/* 2026-11-16 (R369): the flashlight equipment slot */
+#invGear { display: flex; align-items: center; gap: 10px; margin: -2px 0 8px; font-size: 10px; color: #8b9292; letter-spacing: 1px; }
+#invGearSlot { position: relative; box-sizing: border-box; border: 1px dashed #4a5052; background: rgba(255,255,255,0.03); display: flex; align-items: center; justify-content: center; }
+#invGearSlot .item { position: absolute; }
+#invGearSlot .free { color: #666; }
+#invGearSlot.ok { border-color: var(--amber); background: rgba(255,190,80,0.12); }
+#invGearSlot.bad { border-color: var(--red); }
+/* 2026-11-16 (Laurent, R403): Storage items and the open case's grid */
+.item.storage { background: #33383a; color: #cfcfcf; border-style: double; border-width: 3px; }
+.item.storage b { color: var(--rc); font-size: 9px; letter-spacing: 0.5px; line-height: 1.1; padding: 0 2px; }
+.item.storage b.long { font-size: 8px; letter-spacing: 0; }
+.item.opened { outline: 2px solid var(--amber); }
+.item.small b { font-size: 8px; letter-spacing: 0; } .item.small small { font-size: 7px; letter-spacing: 0; }
+#invCase { flex: none; }
+#invCaseGrid { position: relative; background-color: rgba(255,255,255,0.03);
+  background-image: linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px); }
+#invCaseHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
+#invCaseHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+#invCaseHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+/* 2026-11-16 (R420): the worn Storage item's grid, under yours */
+#invMid { display: flex; flex-direction: column; gap: 8px; }
+.invSub { color: #8b9292; font-size: 10px; letter-spacing: 1px; }
+.invSub #invWornName { color: var(--txt); letter-spacing: 2px; }
+#invWornGrid { position: relative; background-color: rgba(255,255,255,0.03);
+  background-image: linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px); }
+#invWornHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
+#invWornHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+#invWornHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+#invCaseClose { float: right; margin-left: 14px; color: #8b9292; cursor: pointer; letter-spacing: 2px; }
+#invCaseClose:hover { color: var(--txt); }
+/* 2026-11-18 (Laurent): the container and case panels float over the screen; drag one by its title bar (invui.js placePanel) */
+#inv .invPanel.float { position: absolute; margin: 0; max-width: none; box-sizing: border-box; }
+#inv .invPanel.float .invHead { cursor: move; user-select: none; }
+#inv .invPanel.float #invBoxItems { min-height: 200px; }
+body.panelDrag, body.panelDrag * { cursor: move !important; user-select: none; }
+/* 2026-11-18 (Laurent): resize from either lower corner; a small triangle marks each one */
+#inv .invPanel.float #invBoxItems { overflow-y: auto; }
+#inv .invPanel.float #invBoxItems { justify-content: center; align-content: flex-start; } /* 2026-11-18 (Laurent): the loot sits centred in the panel */
+#inv .invPanel.float #invCaseGrid { margin: 0 auto; } /* and a case's grid, when the title is wider */
+#inv .invPanel.float .rsz { position: absolute; bottom: 2px; width: 0; height: 0; border-style: solid; z-index: 4; opacity: 0.75; }
+#inv .invPanel.float .rszR { right: 2px; border-width: 0 0 13px 13px; border-color: transparent transparent var(--amber-dim, #a07828) transparent; cursor: nwse-resize; }
+#inv .invPanel.float .rszL { left: 2px; border-width: 0 13px 13px 0; border-color: transparent transparent var(--amber-dim, #a07828) transparent; cursor: nesw-resize; }
+#inv .invPanel.float .rsz:hover { opacity: 1; border-bottom-color: var(--amber, #f0b43c); }
+body.panelDrag.rszR, body.panelDrag.rszR * { cursor: nwse-resize !important; }
+body.panelDrag.rszL, body.panelDrag.rszL * { cursor: nesw-resize !important; }
+#invDiscard { display: none; position: absolute; top: 18px; left: 0; right: 0; text-align: center; color: var(--red); font-size: 12px; letter-spacing: 3px; }
+#inv.discard #invDiscard { display: block; }
+#inv.discard { background: rgba(40,6,4,0.55); }
+
+/* Stamina: right under the health bars, same segment widths; flashes while empty */
+#stam { display: flex; gap: 3px; margin-top: 4px; }
+#stam .seg { width: 14px; height: 6px; background: rgba(40,40,40,0.9); position: relative; overflow: hidden; }
+#stam .seg .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: #c9e27a; opacity: 0.9; }
+#stam.empty .seg { animation: stamEmpty 0.6s steps(2, jump-none) infinite; }
+@keyframes stamEmpty { from { background: rgba(40,40,40,0.9); } to { background: rgba(201,226,122,0.35); } }
+
+/* Round 24: gamepad highlight in the inventory and on menu buttons */
+#padCursor { position: fixed; display: none; pointer-events: none; z-index: 31; outline: 2px solid #f0d060; box-shadow: 0 0 8px rgba(240,208,96,0.6); }
+#padCursor #padFill { position: absolute; left: 0; bottom: 0; height: 4px; width: 0; background: #e05040; }
+#padGhost { position: fixed; display: none; pointer-events: none; z-index: 70; /* above the Dossier */ opacity: 0.85; }
+#padGhost .item { position: static; }
+button.padFocus { outline: 2px solid #f0d060; box-shadow: 0 0 10px rgba(240,208,96,0.6); }
+#errBar { position: fixed; left: 0; right: 0; top: 0; z-index: 100; display: none; background: #7a1d16; color: #fff; font: 12px Menlo, monospace; padding: 6px 10px; }
+/* Round 49 step 2: items with a model show it as a picture; the text moves to the bottom edge */
+.item.pic { background-size: 100% 100%; background-repeat: no-repeat; background-position: center; justify-content: flex-end; }
+.item.pic b, .item.pic small { text-shadow: 0 0 3px #000, 0 0 2px #000; line-height: 1.1; }
+.item.pic b { font-size: 9px; }
+.item.pic small { font-size: 7px; margin-bottom: 1px; }
+/* 2026-11-26: the Bolts (the currency) count in its look's colour (CONFIG.itemModels.boltMoney.looks[pick].count) */
+.item.cur b { color: var(--cc); }
+
+/* Feedback Round 01 #4: sensitivity sliders on the pause screen */
+.sensRow { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0; font-size: 11px; letter-spacing: 1px; color: #b8b0a0; }
+.sensRow .sensName { width: 170px; text-align: right; }
+.sensRow button { margin: 0; padding: 2px 10px; }
+.sensRow input { width: 120px; accent-color: var(--amber); }
+.sensRow .sensVal { width: 44px; text-align: left; color: var(--txt); }
+
+/* 2026-11-16 (R410, R411): equipment columns beside the grid */
+.invBody { display: flex; gap: 14px; align-items: flex-start; }
+.invCol { display: flex; flex-direction: column; gap: 10px; }
+.eqSlot .lbl { display: block; font-size: 10px; color: #8b9292; letter-spacing: 1px; margin-bottom: 3px; white-space: nowrap; }
+.eqBox { position: relative; box-sizing: border-box; border: 1px dashed #4a5052; background: rgba(255,255,255,0.03); display: flex; align-items: center; justify-content: center; }
+.eqBox .item { position: absolute; }
+.eqBox .free { color: #666; font-size: 10px; letter-spacing: 1px; }
+.eqBox.on { border: 1px solid var(--amber); }
+.eqBox.ok { border-color: var(--amber); background: rgba(255,190,80,0.12); }
+.eqBox.bad { border-color: var(--red); }
+/* 2026-11-16: quick slots, 2 x 2 under the WEAPON slots; the key number sits in the top-left corner */
+.quickGrid { display: flex; flex-wrap: wrap; gap: 4px; }
+.quickBox .qkey { position: absolute; top: 1px; left: 4px; font-size: 11px; font-weight: bold; color: var(--txt); z-index: 3; pointer-events: none; text-shadow: 0 0 3px #000; }
+.eqInfo { font-size: 10px; color: #b8b0a0; letter-spacing: 1px; margin-top: 3px; min-height: 12px; max-width: 180px; }
+/* 2026-11-17: a weapon's four attachment slots (SIGHT, MUZZLE, STOCK, MAG), a strip under its WEAPON slot */
+.attStrip { display: flex; gap: 2px; margin-top: 2px; }
+.attBox { position: relative; box-sizing: border-box; border: 1px dashed #4a5052; background: rgba(255,255,255,0.03); }
+.attBox .item { position: absolute; }
+.attBox .attLbl { position: absolute; left: 0; right: 0; bottom: 1px; text-align: center; font-size: 7px; letter-spacing: 0.5px; color: #8b9292; pointer-events: none; text-shadow: 0 0 2px #000; }
+.attBox.none { opacity: 0.35; } .attBox.none .attLbl { text-decoration: line-through; }
+.attBox.ok { border-color: var(--amber); background: rgba(255,190,80,0.12); }
+.attBox.bad { border-color: var(--red); }
+.armBar { height: 4px; background: rgba(255,255,255,0.1); margin-bottom: 3px; }
+.armBar i { display: block; height: 100%; }
+.sensRow .optBtn { width: 200px; white-space: nowrap; }
+
+/* 2026-11-21: HELMET and FACE slots side by side; FACE shut while a face-covering helmet is on */
+.eqRow { display: flex; gap: 8px; }
+.eqRow .eqSlot { margin-bottom: 0; }
+.eqBox.shut { opacity: 0.45; }
+.eqBox .item.fixed { cursor: default; } /* 2026-11-24: the LIGHTER slot, can't be moved */
+.eqBox.shut .free { letter-spacing: 2px; }
+
+/* 2026-11-26 (Laurent, R1574): the demo menu is the saves and the controls only; the HUB RAID tab has no TEST MAPS box */
+body.demo #startBtn, body.demo #mapRow, body.demo #mapFinalRow, body.demo #mapNote, body.demo #menu .note, body.demo .smTest { display: none !important; }

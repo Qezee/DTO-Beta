@@ -1,0 +1,6 @@
+Saira Condensed (Omnibus-Type) and IBM Plex Mono (IBM Corp.) are licensed under the SIL Open Font License, Version 1.1.
+Full text: https://openfontlicense.org/open-font-license-official-text/
+Files downloaded 2026-11-18 from Google Fonts (fonts.gstatic.com), latin subset, woff2.
+
+Archivo (Omnibus-Type, Copyright 2020 The Archivo Project Authors, https://github.com/Omnibus-Type/Archivo) is licensed under the SIL Open Font License, Version 1.1.
+File Archivo-wdth-wght.ttf (variable, weight and width axes) copied 2026-11-26 from Laurent's installed fonts (Google Fonts release). Used for the Epsis Cola can bands, embedded in src/textures/cola-labels.js.

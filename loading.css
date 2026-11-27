@@ -1,0 +1,114 @@
+/* The raid loading screen (loading.js, 2026-11-22). The space map's look: the zoomed-in hologram picture behind, amber rings,
+   brutalist slabs and dotted rules from ui-look.css. Only transform and opacity move, so it keeps moving while the page loads. */
+#loadScreen { position: fixed; inset: 0; z-index: 9500; overflow: hidden; background: var(--black, #050403); color: var(--txt, #f2f2f2);
+  font-family: var(--mono, monospace); opacity: 0; transition: opacity var(--ldIn, 0.35s) ease-out; pointer-events: auto; cursor: wait; }
+#loadScreen.on { opacity: 1; }
+#loadScreen.instant { transition: none; }
+#loadScreen.out { transition-timing-function: ease-in; pointer-events: none; }
+
+/* the space map picture: drifting in slowly, flickering like the hologram */
+#loadScreen .ldShot { position: absolute; inset: -4%; background: center / cover no-repeat; opacity: 0.85; transform-origin: var(--ldHx, 38%) var(--ldHy, 50%);
+  animation: ldDrift 14s ease-out both, ldHolo 3.3s steps(1) infinite; animation-delay: var(--ldSkip, 0s), 0s; }
+#loadScreen .ldNoShot { background: radial-gradient(ellipse at 38% 55%, rgba(var(--uiR),0.16), transparent 60%); }
+#loadScreen .ldVeil { position: absolute; inset: 0;
+  background: linear-gradient(90deg, rgba(5,4,3,0.15) 0%, rgba(5,4,3,0.25) 45%, rgba(5,4,3,0.88) 68%, rgba(5,4,3,0.94) 100%),
+    radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(0,0,0,0.75) 100%); }
+#loadScreen .crossGrid { opacity: 0.8; }
+#loadScreen .ldScan { position: absolute; left: 0; right: 0; top: -100%; height: 200%; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.28) 0 1px, transparent 1px 3px);
+  animation: ldScan 9s linear infinite; }
+#loadScreen .ldScan::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 120px;
+  background: linear-gradient(180deg, transparent, rgba(var(--uiR),0.06), transparent); }
+
+/* frame corners */
+#loadScreen .ldCorner { position: absolute; width: 34px; height: 34px; border: 0 solid rgb(var(--uiR)); opacity: 0.9; }
+#loadScreen .ldCorner.tl { left: 18px; top: 18px; border-width: 3px 0 0 3px; }
+#loadScreen .ldCorner.tr { right: 18px; top: 18px; border-width: 3px 3px 0 0; }
+#loadScreen .ldCorner.bl { left: 18px; bottom: 18px; border-width: 0 0 3px 3px; }
+#loadScreen .ldCorner.br { right: 18px; bottom: 18px; border-width: 0 3px 3px 0; }
+
+/* top and bottom rules, like the pause screen */
+#loadScreen .ldTop, #loadScreen .ldHints { position: absolute; left: 64px; right: 64px; display: flex; justify-content: space-between; align-items: center;
+  font-size: 13px; letter-spacing: 3px; text-shadow: var(--glow); }
+#loadScreen .ldTop { top: 28px; padding-bottom: 12px; border-bottom: 2px dotted rgba(var(--uiR),0.3); }
+#loadScreen .ldTopMid { color: rgb(var(--uiR)); letter-spacing: 2px; opacity: 0.7; }
+#loadScreen .ldHints { bottom: 24px; padding-top: 12px; border-top: 2px dotted rgba(var(--uiR),0.3); color: rgba(var(--txtR),0.7); }
+#loadScreen .ldHints span:first-child { animation: ldBlink 1.6s steps(1) infinite; }
+
+/* the radar ring over the hologram's side of the screen */
+#loadScreen .ldRadar { position: absolute; left: var(--ldHx, 38%); top: var(--ldHy, 52%); width: min(56vh, 520px); height: min(56vh, 520px); transform: translate(-50%, -50%);
+  overflow: visible; fill: none; stroke: rgb(var(--uiR)); stroke-width: 0.6; opacity: 0.75; filter: drop-shadow(0 0 3px rgba(var(--uiR),0.5)); }
+#loadScreen .ldTicks { stroke-width: 0.7; opacity: 0.8; }
+#loadScreen .ldR1 { stroke-width: 1; opacity: 0.8; }
+#loadScreen .ldR2 { opacity: 0.25; }
+#loadScreen .ldEdge { stroke-width: 1.2; }
+#loadScreen .ldDash { stroke-dasharray: 3 5; opacity: 0.5; }
+#loadScreen .ldSweep, #loadScreen .ldSpin { transform-origin: 100px 100px; transform-box: view-box; }
+#loadScreen .ldSweep { animation: ldTurn 3.2s linear infinite; }
+#loadScreen .ldSpin { animation: ldTurn 18s linear infinite reverse; }
+#loadScreen .ldCore { fill: rgba(var(--uiR),0.5); stroke-width: 1; transform-origin: 100px 100px; animation: ldPulse 1.2s ease-in-out infinite; }
+
+/* the block on the right: destination, LOADING, the bar, the steps */
+#loadScreen .ldMain { position: absolute; right: 64px; top: 50%; width: min(440px, 36vw); transform: translateY(-50%); }
+#loadScreen .ldKicker { font-size: 11px; letter-spacing: 5px; color: rgba(var(--txtR),0.6); }
+#loadScreen .ldTitle { font-family: var(--label); font-weight: 700; font-size: 44px; line-height: 1.05; letter-spacing: 5px; text-shadow: var(--glow);
+  border-bottom: 3px solid rgb(var(--uiR)); padding-bottom: 8px; margin: 2px 0 22px; }
+#loadScreen .ldWord { display: flex; align-items: flex-end; height: 64px; font-family: var(--label); font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: 10px;
+  color: #140d02; }
+#loadScreen .ldTxt { background: rgb(var(--uiR)); padding: 4px 6px 0 14px; box-shadow: 0 0 18px rgba(var(--uiR),0.35); }
+#loadScreen.done .ldTxt { animation: ldHit 0.15s steps(1) 3; }
+#loadScreen .ldDots { color: rgb(var(--uiR)); letter-spacing: 4px; margin-left: 8px; text-shadow: var(--glow); }
+#loadScreen .ldDots b { animation: ldBlink 1.2s steps(1) infinite; }
+#loadScreen .ldDots b:nth-child(2) { animation-delay: 0.2s; }
+#loadScreen .ldDots b:nth-child(3) { animation-delay: 0.4s; }
+#loadScreen .ldCursor { width: 18px; height: 46px; margin: 0 0 4px 6px; background: rgb(var(--uiR)); animation: ldBlink 0.9s steps(1) infinite; }
+#loadScreen.done .ldDots, #loadScreen.done .ldCursor { visibility: hidden; }
+
+#loadScreen .ldBar { position: relative; height: 22px; margin-top: 18px; border: 2px solid rgba(var(--uiR),0.75); padding: 3px; }
+#loadScreen .ldFill { position: absolute; inset: 3px; background: rgb(var(--uiR)); box-shadow: 0 0 10px rgba(var(--uiR),0.5); transform-origin: left center;
+  transform: scaleX(0); animation: ldFill var(--ldEst, 6s) cubic-bezier(0.25, 0.6, 0.3, 1) forwards; animation-delay: var(--ldSkip, 0s); }
+#loadScreen.done .ldFill { animation: none; transform: scaleX(1); transition: transform 0.25s ease-out; }
+#loadScreen .ldSegs { position: absolute; inset: 3px; background: repeating-linear-gradient(90deg, transparent 0 10px, var(--black, #050403) 10px 13px); }
+#loadScreen .ldBarRow { display: flex; justify-content: space-between; margin-top: 6px; font-size: 11px; letter-spacing: 4px; color: rgba(var(--txtR),0.65); }
+#loadScreen .ldState { animation: ldBlink 2s steps(1) infinite; }
+#loadScreen .ldReady { color: rgb(var(--uiR)); opacity: 0; text-shadow: var(--glow); }
+#loadScreen.done .ldReady { opacity: 1; }
+#loadScreen.done .ldState { visibility: hidden; }
+
+#loadScreen .ldLog { margin-top: 18px; padding-top: 10px; border-top: 2px dotted rgba(var(--uiR),0.3); font-size: 12px; letter-spacing: 2px; line-height: 1.75; }
+#loadScreen .ldLine { opacity: 0; transform: translateX(-8px); animation: ldLine 0.18s steps(2) forwards; }
+#loadScreen.done .ldLine { opacity: 1; transform: none; animation: none; }
+#loadScreen .ldOk { color: rgb(var(--uiR)); text-shadow: var(--glow); }
+
+@keyframes ldDrift { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+@keyframes ldHolo { 0% { opacity: 0.85 } 37% { opacity: 0.7 } 38% { opacity: 0.85 } 71% { opacity: 0.78 } 72% { opacity: 0.85 } 93% { opacity: 0.6 } 94% { opacity: 0.85 } }
+@keyframes ldScan { from { transform: translateY(0); } to { transform: translateY(50%); } }
+@keyframes ldTurn { from { transform: rotate(0deg); } to { transform: rotate(-360deg); } }
+@keyframes ldPulse { 0%, 100% { opacity: 1; transform: rotate(45deg) scale(1); } 50% { opacity: 0.4; transform: rotate(45deg) scale(0.6); } }
+@keyframes ldBlink { 0% { opacity: 1 } 50% { opacity: 0 } }
+@keyframes ldHit { 0% { opacity: 1 } 50% { opacity: 0.2 } }
+@keyframes ldFill { from { transform: scaleX(0); } to { transform: scaleX(0.94); } }
+@keyframes ldLine { to { opacity: 1; transform: none; } }
+
+@media (max-width: 900px) {
+  #loadScreen .ldMain { left: 32px; right: 32px; width: auto; top: auto; bottom: 80px; transform: none; }
+  #loadScreen .ldRadar { left: 50%; top: 34%; }
+  #loadScreen .ldTop, #loadScreen .ldHints { left: 32px; right: 32px; }
+  #loadScreen .ldTitle { font-size: 34px; } #loadScreen .ldWord { font-size: 48px; height: 50px; }
+}
+
+/* the station model from the space map, turning in place of the radar (2026-11-22, Laurent). The picture is drawn on black: screen
+   blending keeps only the light, like the hologram. Steps: each row is one stretch of the turn, the row's frames go across. */
+#loadScreen .ldModel { position: absolute; left: var(--ldHx, 36%); top: var(--ldHy, 52%); width: min(64vh, 600px); height: min(64vh, 600px);
+  transform: translate(-50%, -50%); overflow: hidden; mix-blend-mode: screen;
+  -webkit-mask-image: radial-gradient(closest-side, #000 82%, transparent 100%); mask-image: radial-gradient(closest-side, #000 82%, transparent 100%);
+  animation: ldHolo 3.3s steps(1) infinite; }
+#loadScreen .ldModelY { position: absolute; left: 0; top: 0; width: 100%; height: calc(var(--ldRows) * 100%);
+  animation: ldRowsY var(--ldTurn, 12s) steps(var(--ldRows)) infinite; }
+#loadScreen .ldModelX { position: absolute; left: 0; top: 0; width: calc(var(--ldCols) * 100%); height: 100%; background-size: 100% 100%;
+  animation: ldColsX var(--ldRow, 1.5s) steps(var(--ldCols)) infinite; }
+#loadScreen .ldModelScan { position: absolute; left: 10%; right: 10%; top: 0; height: 18%;
+  background: linear-gradient(180deg, transparent, rgba(var(--uiR),0.10), transparent); animation: ldModelScan 3.2s ease-in-out infinite alternate; }
+@keyframes ldRowsY { from { transform: translateY(0); } to { transform: translateY(-100%); } }
+@keyframes ldColsX { from { transform: translateX(0); } to { transform: translateX(-100%); } }
+@keyframes ldModelScan { from { transform: translateY(20%); } to { transform: translateY(420%); } }

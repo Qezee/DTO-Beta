@@ -1,0 +1,2736 @@
+{
+ "format": "dto-map",
+ "version": 1,
+ "name": "HUB ship",
+ "floorGap": 8,
+ "floors": [
+  {
+   "id": 1,
+   "label": "HUB"
+  }
+ ],
+ "rules": {
+  "airlockFloor": 1,
+  "noDisabledDoors": true,
+  "hub": true,
+  "mapLamps": true,
+  "coreFloor": 1,
+  "sectorsSpanFloors": false,
+  "areaMaxRooms": 10,
+  "footprint": [
+   300,
+   300
+  ],
+  "layers": null
+ },
+ "sectors": [
+  {
+   "id": "common",
+   "label": "Common Sector",
+   "color": "#4f86ff",
+   "notes": "Layers: middle and upper.\nLook: \"bland spaceship corridors and common rooms\". \"Best lighting of all sectors.\"\nEnemies: \"Only regular astropods of all sizes can spawn here.\"\nLoot: no Epic or Prime items; \"very little odds of having Valuables, Attachments, Armour, or keys\"."
+  },
+  {
+   "id": "residential",
+   "label": "Residential",
+   "color": "#f3b64a",
+   "notes": "Layers: middle and upper.\nLook: \"living quarters with wallpaper, wooden looking furniture and shelves\". No wood anywhere (2026-11-17, Laurent). Rooms: bedrooms, living rooms, libraries, kitchens, leisure areas.\nEnemies: the Centipede, hides \"under beds, in shelves, under tables or on ceilings\", not blind, attacks on sight; Stalk: waits until the player looks away.\nLoot: \"more valuables\" (R26)."
+  },
+  {
+   "id": "storage",
+   "label": "Storage",
+   "color": "#a47cf5",
+   "notes": "Layers: middle (\"some\", behind Unique Keys) and lower.\nLook: \"Bland storage spaces with empty idle containers as well as lootable containers and shelves. Not well lit up.\"\nEnemies: on the lower layer it \"can spawn Moths\".\nLoot: no favourite type, \"more higher rarity items than any other sector\" (R26)."
+  },
+  {
+   "id": "engineering",
+   "label": "Engineering",
+   "color": "#73d16a",
+   "notes": "Layers: lower.\nLook: \"engineering rooms with pipes, metal crates, valves and pressure tanks\". \"The lowest light in the entire ship\", the flashlight is needed. The floor \"could be damp and make more noise than usual\".\nEnemies: the Moth, flying, \"attracted to light\" (defined later).\nLoot: more upgrade items, \"mechanical and electrical parts that can be used on the HUB\" (R26)."
+  },
+  {
+   "id": "medical",
+   "label": "Medical",
+   "color": "#38cfc4",
+   "notes": "Layers: upper.\nLook: \"hospital corridors and patient rooms, with the occasional waiting room and surgery room\". Walls, floors and ceilings whiter than the rest of the ship.\nEnemies: Egg sacs on the ground or walls at random spots from the start; brushing or shooting one releases 3 to 5 Tiny Astropods.\nLoot: more meds (R26)."
+  },
+  {
+   "id": "security",
+   "label": "Security",
+   "color": "#ef6a5a",
+   "notes": "Layers: lower.\n\"Small and usually locked behind a key.\" Like Storage \"but with gun cabinets and ammo crates\". At least one weapon as free loot.\nEnemies: no special type, \"more likely to have bigger standard Astropods\".\nLoot: more weapons and ammo (R26)."
+  },
+  {
+   "id": "admin",
+   "label": "Admin",
+   "color": "#d9c98a",
+   "notes": "Added 2026-11-16 (Laurent).\nLook: offices, \"office supplies\".\nLoot: \"valuables\"; odds set on the Loot Board.\nLayers: any (R365).\nEnemies: TODO."
+  },
+  {
+   "id": "bridge",
+   "label": "Bridge",
+   "color": "#f07fbf",
+   "notes": "Layers: upper. \"Devoid of loot or enemies\", \"quest-related\", \"locked behind a level 2 key\"."
+  },
+  {
+   "id": "unassigned",
+   "label": "Unassigned",
+   "color": "#7d879c",
+   "notes": "Spaces with no Sector yet."
+  }
+ ],
+ "zones": [],
+ "spaces": [
+  {
+   "id": "sealedStern",
+   "kind": "room",
+   "label": "Sealed",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -13,
+   "x1": 13,
+   "z0": -48,
+   "z1": -37.5,
+   "h": 3.2,
+   "roomKind": "service",
+   "sink": 0.72,
+   "bevel": 0.35,
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -13,
+        -46.8
+       ],
+       [
+        -11.8,
+        -48
+       ],
+       [
+        11.8,
+        -48
+       ],
+       [
+        13,
+        -46.8
+       ],
+       [
+        13,
+        -37.5
+       ],
+       [
+        -13,
+        -37.5
+       ]
+      ]
+     ],
+     "h": 3.2
+    }
+   ]
+  },
+  {
+   "id": "sealedW1",
+   "kind": "room",
+   "label": "Sealed",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -13,
+   "x1": -2,
+   "z0": -37.5,
+   "z1": -32,
+   "h": 3.2,
+   "roomKind": "bedroom",
+   "sink": 0.72,
+   "bevel": 0.35
+  },
+  {
+   "id": "sealedW2",
+   "kind": "room",
+   "label": "Sealed",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -13,
+   "x1": -2,
+   "z0": -32,
+   "z1": -22,
+   "h": 3.2,
+   "roomKind": "bedroom",
+   "sink": 0.72,
+   "bevel": 0.35,
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -13,
+        -32
+       ],
+       [
+        -2,
+        -32
+       ],
+       [
+        -2,
+        -22
+       ],
+       [
+        -12,
+        -22
+       ],
+       [
+        -13,
+        -23
+       ]
+      ]
+     ],
+     "h": 3.2
+    }
+   ]
+  },
+  {
+   "id": "sealedE1",
+   "kind": "room",
+   "label": "Sealed",
+   "sector": "residential",
+   "floor": 1,
+   "x0": 2,
+   "x1": 13,
+   "z0": -37.5,
+   "z1": -30,
+   "h": 3.2,
+   "roomKind": "bedroom",
+   "sink": 0.72,
+   "bevel": 0.35
+  },
+  {
+   "id": "sealedE2",
+   "kind": "room",
+   "label": "Sealed",
+   "sector": "residential",
+   "floor": 1,
+   "x0": 2,
+   "x1": 13,
+   "z0": -30,
+   "z1": -22,
+   "h": 3.2,
+   "roomKind": "bedroom",
+   "sink": 0.72,
+   "bevel": 0.35,
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        2,
+        -30
+       ],
+       [
+        13,
+        -30
+       ],
+       [
+        13,
+        -23
+       ],
+       [
+        12,
+        -22
+       ],
+       [
+        2,
+        -22
+       ]
+      ]
+     ],
+     "h": 3.2
+    }
+   ]
+  },
+  {
+   "id": "matronHall",
+   "kind": "room",
+   "label": "Stern Corridor",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -2,
+   "x1": 2,
+   "z0": -37.5,
+   "z1": -22,
+   "h": 3.2,
+   "roomKind": "corridor",
+   "sink": 0.72,
+   "bevel": 0.8
+  },
+  {
+   "id": "hall",
+   "kind": "room",
+   "label": "Central Hall",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -5.5,
+   "x1": 5.5,
+   "z0": -13,
+   "z1": 0,
+   "h": 4.364,
+   "roomKind": "living",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -5.5,
+        -13
+       ],
+       [
+        5.5,
+        -13
+       ],
+       [
+        2,
+        -11.5
+       ],
+       [
+        2,
+        -0.5
+       ],
+       [
+        1.5,
+        0
+       ],
+       [
+        -3,
+        0
+       ],
+       [
+        -3.5,
+        -0.5
+       ],
+       [
+        -3.5,
+        -11.5
+       ]
+      ]
+     ],
+     "h": 4.364
+    }
+   ],
+   "ceil": {
+    "axis": "z",
+    "pts": [
+     [
+      -13,
+      4.364
+     ],
+     [
+      0,
+      3.891
+     ]
+    ]
+   },
+   "bevel": 1.4
+  },
+  {
+   "id": "lowerHall",
+   "kind": "room",
+   "label": "Lower Hall",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -5.5,
+   "x1": 5.5,
+   "z0": -22,
+   "z1": -13,
+   "h": 5.444,
+   "roomKind": "living",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -4,
+        -22
+       ],
+       [
+        4,
+        -22
+       ],
+       [
+        5.5,
+        -20.5
+       ],
+       [
+        5.5,
+        -13
+       ],
+       [
+        -5.5,
+        -13
+       ],
+       [
+        -5.5,
+        -20.5
+       ]
+      ]
+     ],
+     "h": 5.444
+    }
+   ],
+   "sink": 1.08,
+   "ceil": {
+    "axis": "z",
+    "pts": [
+     [
+      -22,
+      5.3
+     ],
+     [
+      -13,
+      5.444
+     ]
+    ]
+   },
+   "bevel": 1.4
+  },
+  {
+   "id": "doctor",
+   "kind": "room",
+   "label": "Doctor's Clinic",
+   "sector": "medical",
+   "floor": 1,
+   "x0": -11,
+   "x1": -5.5,
+   "z0": -20,
+   "z1": -12,
+   "h": 2.9,
+   "roomKind": "service",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -11,
+        -19.4
+       ],
+       [
+        -10.4,
+        -20
+       ],
+       [
+        -5.5,
+        -20
+       ],
+       [
+        -5.5,
+        -12
+       ],
+       [
+        -10.4,
+        -12
+       ],
+       [
+        -11,
+        -12.6
+       ]
+      ]
+     ],
+     "h": 2.9
+    }
+   ],
+   "ceil": {
+    "axis": "x",
+    "pts": [
+     [
+      -11,
+      2.5
+     ],
+     [
+      -5.5,
+      2.9
+     ]
+    ]
+   },
+   "bevel": 0.35,
+   "skin": "hub-3"
+  },
+  {
+   "id": "scrapper",
+   "kind": "room",
+   "label": "Scrapper's Booth",
+   "sector": "storage",
+   "floor": 1,
+   "x0": -8.5,
+   "x1": -3.5,
+   "z0": -8,
+   "z1": -2,
+   "h": 3.82,
+   "roomKind": "service",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -8.5,
+        -7.4
+       ],
+       [
+        -7.9,
+        -8
+       ],
+       [
+        -3.5,
+        -8
+       ],
+       [
+        -3.5,
+        -2
+       ],
+       [
+        -7.9,
+        -2
+       ],
+       [
+        -8.5,
+        -2.6
+       ]
+      ]
+     ],
+     "h": 3.82
+    }
+   ],
+   "ceil": {
+    "axis": "x",
+    "pts": [
+     [
+      -8.5,
+      3.42
+     ],
+     [
+      -3.5,
+      3.82
+     ]
+    ]
+   },
+   "bevel": 0.35,
+   "skin": "hub-1"
+  },
+  {
+   "id": "cell",
+   "kind": "room",
+   "label": "Prisoner's Cell",
+   "sector": "security",
+   "floor": 1,
+   "x0": 5.5,
+   "x1": 11.5,
+   "z0": -18.5,
+   "z1": -14.5,
+   "h": 2.12,
+   "roomKind": "service",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        5.5,
+        -18.5
+       ],
+       [
+        10.9,
+        -18.5
+       ],
+       [
+        11.5,
+        -17.9
+       ],
+       [
+        11.5,
+        -15.1
+       ],
+       [
+        10.9,
+        -14.5
+       ],
+       [
+        5.5,
+        -14.5
+       ]
+      ]
+     ],
+     "h": 2.12
+    }
+   ],
+   "ceil": {
+    "axis": "x",
+    "pts": [
+     [
+      5.5,
+      2.12
+     ],
+     [
+      11.5,
+      1.72
+     ]
+    ]
+   },
+   "bevel": 0.35,
+   "skin": "hub-3"
+  },
+  {
+   "id": "player",
+   "kind": "room",
+   "label": "Your Quarters",
+   "sector": "residential",
+   "floor": 1,
+   "x0": 2,
+   "x1": 8,
+   "z0": -9.5,
+   "z1": -1,
+   "h": 3.4,
+   "roomKind": "bedroom",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        2,
+        -9.5
+       ],
+       [
+        7.4,
+        -9.5
+       ],
+       [
+        8,
+        -8.9
+       ],
+       [
+        8,
+        -1.6
+       ],
+       [
+        7.4,
+        -1
+       ],
+       [
+        2,
+        -1
+       ]
+      ]
+     ],
+     "h": 3.4
+    }
+   ],
+   "ceil": {
+    "axis": "x",
+    "pts": [
+     [
+      2,
+      3.4
+     ],
+     [
+      8,
+      2.8
+     ]
+    ]
+   },
+   "bevel": 0.35
+  },
+  {
+   "id": "nook",
+   "kind": "room",
+   "label": "Nook",
+   "sector": "residential",
+   "floor": 1,
+   "x0": 8,
+   "x1": 9.4,
+   "z0": -5,
+   "z1": -2.2,
+   "h": 2.45,
+   "roomKind": "bedroom",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        8,
+        -5
+       ],
+       [
+        9,
+        -5
+       ],
+       [
+        9.4,
+        -4.6
+       ],
+       [
+        9.4,
+        -2.6
+       ],
+       [
+        9,
+        -2.2
+       ],
+       [
+        8,
+        -2.2
+       ]
+      ]
+     ],
+     "h": 2.45
+    }
+   ],
+   "ceil": {
+    "axis": "x",
+    "pts": [
+     [
+      8,
+      2.45
+     ],
+     [
+      9.4,
+      2.15
+     ]
+    ]
+   },
+   "bevel": 0.25
+  },
+  {
+   "id": "stairs",
+   "kind": "room",
+   "label": "Bridge Stairs",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -1.5,
+   "x1": 1.5,
+   "z0": 0,
+   "z1": 8,
+   "h": 3.891,
+   "roomKind": "corridor",
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -1.5,
+        0
+       ],
+       [
+        1.5,
+        0
+       ],
+       [
+        1.5,
+        7.4
+       ],
+       [
+        0.9,
+        8
+       ],
+       [
+        -0.9,
+        8
+       ],
+       [
+        -1.5,
+        7.4
+       ]
+      ]
+     ],
+     "h": 3.891
+    }
+   ],
+   "ceil": {
+    "axis": "z",
+    "pts": [
+     [
+      0,
+      3.891
+     ],
+     [
+      8,
+      3.6
+     ]
+    ]
+   },
+   "bevel": 0.35
+  }
+ ],
+ "doors": [
+  {
+   "id": "dSternW",
+   "a": "sealedW1",
+   "b": "matronHall",
+   "x": -2,
+   "z": -34.75,
+   "axis": "x",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Sealed"
+   }
+  },
+  {
+   "id": "dW2",
+   "a": "sealedW2",
+   "b": "matronHall",
+   "x": -2,
+   "z": -27,
+   "axis": "x",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Sealed"
+   }
+  },
+  {
+   "id": "dE1",
+   "a": "sealedE1",
+   "b": "matronHall",
+   "x": 2,
+   "z": -33.75,
+   "axis": "x",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Sealed"
+   }
+  },
+  {
+   "id": "dE2",
+   "a": "sealedE2",
+   "b": "matronHall",
+   "x": 2,
+   "z": -26,
+   "axis": "x",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Sealed"
+   }
+  },
+  {
+   "id": "dStern",
+   "a": "sealedStern",
+   "b": "matronHall",
+   "x": 0,
+   "z": -37.5,
+   "axis": "z",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Sealed"
+   }
+  },
+  {
+   "id": "dMatron",
+   "a": "lowerHall",
+   "b": "matronHall",
+   "x": 0,
+   "z": -22,
+   "axis": "z",
+   "floor": 1,
+   "open": true,
+   "w": 3
+  },
+  {
+   "id": "dDoctor",
+   "a": "lowerHall",
+   "b": "doctor",
+   "x": -5.5,
+   "z": -16,
+   "axis": "x",
+   "floor": 1
+  },
+  {
+   "id": "dScrapper",
+   "a": "hall",
+   "b": "scrapper",
+   "x": -3.5,
+   "z": -5,
+   "axis": "x",
+   "floor": 1,
+   "open": true,
+   "w": 4
+  },
+  {
+   "id": "dCell",
+   "a": "lowerHall",
+   "b": "cell",
+   "x": 5.5,
+   "z": -17.4,
+   "axis": "x",
+   "floor": 1,
+   "lock": {
+    "type": "locked",
+    "level": 1,
+    "unique": "Cell"
+   }
+  },
+  {
+   "id": "dPlayer",
+   "a": "hall",
+   "b": "player",
+   "x": 2,
+   "z": -5,
+   "axis": "x",
+   "floor": 1
+  },
+  {
+   "id": "dStairs",
+   "a": "hall",
+   "b": "stairs",
+   "x": 0,
+   "z": 0,
+   "axis": "z",
+   "floor": 1,
+   "open": true,
+   "w": 3
+  },
+  {
+   "id": "dLowerHall",
+   "a": "hall",
+   "b": "lowerHall",
+   "x": 0,
+   "z": -13,
+   "axis": "z",
+   "floor": 1,
+   "open": true,
+   "w": 11
+  },
+  {
+   "id": "dNook",
+   "a": "player",
+   "b": "nook",
+   "x": 8,
+   "z": -3.6,
+   "axis": "x",
+   "floor": 1,
+   "open": true,
+   "w": 2.8
+  }
+ ],
+ "walls": [],
+ "platforms": [
+  {
+   "id": "plBridge",
+   "floor": 1,
+   "x0": -1.5,
+   "x1": 1.5,
+   "z0": 3,
+   "z1": 8,
+   "top": 1.44,
+   "rail": false
+  },
+  {
+   "id": "plScrapper",
+   "floor": 1,
+   "x0": -8.5,
+   "x1": -3.5,
+   "z0": -8,
+   "z1": -2,
+   "top": 0.72,
+   "rail": false
+  },
+  {
+   "id": "plWalkW",
+   "floor": 1,
+   "x0": -5.5,
+   "x1": -3.5,
+   "z0": -20.4,
+   "z1": -13,
+   "top": 1.08,
+   "rail": false
+  },
+  {
+   "id": "plWalkE",
+   "floor": 1,
+   "x0": 3.5,
+   "x1": 5.5,
+   "z0": -20.4,
+   "z1": -13,
+   "top": 1.08,
+   "rail": false
+  }
+ ],
+ "stairs": [
+  {
+   "id": "stBridge",
+   "floor": 1,
+   "type": "stairs",
+   "x0": 0,
+   "z0": 0.2,
+   "x1": 0,
+   "z1": 3,
+   "w": 3,
+   "from": 0,
+   "to": 1.44,
+   "rail": "both",
+   "round": 0.3
+  },
+  {
+   "id": "stScrapper",
+   "floor": 1,
+   "type": "stairs",
+   "x0": -2.42,
+   "z0": -5,
+   "x1": -3.5,
+   "z1": -5,
+   "w": 4,
+   "from": 0,
+   "to": 0.72,
+   "rail": "both",
+   "round": 0.3
+  },
+  {
+   "id": "stLowerHall",
+   "floor": 1,
+   "type": "stairs",
+   "x0": 0,
+   "z0": -14.8,
+   "x1": 0,
+   "z1": -13,
+   "w": 7,
+   "from": 0,
+   "to": 1.08,
+   "rail": "none",
+   "round": 0.3
+  },
+  {
+   "id": "stMatron",
+   "floor": 1,
+   "type": "stairs",
+   "x0": 0,
+   "z0": -21.4,
+   "x1": 0,
+   "z1": -22,
+   "w": 4,
+   "from": 0,
+   "to": 0.36,
+   "rail": "none",
+   "round": 0.25
+  },
+  {
+   "id": "stWalkW",
+   "floor": 1,
+   "type": "stairs",
+   "x0": -2,
+   "z0": -19.9,
+   "x1": -3.5,
+   "z1": -19.9,
+   "w": 1,
+   "from": 0,
+   "to": 1.08,
+   "rail": "both"
+  },
+  {
+   "id": "stWalkE",
+   "floor": 1,
+   "type": "stairs",
+   "x0": 2,
+   "z0": -19.9,
+   "x1": 3.5,
+   "z1": -19.9,
+   "w": 1,
+   "from": 0,
+   "to": 1.08,
+   "rail": "both"
+  }
+ ],
+ "railings": [
+  {
+   "id": "rlWalkW",
+   "floor": 1,
+   "pts": [
+    [
+     -3.52,
+     -14.32
+    ],
+    [
+     -3.52,
+     -19.4
+    ]
+   ]
+  },
+  {
+   "id": "rlWalkWS",
+   "floor": 1,
+   "pts": [
+    [
+     -5.45,
+     -20.38
+    ],
+    [
+     -3.52,
+     -20.38
+    ]
+   ]
+  },
+  {
+   "id": "rlWalkE",
+   "floor": 1,
+   "pts": [
+    [
+     3.52,
+     -14.32
+    ],
+    [
+     3.52,
+     -19.4
+    ]
+   ]
+  },
+  {
+   "id": "rlWalkES",
+   "floor": 1,
+   "pts": [
+    [
+     5.45,
+     -20.38
+    ],
+    [
+     3.52,
+     -20.38
+    ]
+   ]
+  }
+ ],
+ "props": [
+  {
+   "id": "hubTerminal",
+   "type": "screen",
+   "w": 0.1,
+   "d": 0.9,
+   "h": 0.7,
+   "x": -3.45,
+   "z": -1.1,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.15,
+   "label": "Raid terminal"
+  },
+  {
+   "id": "drTable",
+   "type": "operatingTable",
+   "w": 2.6,
+   "d": 1,
+   "h": 0.95,
+   "x": -8.8,
+   "z": -17.5,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "drLamp",
+   "type": "surgicalLamp",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 0.35,
+   "x": -10.9,
+   "z": -17.5,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.85
+  },
+  {
+   "id": "drCabinet",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": -10.65,
+   "z": -13.2,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "drAid",
+   "type": "firstAidBox",
+   "w": 0.15,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -10.95,
+   "z": -18.9,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.35
+  },
+  {
+   "id": "scCounter",
+   "type": "counter",
+   "w": 0.6,
+   "d": 2.2,
+   "h": 0.95,
+   "x": -4.9,
+   "z": -6.3,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "scCounter2",
+   "type": "counter",
+   "w": 1.6,
+   "d": 0.6,
+   "h": 0.95,
+   "x": -5.7,
+   "z": -4.9,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "scPile",
+   "type": "coverPile",
+   "w": 2.4,
+   "d": 1.3,
+   "h": 1.2,
+   "x": -6.65,
+   "z": -2.95,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "scCrate1",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -7.4,
+   "z": -6.9,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "scShelf",
+   "type": "shelf",
+   "w": 0.6,
+   "d": 2,
+   "h": 2.2,
+   "x": -8.15,
+   "z": -5,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "plStash",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": 7.65,
+   "z": -6,
+   "floor": 1,
+   "facing": "w",
+   "label": "Stash locker"
+  },
+  {
+   "id": "maChair",
+   "type": "officeChair",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 1,
+   "x": 1.2,
+   "z": -23.2,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "maCrate",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -1.3,
+   "z": -23,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "ceBunk",
+   "type": "bed",
+   "w": 2.1,
+   "d": 1,
+   "h": 0.6,
+   "x": 7.45,
+   "z": -15,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-hallDesk",
+   "type": "workDesk",
+   "w": 0.7,
+   "d": 1.4,
+   "h": 0.76,
+   "x": 1.6,
+   "z": -9.4,
+   "floor": 1,
+   "facing": "w",
+   "contents": "full"
+  },
+  {
+   "id": "hw3-hallStool2",
+   "type": "stool",
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.45,
+   "x": 0.9,
+   "z": -9,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-hallStool3",
+   "type": "stool",
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.45,
+   "x": 0.9,
+   "z": -9.9,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-hallWallCab",
+   "type": "wallCabinet",
+   "w": 0.35,
+   "d": 0.8,
+   "h": 0.6,
+   "x": 1.95,
+   "z": -9.4,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.5
+  },
+  {
+   "id": "hw3-hallCables1",
+   "type": "hangingCables",
+   "w": 4,
+   "d": 1,
+   "h": 0.6,
+   "x": 0,
+   "z": -17,
+   "floor": 1,
+   "facing": "n",
+   "y": 4.4
+  },
+  {
+   "id": "hw3-hallCables2",
+   "type": "hangingCables",
+   "w": 3,
+   "d": 1,
+   "h": 0.6,
+   "x": -0.6,
+   "z": -7,
+   "floor": 1,
+   "facing": "n",
+   "y": 2.5
+  },
+  {
+   "id": "hw3-hallBoard",
+   "type": "notes",
+   "w": 0.02,
+   "d": 0.9,
+   "h": 0.7,
+   "x": 1.98,
+   "z": -11,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.55
+  },
+  {
+   "id": "hw3-hallClock",
+   "type": "clock",
+   "w": 0.05,
+   "d": 0.36,
+   "h": 0.15,
+   "x": -3.48,
+   "z": -9,
+   "floor": 1,
+   "facing": "e",
+   "y": 2.05
+  },
+  {
+   "id": "hw3-hallExt",
+   "type": "extinguisher",
+   "w": 0.2,
+   "d": 0.25,
+   "h": 0.6,
+   "x": 5.48,
+   "z": -19.8,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.63
+  },
+  {
+   "id": "hw3-hallElec",
+   "type": "electric",
+   "w": 0.2,
+   "d": 0.5,
+   "h": 0.7,
+   "x": 1.98,
+   "z": -2.4,
+   "floor": 1,
+   "facing": "w",
+   "y": 1
+  },
+  {
+   "id": "hw3-omBed",
+   "type": "bed",
+   "w": 2.1,
+   "d": 1,
+   "h": 0.6,
+   "x": 0,
+   "z": 7.2,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-omDrum",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -1.15,
+   "z": 6.35,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hw3-omClock",
+   "type": "clock",
+   "w": 0.05,
+   "d": 0.36,
+   "h": 0.15,
+   "x": 1.48,
+   "z": 3.2,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.75
+  },
+  {
+   "id": "hw3-drSink",
+   "type": "counterSink",
+   "w": 1.8,
+   "d": 0.6,
+   "h": 0.95,
+   "x": -8.5,
+   "z": -19.7,
+   "floor": 1,
+   "facing": "s",
+   "contents": "sparse"
+  },
+  {
+   "id": "hw3-drCot",
+   "type": "bed",
+   "w": 1,
+   "d": 2.1,
+   "h": 0.6,
+   "x": -7,
+   "z": -13.05,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hw3-drDesk",
+   "type": "workDesk",
+   "w": 0.7,
+   "d": 1.4,
+   "h": 0.76,
+   "x": -10.65,
+   "z": -15.6,
+   "floor": 1,
+   "facing": "e",
+   "contents": "full"
+  },
+  {
+   "id": "hw3-drChair",
+   "type": "officeChair",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 1,
+   "x": -9.9,
+   "z": -15.6,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-drBoard",
+   "type": "board",
+   "w": 1.2,
+   "d": 0.05,
+   "h": 0.9,
+   "x": -8.5,
+   "z": -19.98,
+   "floor": 1,
+   "facing": "s",
+   "y": 1
+  },
+  {
+   "id": "hw3-drAid2",
+   "type": "firstAidBox",
+   "w": 0.15,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -5.52,
+   "z": -13.6,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.35
+  },
+  {
+   "id": "hw3-drDrum",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -10.6,
+   "z": -18.75,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hw3-scDrums",
+   "type": "coverDrums",
+   "w": 1.3,
+   "d": 0.65,
+   "h": 0.95,
+   "x": -6.1,
+   "z": -7.6,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hw3-scDrum",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -7.4,
+   "z": -5.7,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hw3-scCrateTop",
+   "type": "crate",
+   "w": 0.8,
+   "d": 0.8,
+   "h": 0.7,
+   "x": -7.45,
+   "z": -6.85,
+   "floor": 1,
+   "facing": "e",
+   "base": 1.2
+  },
+  {
+   "id": "hw3-ceToilet",
+   "type": "toilet",
+   "w": 0.65,
+   "d": 0.5,
+   "h": 0.8,
+   "x": 11.15,
+   "z": -17.6,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hw3-scCables",
+   "type": "hangingCables",
+   "w": 1,
+   "d": 3,
+   "h": 0.6,
+   "x": -6.2,
+   "z": -5,
+   "floor": 1,
+   "facing": "e",
+   "y": 2.5
+  },
+  {
+   "id": "hwh-hallRug",
+   "type": "rug",
+   "w": 1.7,
+   "d": 2.4,
+   "h": 0.02,
+   "x": -2.2,
+   "z": -10.7,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hwh-hallSofa",
+   "type": "sofa",
+   "w": 0.9,
+   "d": 2,
+   "h": 0.85,
+   "x": -3.03,
+   "z": -11,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hwh-hallTable",
+   "type": "lowTable",
+   "w": 0.6,
+   "d": 1.1,
+   "h": 0.42,
+   "x": -1.95,
+   "z": -11,
+   "floor": 1,
+   "facing": "e",
+   "contents": "sparse"
+  },
+  {
+   "id": "hwh-hallArmchair",
+   "type": "armchair",
+   "w": 0.85,
+   "d": 0.9,
+   "h": 0.85,
+   "x": -3.06,
+   "z": -9.25,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hwh-hallLamp",
+   "type": "floorLamp",
+   "w": 0.45,
+   "d": 0.45,
+   "h": 1.6,
+   "x": -3.2,
+   "z": -12.35,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hwh-hallCrt",
+   "type": "crtSet",
+   "w": 0.55,
+   "d": 0.7,
+   "h": 1.15,
+   "x": 1.72,
+   "z": -10.8,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hwh-hallPic1",
+   "type": "pictureFrame",
+   "w": 0.04,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -3.48,
+   "z": -11.4,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.45
+  },
+  {
+   "id": "hwh-hallPic2",
+   "type": "pictureFrame",
+   "w": 0.04,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -3.48,
+   "z": -10.5,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.6
+  },
+  {
+   "id": "hwh-hallShelf",
+   "type": "wallShelf",
+   "w": 0.25,
+   "d": 1,
+   "h": 0.35,
+   "x": -3.375,
+   "z": -7.9,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.45,
+   "contents": "sparse"
+  },
+  {
+   "id": "hwh-omLamp",
+   "type": "floorLamp",
+   "w": 0.45,
+   "d": 0.45,
+   "h": 1.6,
+   "x": 1.2,
+   "z": 6.25,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hwh-drPic",
+   "type": "pictureFrame",
+   "w": 0.04,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -10.98,
+   "z": -14.6,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.45
+  },
+  {
+   "id": "hwh-drShelf",
+   "type": "wallShelf",
+   "w": 1,
+   "d": 0.25,
+   "h": 0.35,
+   "x": -9.3,
+   "z": -12.125,
+   "floor": 1,
+   "facing": "n",
+   "y": 1.45,
+   "contents": "sparse"
+  },
+  {
+   "id": "hv-plBed",
+   "type": "bed",
+   "w": 2.1,
+   "d": 1,
+   "h": 0.6,
+   "x": 5.6,
+   "z": -1.75,
+   "floor": 1,
+   "facing": "n",
+   "label": "Bed"
+  },
+  {
+   "id": "hv-windowSeat",
+   "type": "windowSeat",
+   "w": 0.6,
+   "d": 1.8,
+   "h": 0.8,
+   "x": 8.9,
+   "z": -3.6,
+   "floor": 1,
+   "facing": "w",
+   "label": "Window seat"
+  },
+  {
+   "id": "hr-rug",
+   "type": "rug",
+   "w": 2.8,
+   "d": 3.6,
+   "h": 0.02,
+   "x": 1.7,
+   "z": -17.2,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-rug2",
+   "type": "rug",
+   "w": 1.8,
+   "d": 1.2,
+   "h": 0.02,
+   "x": 0,
+   "z": -20.6,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-sofa",
+   "type": "sofa",
+   "w": 0.9,
+   "d": 2,
+   "h": 0.85,
+   "x": 3,
+   "z": -17.4,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hr-table",
+   "type": "lowTable",
+   "w": 0.6,
+   "d": 1.1,
+   "h": 0.42,
+   "x": 1.9,
+   "z": -17.3,
+   "floor": 1,
+   "facing": "e",
+   "contents": "full"
+  },
+  {
+   "id": "hr-armW",
+   "type": "armchair",
+   "w": 0.9,
+   "d": 0.85,
+   "h": 0.85,
+   "x": 3,
+   "z": -15.4,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-armE",
+   "type": "armchair",
+   "w": 0.9,
+   "d": 0.85,
+   "h": 0.85,
+   "x": 3,
+   "z": -18.9,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-crt",
+   "type": "crtSet",
+   "w": 0.7,
+   "d": 0.55,
+   "h": 1.15,
+   "x": 0.6,
+   "z": -18.1,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-lamp",
+   "type": "floorLamp",
+   "w": 0.45,
+   "d": 0.45,
+   "h": 1.6,
+   "x": -3.1,
+   "z": -19,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "hr-stool",
+   "type": "stool",
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.45,
+   "x": -1.95,
+   "z": -17.6,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-drum",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -2.8,
+   "z": -21,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hr-fuel",
+   "type": "fuelCan",
+   "w": 0.35,
+   "d": 0.2,
+   "h": 0.45,
+   "x": -2.3,
+   "z": -21.6,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hr-gen",
+   "type": "portableGen",
+   "w": 0.7,
+   "d": 0.45,
+   "h": 0.55,
+   "x": 2.8,
+   "z": -21,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hr-drum2",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": 2.2,
+   "z": -21.6,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hr-crateW",
+   "type": "crate",
+   "w": 0.9,
+   "d": 0.9,
+   "h": 0.9,
+   "x": -5,
+   "z": -19.9,
+   "floor": 1,
+   "facing": "e",
+   "y": 1.08
+  },
+  {
+   "id": "hr-cabE",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.8,
+   "h": 2,
+   "x": 5.2,
+   "z": -20,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.08
+  },
+  {
+   "id": "hr-picW1",
+   "type": "pictureFrame",
+   "w": 0.04,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -5.48,
+   "z": -14.2,
+   "floor": 1,
+   "facing": "e",
+   "y": 2.58
+  },
+  {
+   "id": "hr-picW2",
+   "type": "pictureFrame",
+   "w": 0.04,
+   "d": 0.4,
+   "h": 0.3,
+   "x": -5.48,
+   "z": -17.6,
+   "floor": 1,
+   "facing": "e",
+   "y": 2.48
+  },
+  {
+   "id": "hr-shelfE",
+   "type": "wallShelf",
+   "w": 0.25,
+   "d": 1,
+   "h": 0.35,
+   "x": 5.375,
+   "z": -14.3,
+   "floor": 1,
+   "facing": "w",
+   "y": 2.5300000000000002,
+   "contents": "sparse"
+  },
+  {
+   "id": "hr-cablesW",
+   "type": "hangingCables",
+   "w": 1,
+   "d": 4,
+   "h": 0.6,
+   "x": -4.5,
+   "z": -16.8,
+   "floor": 1,
+   "facing": "e",
+   "y": 4,
+   "mount": "ceiling"
+  },
+  {
+   "id": "hr-cooker",
+   "type": "cooker",
+   "w": 1,
+   "d": 1.6,
+   "h": 1,
+   "x": 1.5,
+   "z": -7.2,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hr-shelfC",
+   "type": "wallShelf",
+   "w": 0.25,
+   "d": 1,
+   "h": 0.35,
+   "x": 1.875,
+   "z": -7.2,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.5,
+   "contents": "full"
+  },
+  {
+   "id": "hr-hDrum",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": 1.65,
+   "z": -3.2,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hr-hFuel",
+   "type": "fuelCan",
+   "w": 0.35,
+   "d": 0.2,
+   "h": 0.45,
+   "x": 1.75,
+   "z": -3.8,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hr-hGen",
+   "type": "portableGen",
+   "w": 0.45,
+   "d": 0.7,
+   "h": 0.55,
+   "x": 1.6,
+   "z": -4.2,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "hr-hRug",
+   "type": "rug",
+   "w": 1.6,
+   "d": 2.2,
+   "h": 0.02,
+   "x": -1.4,
+   "z": -9.8,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-hCrate",
+   "type": "crate",
+   "w": 0.9,
+   "d": 0.9,
+   "h": 0.9,
+   "x": -3,
+   "z": -8.6,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-hCrate2",
+   "type": "crate",
+   "w": 0.7,
+   "d": 0.7,
+   "h": 0.7,
+   "x": -3.05,
+   "z": -8.6,
+   "floor": 1,
+   "facing": "e",
+   "y": 0.9
+  },
+  {
+   "id": "hr-hStool",
+   "type": "stool",
+   "w": 0.4,
+   "d": 0.4,
+   "h": 0.45,
+   "x": -1.6,
+   "z": -11.6,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "hr-hCables",
+   "type": "hangingCables",
+   "w": 4,
+   "d": 1,
+   "h": 0.6,
+   "x": 0,
+   "z": -3.6,
+   "floor": 1,
+   "facing": "n",
+   "y": 3.2,
+   "mount": "ceiling"
+  },
+  {
+   "id": "hr-mess",
+   "type": "table",
+   "w": 0.9,
+   "d": 1.6,
+   "h": 0.75,
+   "x": -2.65,
+   "z": -16.6,
+   "floor": 1,
+   "facing": "w",
+   "contents": "full"
+  },
+  {
+   "id": "hr-messChairN",
+   "type": "chair",
+   "w": 0.5,
+   "d": 0.5,
+   "h": 0.9,
+   "x": -2.65,
+   "z": -15.45,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "hr-messChairS",
+   "type": "chair",
+   "w": 0.5,
+   "d": 0.5,
+   "h": 0.9,
+   "x": -2.65,
+   "z": -17.75,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "hr-lamp2",
+   "type": "floorLamp",
+   "w": 0.45,
+   "d": 0.45,
+   "h": 1.6,
+   "x": 3.2,
+   "z": -16.1,
+   "floor": 1,
+   "facing": "w"
+  }
+ ],
+ "containers": [],
+ "ammo": [],
+ "weapons": [],
+ "hazards": [],
+ "playerStart": {
+  "x": 4.5,
+  "z": -5,
+  "yaw": 1.5708,
+  "floor": 1
+ },
+ "hub": {
+  "traders": [
+   {
+    "id": "oldMan",
+    "x": 0,
+    "z": 1.7,
+    "y": 0.92,
+    "pose": "sit",
+    "yaw": 0
+   },
+   {
+    "id": "doctor",
+    "x": -7.6,
+    "z": -16,
+    "pose": "stand",
+    "yaw": -1.5708,
+    "y": 0
+   },
+   {
+    "id": "matron",
+    "x": 0,
+    "z": -24.6,
+    "pose": "stand",
+    "yaw": 3.1416,
+    "y": -0.72
+   },
+   {
+    "id": "prisoner",
+    "x": 6.65,
+    "z": -15.55,
+    "pose": "sit",
+    "yaw": 1.4,
+    "y": 0.5
+   },
+   {
+    "id": "scrapper",
+    "x": -6.4,
+    "z": -6.4,
+    "pose": "stand",
+    "yaw": -1.5708,
+    "y": 0.72
+   }
+  ],
+  "blocks": [
+   {
+    "id": "oldManStairs",
+    "minX": -1.5,
+    "maxX": 1.5,
+    "minZ": 0.6,
+    "maxZ": 2.8,
+    "top": 4
+   },
+   {
+    "id": "matronDoor",
+    "minX": -2,
+    "maxX": 2,
+    "minZ": -25.6,
+    "maxZ": -23.4,
+    "top": 4
+   }
+  ],
+  "machines": [
+   {
+    "id": "vending",
+    "x": 1.55,
+    "z": -1.35,
+    "w": 1,
+    "d": 0.9,
+    "h": 1.9,
+    "facing": "w"
+   }
+  ],
+  "points": [
+   {
+    "id": "terminal",
+    "kind": "raid",
+    "x": -3.2,
+    "z": -1.1,
+    "label": "Raid terminal"
+   },
+   {
+    "id": "stash",
+    "kind": "stash",
+    "x": 7.2,
+    "z": -6,
+    "label": "Stash"
+   }
+  ],
+  "start": {
+   "x": 4.5,
+   "z": -5,
+   "yaw": 1.5708
+  },
+  "decor": [
+   {
+    "id": "hw3-omLiquor",
+    "item": "valuable:liquor",
+    "x": -1.1,
+    "z": 1.3,
+    "yaw": 0.4
+   },
+   {
+    "id": "hw3-omGlass",
+    "item": "valuable:drinkingGlass",
+    "x": -0.95,
+    "z": 1.05,
+    "yaw": 0
+   },
+   {
+    "id": "hw3-omBook1",
+    "item": "valuable:bookNight",
+    "x": 1.1,
+    "z": 1.6,
+    "yaw": 1.2
+   },
+   {
+    "id": "hw3-omBook2",
+    "item": "valuable:bookStar",
+    "x": 1.15,
+    "z": 2.4,
+    "yaw": -0.3
+   },
+   {
+    "id": "hw3-omCoffee",
+    "item": "valuable:coffee",
+    "x": 1,
+    "z": 3.3,
+    "yaw": 0
+   },
+   {
+    "id": "hw3-omCig",
+    "item": "valuable:cigarette",
+    "x": -1,
+    "z": 2.3,
+    "yaw": 0.8
+   },
+   {
+    "id": "hw3-omAmulet",
+    "item": "valuable:sunAmulet",
+    "x": -1.1,
+    "z": 3.5,
+    "yaw": 2
+   },
+   {
+    "id": "hw3-omFlask",
+    "item": "valuable:flask",
+    "x": 0.9,
+    "z": 6.65,
+    "yaw": 0.5
+   },
+   {
+    "id": "hw3-omMre",
+    "item": "valuable:mre",
+    "x": -0.4,
+    "z": 6.5,
+    "yaw": 1.4
+   },
+   {
+    "id": "hw3-scP9",
+    "item": "weapon:p9",
+    "x": -4.9,
+    "z": -6.9,
+    "yaw": 1.4
+   },
+   {
+    "id": "hw3-scMag",
+    "item": "attachment:extMag",
+    "x": -4.85,
+    "z": -5.8,
+    "yaw": 0.3
+   },
+   {
+    "id": "hw3-scWires",
+    "item": "upgrade:wires",
+    "x": -6.2,
+    "z": -4.9,
+    "yaw": 0.9
+   },
+   {
+    "id": "hw3-scTool",
+    "item": "upgrade:toolbox",
+    "x": -5.4,
+    "z": -4.95,
+    "yaw": 0.1
+   },
+   {
+    "id": "hw3-scBolts",
+    "item": "upgrade:bolts",
+    "x": -7.6,
+    "z": -5.3,
+    "yaw": 0
+   },
+   {
+    "id": "hw3-scPlates",
+    "item": "upgrade:metalPlates",
+    "x": -6.4,
+    "z": -4.2,
+    "yaw": 0.6
+   },
+   {
+    "id": "hw3-scPipe",
+    "item": "upgrade:pipe",
+    "x": -7.4,
+    "z": -4,
+    "yaw": 1.9
+   },
+   {
+    "id": "hw3-scPanel",
+    "item": "upgrade:electricPanel",
+    "x": -6,
+    "z": -5.6,
+    "yaw": -0.4
+   },
+   {
+    "id": "hw3-scBatt",
+    "item": "upgrade:batteries",
+    "x": -7.65,
+    "z": -2.6,
+    "yaw": 0.2
+   },
+   {
+    "id": "hw3-scBoard",
+    "item": "upgrade:motherboard",
+    "x": -7.55,
+    "z": -3.1,
+    "yaw": 1.1
+   },
+   {
+    "id": "hw3-scSmg",
+    "item": "weapon:smg",
+    "x": -7.4,
+    "z": -6.9,
+    "yaw": 0.7
+   },
+   {
+    "id": "hw3-scBar",
+    "item": "weapon:crowbar",
+    "x": -5,
+    "z": -3.6,
+    "yaw": 2.4
+   },
+   {
+    "id": "hw3-scAmmo",
+    "item": "ammo:ballistic",
+    "x": -5.75,
+    "z": -7.2,
+    "yaw": 0.2
+   },
+   {
+    "id": "hw3-scHolo",
+    "item": "upgrade:holoScreen",
+    "x": -5.6,
+    "z": -2.5,
+    "yaw": -0.8
+   },
+   {
+    "id": "hw3-scPistol",
+    "item": "weapon:simplePistol",
+    "x": -4.8,
+    "z": -5.3,
+    "yaw": 2.8
+   },
+   {
+    "id": "hw3-drMed",
+    "item": "med:surgeryTools",
+    "x": -10.7,
+    "z": -15.3,
+    "yaw": 0.3
+   },
+   {
+    "id": "hw3-drGel",
+    "item": "upgrade:sealingGel",
+    "x": -8,
+    "z": -19.7,
+    "yaw": 0
+   },
+   {
+    "id": "hw3-drTubes",
+    "item": "med:testTubes",
+    "x": -9,
+    "z": -19.7,
+    "yaw": 0.3
+   },
+   {
+    "id": "hw3-drAnti",
+    "item": "med:antibiotics",
+    "x": -10.4,
+    "z": -16,
+    "yaw": 1
+   },
+   {
+    "id": "hw3-hallCoffee",
+    "item": "valuable:coffee",
+    "x": 1.5,
+    "z": -9,
+    "yaw": 0
+   },
+   {
+    "id": "hw3-hallCrackers",
+    "item": "valuable:rationCrackers",
+    "x": 1.6,
+    "z": -9.9,
+    "yaw": 0.5
+   },
+   {
+    "id": "hw3-shA",
+    "item": "upgrade:emc",
+    "x": -8.15,
+    "z": -5.6,
+    "yaw": 1.5708,
+    "y": 0.84
+   },
+   {
+    "id": "hw3-shB",
+    "item": "attachment:suppressor",
+    "x": -8.15,
+    "z": -4.9,
+    "yaw": 1.2,
+    "y": 0.84
+   },
+   {
+    "id": "hw3-shC",
+    "item": "upgrade:fiberOptic",
+    "x": -8.15,
+    "z": -4.4,
+    "yaw": 1.5708,
+    "y": 0.84
+   },
+   {
+    "id": "hw3-shD",
+    "item": "storage:metalCase",
+    "x": -8.15,
+    "z": -5.4,
+    "yaw": 1.5708,
+    "y": 1.53
+   },
+   {
+    "id": "hw3-shE",
+    "item": "light:hdWorklite",
+    "x": -8.15,
+    "z": -4.5,
+    "yaw": 1.9,
+    "y": 1.53
+   },
+   {
+    "id": "hw3-shF",
+    "item": "upgrade:holoChip",
+    "x": -8.15,
+    "z": -5.7,
+    "yaw": 0.4,
+    "y": 0.16
+   },
+   {
+    "id": "hw3-shG",
+    "item": "weapon:pocketShotgun",
+    "x": -8.15,
+    "z": -4.6,
+    "yaw": 1.5708,
+    "y": 0.16
+   },
+   {
+    "id": "hw3-flA",
+    "item": "upgrade:wires",
+    "x": -6.8,
+    "z": -6.6,
+    "yaw": 2.2
+   },
+   {
+    "id": "hw3-flB",
+    "item": "attachment:foregrip",
+    "x": -7.2,
+    "z": -6.2,
+    "yaw": 0.6
+   },
+   {
+    "id": "hw3-flC",
+    "item": "upgrade:bolts",
+    "x": -5.3,
+    "z": -7,
+    "yaw": 1.1
+   },
+   {
+    "id": "hw3-flD",
+    "item": "upgrade:multitool",
+    "x": -6.6,
+    "z": -7.6,
+    "yaw": 0.2
+   },
+   {
+    "id": "hw3-flE",
+    "item": "ammo:shells",
+    "x": -7,
+    "z": -5,
+    "yaw": 2.6
+   },
+   {
+    "id": "hw3-flF",
+    "item": "upgrade:metalPlates",
+    "x": -7.85,
+    "z": -7.25,
+    "yaw": 0.9
+   },
+   {
+    "id": "hwh-hallBottle",
+    "item": "valuable:waterBottle",
+    "x": -1.85,
+    "z": -11.2,
+    "yaw": 0.4
+   }
+  ]
+ },
+ "notes": "Walkable HUB (hub-walk-plan.md). Written once by sketches/hub/build-hub.py on 2026-11-22; edit this file (or in BluuPrints) from now on. verticality pass 2026-11-23 (sketches/hub/verticality-pass.js; before-copy sketches/hub/hub-ship-before-verticality.json). porthole pass 2026-11-23 (sketches/hub/porthole-pass.js; before-copy sketches/hub/hub-ship-before-porthole.json). lamps and bank pass 2026-11-23 (sketches/hub/lamps-bank-pass.js; before-copy sketches/hub/hub-ship-before-lamps-bank.json). ship look pass 2026-11-23 (sketches/hub/ship-look-pass.js; before-copy sketches/hub/hub-ship-before-look.json). hall rework pass 2026-11-23 (sketches/hub/hall-rework-pass.js; before-copy sketches/hub/hub-ship-before-hall-rework.json). hall widen pass 2026-11-23 (sketches/hub/hall-widen-pass.js; before-copy sketches/hub/hub-ship-before-hall-widen.json). cell window pass 2026-11-23 (sketches/hub/cell-window-pass.js; before-copy sketches/hub/hub-ship-before-cell-window.json).",
+ "portholes": [
+  {
+   "id": "phNook",
+   "floor": 1,
+   "fixed": "x",
+   "at": 9.4,
+   "c": -3.6,
+   "y": 1.3,
+   "d": 0.8
+  }
+ ],
+ "lamps": [
+  {
+   "id": "lpHallW",
+   "floor": 1,
+   "kind": "wall",
+   "x": -3.5,
+   "z": -10,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpHallTerm",
+   "floor": 1,
+   "kind": "wall",
+   "x": -3.5,
+   "z": -2,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpHallE",
+   "floor": 1,
+   "kind": "wall",
+   "x": 2,
+   "z": -7.4,
+   "facing": "w",
+   "h": 2.3
+  },
+  {
+   "id": "lpHallStand",
+   "floor": 1,
+   "kind": "stand",
+   "x": -3.2,
+   "z": -12.35,
+   "h": 1.3,
+   "prop": "hwh-hallLamp"
+  },
+  {
+   "id": "lpLowerW",
+   "floor": 1,
+   "kind": "wall",
+   "x": -5.5,
+   "z": -18,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpLowerE",
+   "floor": 1,
+   "kind": "wall",
+   "x": 5.5,
+   "z": -19.4,
+   "facing": "w",
+   "h": 2.3
+  },
+  {
+   "id": "lpDocN",
+   "floor": 1,
+   "kind": "wall",
+   "x": -7.5,
+   "z": -12,
+   "facing": "n",
+   "h": 1.55
+  },
+  {
+   "id": "lpDocS",
+   "floor": 1,
+   "kind": "wall",
+   "x": -6.6,
+   "z": -20,
+   "facing": "s",
+   "h": 1.55
+  },
+  {
+   "id": "lpDocSurgical",
+   "floor": 1,
+   "kind": "stand",
+   "x": -9.6,
+   "z": -17.5,
+   "h": 1.55,
+   "prop": "drLamp",
+   "ahead": 1.3
+  },
+  {
+   "id": "lpCell",
+   "floor": 1,
+   "kind": "wall",
+   "x": 8.2,
+   "z": -14.5,
+   "facing": "n",
+   "h": 1.45
+  },
+  {
+   "id": "lpScrapN",
+   "floor": 1,
+   "kind": "wall",
+   "x": -5.4,
+   "z": -2,
+   "facing": "n",
+   "h": 2.2
+  },
+  {
+   "id": "lpScrapS",
+   "floor": 1,
+   "kind": "wall",
+   "x": -6.6,
+   "z": -8,
+   "facing": "s",
+   "h": 2.2
+  },
+  {
+   "id": "lpQuartersBed",
+   "floor": 1,
+   "kind": "wall",
+   "x": 5,
+   "z": -1,
+   "facing": "n",
+   "h": 1.5
+  },
+  {
+   "id": "lpQuartersS",
+   "floor": 1,
+   "kind": "wall",
+   "x": 4.2,
+   "z": -9.5,
+   "facing": "s",
+   "h": 2.1
+  },
+  {
+   "id": "lpNook",
+   "floor": 1,
+   "kind": "wall",
+   "x": 8.7,
+   "z": -5,
+   "facing": "s",
+   "h": 1.35
+  },
+  {
+   "id": "lpStairs",
+   "floor": 1,
+   "kind": "wall",
+   "x": -1.5,
+   "z": 5,
+   "facing": "e",
+   "h": 1.8
+  },
+  {
+   "id": "lpStairsStand",
+   "floor": 1,
+   "kind": "stand",
+   "x": 1.2,
+   "z": 6.25,
+   "h": 1.3,
+   "prop": "hwh-omLamp"
+  },
+  {
+   "id": "lpMatronW",
+   "floor": 1,
+   "kind": "wall",
+   "x": -2,
+   "z": -24.5,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpMatronE",
+   "floor": 1,
+   "kind": "wall",
+   "x": 2,
+   "z": -30,
+   "facing": "w",
+   "h": 2.3
+  },
+  {
+   "id": "lpLounge",
+   "floor": 1,
+   "kind": "stand",
+   "x": -0.45,
+   "z": -15.35,
+   "h": 1.3,
+   "prop": "hr-lamp"
+  },
+  {
+   "id": "lpLounge2",
+   "floor": 1,
+   "kind": "stand",
+   "x": 3,
+   "z": -15.4,
+   "h": 1.3,
+   "prop": "hr-lamp2"
+  }
+ ],
+ "barWindows": [
+  {
+   "id": "bwCell",
+   "floor": 1,
+   "fixed": "x",
+   "at": 5.5,
+   "c": -15.55,
+   "w": 1.2,
+   "y0": 0.9,
+   "y1": 2
+  }
+ ],
+ "created": "2026-11-23T21:03:55.056Z",
+ "modified": "2026-11-25T15:28:21.655Z",
+ "shafts": [],
+ "elevators": []
+}

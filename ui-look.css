@@ -1,0 +1,1026 @@
+/* UI look (Laurent 2026-11-18, R720 to R731; look sheet tools/ui-look-sheet.html). Loaded after style.css and overrides it.
+   Amber on black (R721 A), full CRT on menus and the inventory (R722 A; layer built by ui-look.js), CRT inside the HUD boxes only
+   at half strength (R728), Saira Condensed labels + IBM Plex Mono numbers and logs (R723 C, R727 C), minimal HUD (R729).
+   Numbers: CONFIG.ui. Strength variables (--scan, --scanHud, --glow, --glowHud) are set by UiLook.init from CONFIG.ui.crt. */
+/* UI palettes (2026-11-21, Laurent; sheet tools/ui-palette-sheet.html; CONFIG.ui.palettes): --uiR main, --uiHiR 3rd (read-outs),
+   --uiAccR 2nd (accent: rulers, rails, button edges). Defaults = the player's palette; UiLook.init writes them from CONFIG and adds one
+   rule per trader, used on the HUB's TRADERS page (hub.js sets body[data-ui-pal]). Derived colours below are redeclared on the body
+   while a trader palette is on, so they pick up its values. */
+:root { --uiR: 240,180,60; --uiHiR: 242,242,242; --uiAccR: 255,74,74; }
+:root, body[data-ui-pal]:has(#hub:not(.hidden)) {
+  --amber: rgb(var(--uiR)); --amber-hi: rgb(var(--uiHiR)); --amber-dim: rgba(var(--uiR),0.55); --amber-lo: rgba(var(--uiR),0.22); --amber-off: rgba(var(--uiR),0.09);
+  --black: #050403; --panel: rgba(14,10,4,0.9); --ink: #f2f2f2; /* 2026-11-21 (Laurent): all UI text white in every palette; was cream #f2e6cc */
+  --txtR: 242,242,242; --txt: rgb(var(--txtR)); /* the text colour: every color: that took the palette (--amber, --amber-hi, --kAmber, --kHi, --uiR) now takes this; frames, bars, slabs and fills keep the palette */
+  --red: #e0503c;
+  --label: 'Saira Condensed', 'DIN Condensed', sans-serif; --mono: 'IBM Plex Mono', Menlo, monospace;
+  --scan: 0.34; --scanHud: 0.17;
+  --glow: 0 0 4px rgba(var(--uiR),0.65), 0 0 12px rgba(var(--uiR),0.28);
+  --glowHud: 0 0 3px rgba(var(--uiR),0.4), 0 0 8px rgba(var(--uiR),0.14);
+}
+html, body { font-family: var(--label); background: var(--black); }
+
+/* ---------- the CRT layer (menus, pause, death, extracted, inventory) ---------- */
+#crt { position: fixed; inset: 0; pointer-events: none; z-index: 15; display: none; }
+#crt.on { display: block; }
+#crt canvas { position: absolute; inset: 0; width: 100%; height: 100%; mix-blend-mode: screen; image-rendering: pixelated; }
+#crt .scan { position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgba(0,0,0,var(--scan)) 0 1px, rgba(0,0,0,0) 1px 3px); }
+#crt .roll { position: absolute; left: 0; right: 0; height: 18vh; top: -20vh; background: linear-gradient(to bottom, rgba(255,210,140,0), rgba(255,210,140,0.045), rgba(255,210,140,0)); animation: crtRoll 7.5s linear infinite; }
+#crt.noRoll .roll { display: none; }
+@keyframes crtRoll { to { top: 105vh; } }
+#crt .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 58%, rgba(0,0,0,0.5) 88%, rgba(0,0,0,0.8) 100%); }
+body.crtFlicker .screen > *, body.crtFlicker #inv > * { animation: crtFlicker 5s infinite steps(1); }
+@keyframes crtFlicker { 0% { opacity: 1 } 31% { opacity: 0.965 } 32% { opacity: 1 } 63% { opacity: 0.985 } 64% { opacity: 1 } 88% { opacity: 0.95 } 89% { opacity: 1 } }
+.crossGrid { position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(var(--uiR),0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.06) 1px, transparent 1px); background-size: 80px 80px; }
+
+/* ---------- shared building blocks ---------- */
+.screen { background: radial-gradient(ellipse at center, rgba(20,14,6,0.9), rgba(4,3,2,0.98)); }
+.panel { background: var(--panel); border: 1.5px solid var(--amber-dim); border-radius: 6px; box-shadow: 0 0 10px rgba(var(--uiR),0.12), inset 0 0 18px rgba(var(--uiR),0.06); }
+h1, h2 { font-family: var(--label); font-weight: 700; color: var(--txt); text-shadow: var(--glow); }
+h1 { font-size: 46px; letter-spacing: 10px; }
+h2 { font-size: 30px; letter-spacing: 8px; }
+h3 { font-family: var(--label); }
+.sub, .note { font-family: var(--mono); color: rgba(var(--txtR),0.7); letter-spacing: 1px; }
+button { font-family: var(--mono); color: var(--txt); border: 1.5px solid var(--amber-dim); border-radius: 4px; letter-spacing: 2px; text-shadow: var(--glow); }
+button:hover, button:focus { background: rgba(var(--uiR),0.16); }
+button.big, .reportRow button { border: none; border-radius: 0; padding: 4px 12px; }
+button.big::before, .reportRow button::before { content: '[ '; } button.big::after, .reportRow button::after { content: ' ]'; }
+button.big:hover, button.big:focus, button.big.padFocus, .reportRow button:hover, .reportRow button.padFocus { background: var(--amber); color: #140d02; text-shadow: none; outline: none; box-shadow: 0 0 14px rgba(var(--uiR),0.4); }
+button.padFocus { outline: 2px solid var(--amber-hi); box-shadow: 0 0 10px rgba(var(--uiR),0.6); }
+table.controls, table.stats { font-family: var(--mono); color: var(--ink); }
+table.controls th, table.stats td:last-child { color: var(--txt); }
+table.stats td { border-bottom: 1px dotted var(--amber-lo); padding: 5px 10px; }
+.reportRow .copyMsg { font-family: var(--mono); color: var(--txt); }
+
+/* ---------- HUD (R728 CRT inside the boxes, half strength; R729 minimal) ---------- */
+#hud .hudCrt, #hpBox, #noiseBox, #ammoBox, #place, #clock, #prompt { background: var(--panel); background-image: repeating-linear-gradient(to bottom, rgba(0,0,0,var(--scanHud)) 0 1px, rgba(0,0,0,0) 1px 3px);
+  border: 1.5px solid rgba(var(--uiR),0.4); border-radius: 5px; box-shadow: 0 0 6px rgba(var(--uiR),0.08); }
+#hud { font-family: var(--label); }
+#hud .hudLabel, #place, #toast, #prompt, #weaponName, #ammoRes, #noiseText, #meleeGaugeText { text-shadow: var(--glowHud); }
+.hudLabel { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 1.5px; }
+#place { padding: 5px 12px 3px; font-weight: 700; font-size: 15px; letter-spacing: 4px; text-transform: uppercase; opacity: 1; }
+#clock { padding: 6px 10px; opacity: 1; line-height: 0; }
+#clock.closing .seg7 .on { fill: var(--red); }
+#toast { font-family: var(--mono); font-size: 14px; letter-spacing: 3px; text-shadow: var(--glowHud); }
+#prompt { font-family: var(--mono); font-size: 14px; color: var(--txt); }
+#noiseText { font-family: var(--mono); font-weight: 400; float: right; }
+#noiseMeter { height: 8px; background: var(--amber-off); -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px); }
+#noiseBox { width: 200px; bottom: auto; top: auto; left: 104px; bottom: 24px; }
+#ammoBox { padding: 8px 12px 10px; min-width: 200px; }
+#weaponName { font-weight: 700; font-size: 13px; letter-spacing: 1.5px; margin: 2px 0 4px; }
+#ammoRow { display: flex; align-items: flex-end; justify-content: flex-end; gap: 8px; }
+#ammoMag { line-height: 0; }
+#ammoRes { font-family: var(--mono); font-size: 13px; }
+#ammoBox.low #ammoMag .seg7 .on { fill: var(--red); }
+#ammoNote { font-family: var(--mono); }
+#slots .slot { font-family: var(--mono); border: 1.5px solid var(--amber-dim); border-radius: 3px; color: var(--txt); }
+#slots .slot.on { background: var(--amber); color: #140d02; opacity: 1; }
+#crosshair { box-shadow: 0 0 6px var(--amber); }
+.seg7 { display: inline-block; vertical-align: bottom; }
+.seg7 .on { fill: var(--amber); }
+.seg7 .off { fill: var(--amber-off); }
+#hud .seg7 { filter: drop-shadow(0 0 2px rgba(var(--uiR),0.5)); }
+/* health and stamina: vertical bars in the bottom-left corner (R729); armour and extra bars stack above the health */
+#hpBox { left: 24px; bottom: 24px; padding: 6px 8px 8px; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 5px; align-items: end; }
+#hpBox .hudLabel { grid-column: 1 / 3; margin-bottom: 5px; }
+#hpTags { display: none; } /* R737: replaced by #hpStatus */
+#hpBox .hudLabel { font-size: 10px; letter-spacing: 1px; }
+/* R737: bonuses (blue) and afflictions (red) beside the health bar, stacked from the bottom; shown in the inventory screen and with Full HUD */
+#hpStatus { position: absolute; left: calc(100% + 8px); bottom: 0; display: none; flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
+body.invUp #hpStatus, #hud:not(.minimal) #hpStatus { display: flex; }
+#hpStatus .st { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; white-space: nowrap; padding: 2px 8px; border: 1.5px solid; border-radius: 3px; background: var(--panel); }
+#hpStatus .st.good { color: #9fd0ff; border-color: rgba(159,208,255,0.55); }
+#hpStatus .st.bad { color: #ff8a70; border-color: rgba(224,80,60,0.7); }
+/* R737: the health bar stays visible over the inventory screen (the rest of the HUD is hidden there) */
+body.invUp #hud { z-index: 9; }
+body.invUp #hud > :not(#hpBox):not(#toast):not(#questNod):not(#hurt):not(#hurtFire):not(#hurtShock):not(#speedGauge) { visibility: hidden; }
+#hp { display: flex; flex-direction: column-reverse; gap: 3px; }
+#hp .bar { width: 14px; height: 13px; background: var(--amber); opacity: 1; box-shadow: 0 0 4px rgba(var(--uiR),0.35); }
+#hp .bar .empty { background: rgba(30,22,10,0.95); }
+#hp.low .bar:not(.armour):not(.extra) { background: var(--red); box-shadow: 0 0 5px rgba(224,80,60,0.5); }
+#stam { display: flex; flex-direction: column-reverse; gap: 3px; margin: 0; align-self: end; }
+#stam .seg { width: 7px; height: 13px; background: rgba(30,22,10,0.95); }
+#stam .seg .fill { left: 0; right: 0; top: auto; bottom: 0; width: 100%; height: 100%; }
+/* R729: the minimal HUD (default); the debug panel's "Full HUD" (CONFIG.ui.fullHud) brings the rest back */
+#hud.minimal #clock, #hud.minimal #place, #hud.minimal #ammoBox, #hud.minimal #noiseBox { display: none; }
+
+/* ---------- pause and settings (the menu look: one highlighted row, dotted leaders, key hints) ---------- */
+#pause { display: flex; }
+#pause.hidden { display: none !important; }
+#pauseTop { position: absolute; left: 40px; right: 40px; top: 26px; display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 2px dotted var(--amber-lo); font-family: var(--mono); font-size: 16px; letter-spacing: 3px; color: var(--txt); text-shadow: var(--glow); text-transform: uppercase; }
+#pauseTop #pauseClock { line-height: 0; }
+#pauseHints { position: absolute; left: 40px; right: 40px; bottom: 22px; padding-top: 12px; border-top: 2px dotted var(--amber-lo); display: flex; justify-content: space-between; font-family: var(--mono); font-size: 13px; letter-spacing: 2px; color: var(--txt); text-shadow: var(--glow); }
+#pauseHints #pauseVersion { font-size: 11px; opacity: 0.7; letter-spacing: 0.5px; }
+#pauseWrap { display: flex; gap: 60px; align-items: flex-start; width: min(1180px, calc(100% - 80px)); }
+#pauseMain.panel, #pauseMain { background: none; border: none; box-shadow: none; padding: 0; max-width: none; width: 640px; flex: none; text-align: left; }
+#pauseMain h2 { text-align: left; font-size: 34px; letter-spacing: 10px; margin: 0 0 16px; }
+.mrow, #pauseMain > button, .sensRow { display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 5px 12px 4px; border: none; border-radius: 0; background: none; font-family: var(--mono); font-size: 19px; letter-spacing: 2px; color: var(--txt); text-shadow: var(--glow); text-align: left; cursor: pointer; box-shadow: none; outline: none; }
+#pauseMain > button::before, #pauseMain > button::after { content: none; }
+#pauseMain > button::before { content: '\00a0 '; }
+#pauseMain > #resumeBtn { margin-bottom: 12px; }
+#pauseMain > #invHowBtn { margin-top: 12px; }
+.sensRow .sensName { width: auto; flex: 1; text-align: left; display: flex; align-items: center; white-space: nowrap; }
+.sensRow .sensName::after { content: ''; flex: 1; min-width: 20px; margin: 0 10px; border-bottom: 2px dotted var(--amber-lo); transform: translateY(4px); }
+.sensRow .sensVal { order: 3; width: 72px; text-align: right; color: inherit; }
+.sensRow .sensDown { order: 2; } .sensRow input { order: 4; } .sensRow .sensUp { order: 5; }
+.sensRow button { font-size: 15px; padding: 0 7px; margin: 0; border: 1.5px solid currentColor; border-radius: 3px; color: inherit; text-shadow: inherit; background: none; }
+.sensRow button::before, .sensRow button::after { content: none; }
+.sensRow .optBtn { width: auto; border: none; font-size: 19px; padding: 0; letter-spacing: 2px; }
+.sensRow input[type=range] { -webkit-appearance: none; appearance: none; width: 120px; height: 16px; margin: 0 2px; background: linear-gradient(90deg, currentColor 0 var(--p, 50%), rgba(var(--uiR),0.18) var(--p, 50%));
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); cursor: pointer; }
+.sensRow input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; background: transparent; }
+.sensRow input[type=range]::-moz-range-thumb { width: 8px; height: 16px; background: transparent; border: none; }
+.sensRow input[type=range] { color: inherit; }
+/* 2026-11-23: the jukebox volume slider on the HUB UPGRADES tab, the same segmented bar as the pause screen's */
+#hub .jbVol { display: flex; align-items: center; gap: 6px; font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); font-size: 13px; }
+#hub .jbVol b { font-family: var(--mono); font-weight: 400; letter-spacing: 0; width: 38px; color: var(--ink); }
+#hub .jbVol input[type=range] { -webkit-appearance: none; appearance: none; width: 140px; height: 16px; margin: 0; color: var(--amber); background: linear-gradient(90deg, currentColor 0 var(--p, 50%), rgba(var(--uiR),0.18) var(--p, 50%));
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); mask-image: repeating-linear-gradient(90deg, #000 0 7px, transparent 7px 10px); cursor: pointer; }
+#hub .jbVol input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 16px; background: transparent; }
+#hub .jbVol input[type=range]::-moz-range-thumb { width: 8px; height: 16px; background: transparent; border: none; }
+.sensRow .sensName::before { content: '\00a0 '; white-space: pre; }
+#pauseMain .sensRow.hl .sensName::before { content: '> '; }
+#pauseMain .hl { background: var(--amber); color: #140d02; text-shadow: none; box-shadow: 0 0 14px rgba(var(--uiR),0.4); }
+#pauseMain > button.hl::before { content: '> '; }
+#pauseMain .hl .sensName::after { border-color: rgba(20,13,2,0.35); }
+#pauseMain .hl input[type=range] { background: linear-gradient(90deg, #140d02 0 var(--p, 50%), rgba(20,13,2,0.25) var(--p, 50%)); }
+#pauseMain button.padFocus, .sensRow button.padFocus { outline: none; box-shadow: none; }
+#pauseKeys { position: relative; flex: 1; margin-top: 64px; padding: 26px 30px; font-family: var(--mono); font-size: 13px; line-height: 1.7; color: var(--txt); text-shadow: var(--glow); white-space: pre; }
+#pauseKeys .lbl { font-family: var(--label); font-weight: 700; letter-spacing: 1.5px; margin-bottom: 8px; }
+#pauseKeys i { position: absolute; width: 14px; height: 14px; border: 0 solid var(--amber-dim); }
+#pauseKeys i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; } #pauseKeys i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+#pauseKeys i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; } #pauseKeys i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+.howPanel { text-align: left; }
+.howPanel h3 { font-weight: 700; font-size: 15px; letter-spacing: 2px; text-shadow: var(--glow); }
+.howPanel ul { font-family: var(--mono); color: var(--ink); font-size: 13px; }
+
+/* ---------- death screen (the banner over a dimmed run summary, warning pop-ups) ---------- */
+#dead { background: radial-gradient(ellipse at center, rgba(20,14,6,0.92), rgba(4,3,2,0.99)); }
+.deadStage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 50% 50%; }
+.deadBack { position: absolute; inset: 0; opacity: 0.26; filter: blur(0.4px); }
+.deadBack .dbox { position: absolute; border: 1.5px solid var(--amber-dim); border-radius: 5px; }
+.deadBack .dlist { position: absolute; left: 60px; top: 104px; width: 520px; font-family: var(--mono); font-size: 14px; color: var(--txt); }
+.deadBack .dlist div { display: flex; justify-content: space-between; border-bottom: 1px solid rgba(var(--uiR),0.18); padding: 6px 0; text-transform: uppercase; }
+.deadBack .dhead { position: absolute; border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 3px 10px 1px; font-weight: 700; font-size: 17px; letter-spacing: 1.5px; color: var(--txt); }
+.deadBack .dbars { position: absolute; display: flex; gap: 6px; } .deadBack .dbars i { width: 50px; height: 60px; background: var(--amber-off); }
+.warn { position: absolute; width: 300px; border: 2px solid var(--amber); background: #0c0803; box-shadow: 0 0 18px rgba(0,0,0,0.9), 0 0 10px rgba(var(--uiR),0.2); opacity: 0; transform: scale(0.96); }
+.warn.in { opacity: 1; transform: none; transition: opacity 0.05s, transform 0.08s; }
+.warn .wh { background: var(--amber); color: #140d02; font-weight: 700; font-size: 13px; letter-spacing: 2px; padding: 3px 8px; text-transform: uppercase; }
+.warn .wb { padding: 12px 10px; text-align: center; font-family: var(--mono); font-size: 22px; letter-spacing: 3px; color: var(--txt); text-shadow: var(--glow); }
+.warn .wb span { display: inline-block; border: 1.5px solid var(--amber); padding: 1px 10px; white-space: nowrap; }
+.warn .wb { font-size: 20px; letter-spacing: 2px; }
+#dead #deadMenuBtn { background: var(--amber); color: #140d02; text-shadow: none; } /* the main button, lit as in the look sheet */
+.banner { position: absolute; left: 290px; top: 230px; width: 700px; border: 2px solid var(--amber); background: var(--amber); color: #140d02; box-shadow: 0 0 40px rgba(var(--uiR),0.35); }
+.banner .deadTitle { color: #140d02 !important; font-family: var(--mono); font-weight: 500; font-size: 22px; letter-spacing: 6px; padding: 10px 16px 6px; margin: 0; text-align: center; text-shadow: none; }
+.banner .inner { margin: 0 14px 14px; background: #1a1206; color: var(--txt); text-align: center; padding: 20px 10px; font-family: var(--mono); font-size: 25px; letter-spacing: 4px; text-shadow: var(--glow); text-transform: uppercase; }
+#dead .reportRow { position: absolute; left: 0; right: 0; top: 592px; margin: 0; gap: 10px; }
+#dead .reportRow button, #dead #deadMenuBtn { font-size: 19px; letter-spacing: 3px; margin: 0; display: inline-block; }
+#dead .reportRow .copyMsg { order: 5; }
+#dead .deadVer { position: absolute; left: 24px; bottom: 16px; font-family: var(--mono); font-size: 11px; color: var(--txt); opacity: 0.7; }
+
+/* ---------- inventory (header bars and lit tiles; layout and controls unchanged) ---------- */
+#inv { background: radial-gradient(ellipse at center, rgba(8,6,3,0.55), rgba(4,3,2,0.8)); }
+.invPanel { background: var(--panel); border: 1.5px solid var(--amber-dim); border-radius: 6px; box-shadow: 0 0 10px rgba(var(--uiR),0.12), inset 0 0 18px rgba(var(--uiR),0.06); }
+.invHead { font-family: var(--label); font-weight: 700; font-size: 16px; letter-spacing: 1.5px; border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 3px 10px 1px; background: rgba(var(--uiR),0.04); text-shadow: var(--glow); }
+.invHead span { font-family: var(--mono); font-weight: 400; font-size: 13px; color: rgba(var(--txtR),0.8); float: right; }
+/* 2026-11-19 (Laurent: the loot boxes shrank sideways once a search ended): the header holds its floats (flow-root), so the
+   state text no longer hangs into the loot list and changes its width; the container's or case's name reads as the bar's title
+   on the left, like INVENTORY; and loot items never shrink below their size */
+.invHead { display: flow-root; }
+.invHead #invBoxName, .invHead #invCaseName { float: none; margin-left: 0; font-family: var(--label); font-weight: 700; font-size: 16px; color: var(--txt); }
+#invBoxItems .item { flex-shrink: 0; }
+.eqSlot .lbl { font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: var(--txt); border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 2px 8px 0; margin-bottom: 5px; text-shadow: var(--glow); }
+.eqBox, .attBox, #invGearSlot { border: 1px dashed var(--amber-lo); border-radius: 4px; background: rgba(var(--uiR),0.02); }
+.eqBox.on { border: 1.5px solid var(--amber); box-shadow: 0 0 10px rgba(var(--uiR),0.35); }
+.eqBox .free, #invGearSlot .free { color: rgba(var(--txtR),0.55); font-family: var(--label); font-size: 12px; letter-spacing: 2px; }
+.attBox .attLbl { font-family: var(--label); color: rgba(var(--txtR),0.55); font-size: 8px; }
+.quickBox .qkey { font-family: var(--mono); font-weight: 500; }
+.eqInfo, .invSub, #invHands { font-family: var(--mono); color: rgba(var(--txtR),0.7); }
+#invHands span.on, .invSub #invWornName { color: var(--txt); }
+#invGrid, #invCaseGrid, #invWornGrid { background-color: rgba(var(--uiR),0.02); background-image: linear-gradient(rgba(var(--uiR),0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.2) 1px, transparent 1px) !important; }
+#invUse { font-family: var(--mono); color: var(--txt); text-shadow: var(--glow); }
+#invUse:not(:empty)::before { content: '> '; }
+#invBoxState { font-family: var(--mono); }
+#invCaseClose { font-family: var(--mono); }
+#invDiscard { font-family: var(--mono); }
+.item { font-family: var(--label); border-width: 1.5px; border-radius: 3px; color: var(--ink); background: linear-gradient(to bottom, rgba(255,255,255,0.05), rgba(0,0,0,0.3)), color-mix(in srgb, var(--rc, #9a9a9a) 16%, #0a0804); }
+.item b { font-weight: 700; }
+.item small { font-family: var(--mono); }
+.item.unknown, .item.loot, .item.storage { background: linear-gradient(to bottom, rgba(255,255,255,0.05), rgba(0,0,0,0.3)), #1d1910; }
+/* 2026-11-18: the shorthand above reset a picture's size, so loot and Storage pictures showed at 96 px, cut to the tile's top-left corner */
+.item.pic { background-size: 100% 100%; background-repeat: no-repeat; background-position: center; }
+.item.searching { background: #120e07; border: 1px dashed var(--amber-lo); color: rgba(var(--txtR),0.55); }
+.item.ghost { background: repeating-linear-gradient(45deg, rgba(var(--uiR),0.08) 0 4px, rgba(var(--uiR),0.02) 4px 8px); border: 1px solid var(--amber-lo); color: rgba(var(--txtR),0.55); }
+#padCursor { outline-color: var(--amber-hi); box-shadow: 0 0 8px rgba(var(--uiR),0.6); }
+
+/* ---------- main menu and extracted ---------- */
+#menu .panel { max-width: 780px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 22px 30px; }
+#menu h1 { font-size: 40px; margin-bottom: 4px; }
+#menu table.controls { font-size: 11px; line-height: 1.25; }
+#menu table.controls td { padding: 2px 8px; border-bottom: 1px dotted rgba(var(--uiR),0.12); }
+#menu table.controls td:first-child { font-family: var(--label); font-size: 13px; letter-spacing: 0.5px; }
+#menu button.big { margin: 8px auto 12px; font-size: 22px; }
+#extracted .panel h2 { margin-bottom: 14px; }
+
+/* ---------- 2026-11-18 diegetic UI (R741 to R750): health and stamina are on the wrist watch ---------- */
+#hud.minimal #hpBox, #hud.minimal #useBar { display: none; }
+body.invUp:not(.invHolo) #hud.minimal #hpBox { display: grid; } /* version A: the inventory keeps its health bar (R737) */
+#ammoWord { position: absolute; right: 28px; bottom: 28px; font-family: var(--mono); font-size: 18px; letter-spacing: 2px; color: var(--txt);
+  padding: 4px 12px; border: 1.5px solid var(--amber-dim); background: var(--panel); text-shadow: 0 0 6px rgba(var(--uiR),0.6);
+  opacity: 0; transition: opacity 0.2s; }
+#ammoWord.on { opacity: 1; }
+#ammoWord.empty { color: var(--red); border-color: rgba(224,80,60,0.7); }
+/* version B: the inventory as a hologram projected from the watch (lower left) */
+body.invHolo #inv { background: radial-gradient(ellipse at 18% 96%, rgba(var(--uiR),0.12), rgba(4,3,2,0.12) 50%, rgba(4,3,2,0.25)); }
+body.invHolo #inv .invPanel { background: rgba(14,10,4,0.48); box-shadow: 0 0 18px rgba(var(--uiR),0.22), inset 0 0 30px rgba(var(--uiR),0.06);
+  transform-origin: 10% 100%; animation: holoIn 0.32s ease-out 0.18s both; }
+body.invHolo #inv .invPanel.float { background: rgba(14,10,4,0.9); } /* 2026-11-18: a floating panel can sit over the inventory; keep it readable */
+body.invHolo #inv::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(0deg, rgba(var(--uiR),0.05) 0 1px, transparent 1px 3px); animation: holoFlick 3.2s steps(1) infinite; }
+@keyframes holoIn { 0% { opacity: 0; transform: scale(0.2, 0.05); filter: blur(4px); } 60% { opacity: 0.8; filter: blur(1px); } 100% { opacity: 1; transform: none; filter: none; } } /* unfolds out of the watch, lower left */
+@keyframes holoFlick { 0%, 100% { opacity: 1; } 47% { opacity: 0.6; } 48% { opacity: 1; } 81% { opacity: 0.8; } 82% { opacity: 1; } }
+
+/* 2026-11-19 (Laurent): the map selector on the main menu (map-pick.js) */
+#mapRow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 6px; font-family: var(--mono); font-size: 16px; letter-spacing: 2px; color: var(--txt); text-shadow: var(--glow); }
+#mapRow .mapName { font-family: var(--label); margin-right: 4px; }
+#mapRow button { font-size: 15px; padding: 1px 8px; margin: 0; border: 1.5px solid currentColor; border-radius: 3px; color: inherit; background: none; text-shadow: inherit; cursor: pointer; }
+#mapRow button:hover, #mapRow button:focus, #mapRow button.padFocus { background: var(--amber); color: #140d02; text-shadow: none; outline: none; }
+#mapRow button#mapLoadBtn { opacity: 0.45; }
+#mapRow button#mapLoadBtn.mapDirty { opacity: 1; }
+#mapPick { min-width: 260px; font-family: var(--mono); font-size: 15px; letter-spacing: 1px; padding: 2px 6px; color: var(--txt); background: #140d02; border: 1.5px solid var(--amber-dim); border-radius: 3px; outline: none; }
+#mapPick:focus { border-color: var(--amber); }
+#mapNote { margin-top: 0; }
+/* 2026-11-19 (Laurent): the final maps (CONFIG.level.finalMaps) in their own colour (CONFIG.level.finalColour, set as --final by map-pick.js) */
+#mapPick.mapFinal { color: var(--final); border-color: var(--final); text-shadow: 0 0 6px var(--final); }
+#mapPick option { color: var(--txt); background: #140d02; }
+#mapPick optgroup { color: rgba(var(--txtR),0.55); background: #140d02; font-style: normal; }
+#mapPick optgroup.mapFinal, #mapPick option.mapFinal { color: var(--final); }
+#mapFinalRow { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0 auto 6px; font-family: var(--mono); font-size: 15px; letter-spacing: 2px; color: var(--final); text-shadow: 0 0 4px var(--final); }
+#mapFinalRow:empty { display: none; }
+#mapFinalRow .mapName { font-family: var(--label); margin-right: 4px; }
+#mapFinalRow button { font-size: 15px; letter-spacing: 2px; padding: 2px 12px; margin: 0; border: 1.5px solid currentColor; border-radius: 3px; color: inherit; background: none; text-shadow: inherit; cursor: pointer; }
+#mapFinalRow button:hover, #mapFinalRow button:focus, #mapFinalRow button.padFocus { background: var(--final); color: #021411; text-shadow: none; outline: none; }
+#mapFinalRow button.mapOn { background: var(--final); color: #021411; text-shadow: none; }
+
+/* ---------- Speed gauge (2026-11-20, Laurent): the mouse wheel's walking pace, always on the HUD ----------
+   A faint grey line on the left edge, a short dot per tick (top = full walk, bottom = crouch speed), a mark on your level.
+   .mid = half way down the screen, .bot = bottom left (CONFIG.ui.speedGauge.pos, debug panel). With the health bar showing
+   (Full HUD, inventory A) it sits at the bottom between the bar and the screen edge. .lit = just stepped. */
+#speedGauge { position: absolute; left: var(--gLeft, 9px); width: 0; opacity: 0; transition: opacity var(--gFade, 0.8s) ease-out; } /* R950: hidden until a wheel step */
+#speedGauge.lit { opacity: 1; transition: opacity 0.08s; }
+#speedGauge.mid { top: 50%; transform: translateY(-50%); }
+#speedGauge.bot { bottom: 32px; }
+#hud:not(.minimal) #speedGauge, body.invUp:not(.invHolo) #speedGauge { top: auto; bottom: 32px; transform: none; }
+#speedGauge i { position: absolute; display: block; }
+#speedGauge .gLine { left: -1px; top: 0; bottom: 0; width: 1px; background: rgba(185,185,185,0.35); }
+#speedGauge .gTick { left: -2.5px; width: 5px; height: 2px; margin-top: -1px; border-radius: 1px; background: rgba(185,185,185,0.6); }
+#speedGauge .gMark { left: -5px; width: 10px; height: 3px; margin-top: -1.5px; border-radius: 1.5px; background: rgba(225,225,225,0.85); transition: top 0.07s linear; }
+
+
+/* ---------- HUB menu H2 (2026-11-20, hub.js): save slots on the main menu, the HUB screen ---------- */
+#saveSlots { margin: 14px 0 10px; text-align: left; }
+#saveSlots .slotHead { font-weight: 700; letter-spacing: 3px; color: var(--txt); margin-bottom: 6px; }
+.slotCard { border: 1.5px solid var(--amber-lo); border-radius: 4px; padding: 8px 10px; margin-bottom: 8px; font-family: var(--mono); color: var(--ink); }
+.slotCard.here { border-color: var(--amber-dim); }
+.slotCard.empty { opacity: 0.8; }
+.slotCard .slotName { font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); margin-bottom: 4px; }
+.slotCard .slotInfo, .slotCard .modeNote { font-size: 12px; opacity: 0.8; margin-bottom: 6px; }
+.slotCard button { font-size: 13px; padding: 3px 10px; margin: 2px 4px 2px 0; }
+.slotCard button.del { opacity: 0.75; }
+.slotCard .modeRow { display: flex; gap: 10px; align-items: center; margin: 4px 0; font-size: 12px; }
+.slotCard .modeRow button { width: 110px; flex: none; }
+.slotCard .smokeRow button { width: auto; min-width: 110px; } /* 2026-11-25 the Smoke Sensitive switch */
+.slotCard .smokeRow button.on { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+#hub { display: flex; align-items: stretch; justify-content: center; }
+#hub.hidden { display: none !important; }
+#hub .hubWrap { position: relative; width: min(1200px, calc(100% - 48px)); margin: 24px 0; display: flex; flex-direction: column; gap: 14px; overflow: auto; }
+#hub .hbar { color: var(--txt); font-family: var(--label); border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 3px 10px 1px; font-weight: 700; font-size: 17px; letter-spacing: 1.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(var(--uiR),0.04); text-shadow: var(--glow); }
+#hub .hbar small { font-family: var(--mono); font-size: 13px; font-weight: 400; letter-spacing: 1px; opacity: 0.8; margin-right: auto; }
+#hub .hubTop { font-size: 22px; letter-spacing: 4px; }
+#hub .hubWho { font-family: var(--mono); font-size: 14px; font-weight: 400; letter-spacing: 1px; }
+#hub .hubTabs { display: flex; gap: 10px; }
+#hub .hubTabs button { width: 160px; padding: 6px 0; font-size: 14px; }
+#hub button.lit { background: rgba(var(--uiR),0.18); border-color: var(--amber); color: var(--txt); }
+#hub button:disabled { opacity: 0.35; cursor: default; }
+#hub .hubBody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; } /* H4: never under the footer; 2026-11-20 wireframes: the tab's boxes fill it */
+#hub .box2 { border: 1.5px solid var(--amber-dim); border-radius: 5px; background: var(--panel); padding: 14px; box-shadow: inset 0 0 18px rgba(var(--uiR),0.05); }
+#hub .hubCols { display: grid; grid-template-columns: 1fr 2fr; gap: 14px; }
+#hub .xpLine { font-family: var(--mono); color: var(--ink); margin: 12px 0 6px; letter-spacing: 1px; }
+#hub .xpLine b { color: var(--txt); }
+#hub .xpBar { height: 14px; border: 1px solid var(--amber-dim); background: var(--amber-off); }
+#hub .xpBar div { height: 100%; background: var(--amber); box-shadow: 0 0 8px rgba(var(--uiR),0.5); }
+#hub .hubNote { font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.7); margin-top: 12px; letter-spacing: 0.5px; }
+#hub .statRow, #hub .tradeRow, #hub .upRow { display: flex; align-items: center; gap: 12px; padding: 8px 4px; border-bottom: 1px dotted var(--amber-lo); font-family: var(--mono); color: var(--ink); }
+#hub .statName, #hub .tradeName, #hub .upName { font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); width: 150px; }
+#hub .statPts { width: 40px; text-align: right; color: var(--txt); font-size: 18px; }
+#hub .statEff, #hub .upInfo { flex: 1; font-size: 13px; opacity: 0.85; }
+#hub .statVal { width: 190px; font-size: 14px; color: var(--txt); }
+#hub .statVal em { font-style: normal; color: var(--txt); opacity: 0.8; }
+#hub .statRow button { width: 36px; padding: 2px 0; font-size: 16px; }
+#hub .tradeRow i { width: 12px; height: 12px; border-radius: 50%; display: block; box-shadow: 0 0 6px currentColor; }
+#hub .tradeRow.locked .tradeName { opacity: 0.45; }
+#hub .tradeName { width: 220px; }
+#hub .tradeCr { width: 90px; text-align: right; font-size: 16px; }
+#hub .tradeState { flex: 1; text-align: right; font-size: 12px; opacity: 0.6; }
+#hub .stashGrid { display: grid; gap: 0; margin-top: 12px; }
+#hub .stashGrid i { aspect-ratio: 1; border: 1px solid var(--amber-lo); background: rgba(var(--uiR),0.03); }
+#hub .hubRaid #mapRow { margin: 14px 0 6px; }
+#hub .hubRaid #hubStartBtn { margin-top: 18px; font-size: 22px; }
+#hub .hubFoot { display: flex; justify-content: flex-end; }
+
+/* HUB H3 (2026-11-20): the STASH tab is the inventory screen (invui.js) with the stash left of your loadout; the HUB bar stays on top */
+#hubStashBar { position: fixed; left: 0; right: 0; top: 0; z-index: 12; /* over the screens (10) and the inventory in HUB mode (11) */ padding: 16px 24px 10px; display: flex; flex-direction: column; gap: 10px;
+  background: linear-gradient(rgba(4,3,2,0.96), rgba(4,3,2,0.8)); }
+#hubStashBar.hidden { display: none; }
+#hubStashBar .hbar { color: var(--txt); font-family: var(--label); border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 3px 10px 1px; font-weight: 700; font-size: 22px; letter-spacing: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: rgba(var(--uiR),0.04); text-shadow: var(--glow); }
+#hubStashBar .hbar small { font-family: var(--mono); font-size: 13px; font-weight: 400; letter-spacing: 1px; opacity: 0.8; margin-right: auto; }
+#hubStashBar .hubWho { font-family: var(--mono); font-size: 14px; font-weight: 400; letter-spacing: 1px; }
+#hubStashBar .hubTabs { display: flex; gap: 10px; }
+#hubStashBar .hubTabs button { width: 160px; padding: 6px 0; font-size: 14px; }
+#hubStashBar .hubTabs .hubBarMenu { margin-left: auto; }
+#hubStashBar button.lit { background: rgba(var(--uiR),0.18); border-color: var(--amber); color: var(--txt); }
+#inv.hubMode { z-index: 11; background: rgba(4,3,2,0.97); top: 76px; /* under the tab row (2026-11-20 wireframes: no title bar) */ grid-template-columns: auto auto; justify-content: center; align-items: start; padding: 10px 24px 0; } /* 2026-11-26 (Laurent): the stash and your inventory centred */
+#inv.hubMode #invSideR:not(:has(> .invPanel:not(.hidden))) { display: none; } /* empty (no case open): takes no room, so the two panels centre */
+#inv.hubMode #invSideL { grid-column: 1; align-items: flex-start; }
+#inv.hubMode #invMain { grid-column: 2; }
+#invStashWrap { overflow-x: hidden; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--amber-dim, #7a5a20) rgba(0,0,0,0.3); }
+#invStashWrap::-webkit-scrollbar { width: 10px; }
+#invStashWrap::-webkit-scrollbar-track { background: rgba(0,0,0,0.35); }
+#invStashWrap::-webkit-scrollbar-thumb { background: var(--amber-dim, #7a5a20); }
+/* 2026-11-21 (Laurent): category tabs down the stash's left side, Tarkov-style; the picked tab dims the other items */
+#invStash { width: min-content; } /* as wide as the tabs and the 10-wide grid; the tip wraps under them */
+#invStashBody { display: flex; gap: 6px; align-items: flex-start; }
+#invStashTabs { display: flex; flex-direction: column; gap: 3px; flex: none; }
+#invStashTabs button { width: 34px; height: 34px; padding: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  background: rgba(var(--uiR),0.05); border: 1px solid var(--amber-lo, rgba(255,180,60,0.25)); color: rgba(var(--txtR),0.6); border-radius: 0; }
+#invStashTabs button:hover { color: var(--txt); background: rgba(var(--uiR),0.16); }
+#invStashTabs button.lit { color: var(--kInk, #111); background: var(--kAmber, var(--amber)); border-color: var(--kAmber, var(--amber)); }
+#invStashGrid .item.stashDim { opacity: 0.14; pointer-events: none; filter: grayscale(1); }
+.gridWrap { overflow: auto; } /* 2026-11-20: a case's or a worn bag's grid scrolls instead of shrinking */
+#inv.hubMode.stashStack { grid-template-columns: minmax(0, 1fr); row-gap: 14px; overflow-y: auto; padding-bottom: 24px; }
+#inv.hubMode.stashStack #invSideL { grid-column: 1; grid-row: 1; }
+#inv.hubMode.stashStack #invSideL { justify-self: center; }
+#inv.hubMode.stashStack #invMain { grid-column: 1; grid-row: 2; justify-self: center; }
+#invStashGrid { position: relative; background-color: rgba(var(--uiR),0.02); background-image: linear-gradient(rgba(var(--uiR),0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.2) 1px, transparent 1px); }
+#invStashHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
+#invStashHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+#invStashHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+#invStash .invStashTip { font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.7); margin-top: 8px; letter-spacing: 0.5px; }
+#hub .hubCut { color: var(--txt); border: 1px solid var(--amber-dim); padding: 6px 10px; margin: 0 0 12px; }
+/* the XP breakdown on the extracted screen (ui.js hubEnd) */
+#exHub { margin: 4px 0 14px; padding: 10px 12px; border: 1.5px solid var(--amber-dim); border-radius: 5px; }
+#exHub.hidden { display: none; }
+#exHub .exXpHead { font-family: var(--label); font-size: 20px; letter-spacing: 3px; color: var(--txt); }
+#exHub .exXpHead b { color: var(--txt); }
+#exHub .lvUp { margin-left: 12px; color: #fff3c4; text-shadow: 0 0 10px rgba(var(--uiR),0.9); animation: crtFlicker 1.2s infinite steps(1); }
+#exHub .xpTable td.xpNum { text-align: right; color: var(--txt); }
+#exHub .xpLine { font-family: var(--mono); margin: 8px 0 6px; letter-spacing: 1px; }
+#exHub .xpBar { height: 12px; border: 1px solid var(--amber-dim); background: var(--amber-off); }
+#exHub .xpBar div { height: 100%; background: var(--amber); box-shadow: 0 0 8px rgba(var(--uiR),0.5); transition: width 1.2s ease-out; }
+#exHub .hubNote { font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.7); margin-top: 8px; }
+
+/* R999: kills by type on the end screens */
+.killTypes { font-size: 0.72em; opacity: 0.85; letter-spacing: 0.5px; }
+#dead .warn .wb .killTypes { display: inline; white-space: normal; }
+
+/* HUB H4 (2026-11-20, hub.js traders()): the TRADERS tab. Left: trader list, header, portrait slot, log, the pick. Then STOCK and
+   YOUR ITEMS as grids with the inventory's item tiles (InvUI.itemEl, Laurent 2026-11-20). The tab gets the full window width. */
+#hub .hubWrap.wide { width: calc(100% - 48px); max-width: 1860px; }
+#hub .shopWrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 14px; align-items: stretch; flex: 1; min-height: 380px; } /* columns set by hub.js traders() */
+#hub .shopLeft { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; overflow-y: auto; }
+#hub .shopSide { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#hub button.tradeRow { width: 100%; border: none; border-bottom: 1px dotted var(--amber-lo); border-radius: 0; background: none; text-align: left; padding: 7px 4px; }
+#hub button.tradeRow.lit { background: rgba(var(--uiR),0.14); }
+#hub .shopLeft .tradeName { width: auto; flex: 1; font-size: 12px; letter-spacing: 1.5px; }
+#hub .shopLeft .tradeCr { width: 56px; font-size: 13px; }
+#hub .shopHead .hbar span { white-space: nowrap; }
+#hub .shopSub { font-family: var(--mono); font-size: 11px; color: rgba(var(--txtR),0.75); letter-spacing: 1px; margin-top: 8px; }
+#hub .portrait { aspect-ratio: 1.6; margin-top: 10px; border: 1px solid var(--amber-lo); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.55); letter-spacing: 2px;
+  background: repeating-linear-gradient(0deg, rgba(var(--uiR),0.10) 0 2px, rgba(var(--uiR),0.03) 2px 4px); }
+#hub .shopLog { font-family: var(--mono); font-size: 11px; color: var(--ink); line-height: 1.55; margin-top: 10px; min-height: 9.3em; letter-spacing: 0.3px; }
+#hub .shopLog div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#hub .shopLog .dim { opacity: 0.5; }
+#hub .shopPick { font-family: var(--label); font-weight: 700; letter-spacing: 1.5px; color: var(--txt); margin-top: 10px; padding-top: 8px; border-top: 1px dotted var(--amber-lo); min-height: 2.8em; }
+#hub .shopPick small { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 1px; color: var(--ink); opacity: 0.85; }
+#hub .shopScroll { flex: 1; min-height: 60px; overflow: auto; margin: 10px 0 12px; }
+#hub .shopTabs { display: flex; gap: 8px; margin-top: 10px; }
+#hub .shopTabs button { width: 150px; padding: 4px 0; font-size: 13px; }
+#hub .shopInvSlot { flex: 1; min-height: 60px; margin: 10px 0 12px; }
+/* the shop's INVENTORY tab: the game's inventory screen placed over .shopInvSlot (hub.js shopInvPlace), scrolling when it does not fit */
+#inv.shopMode { inset: auto; z-index: 11; display: block; overflow: auto; padding: 0; background: none; }
+#inv.shopMode #invSideL, #inv.shopMode #invSideR, #inv.shopMode #invDiscard { display: none; }
+#inv.shopMode #invMain { margin: 0; width: max-content; min-width: 100%; box-sizing: border-box; } /* 2026-11-26: as wide as its content, so the corner clip-path does not cut what you scroll to */
+#inv.shopMode .item { cursor: pointer; }
+#inv.shopMode .item.shopSel { outline: 2px solid var(--amber-dim); outline-offset: -1px; }
+#inv.shopMode .item.shopFocus { outline: 2px solid var(--amber-hi); box-shadow: 0 0 10px rgba(var(--uiR),0.55); z-index: 1; }
+#hub .shopGrid { position: relative; background-color: rgba(var(--uiR),0.02); background-image: linear-gradient(rgba(var(--uiR),0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.2) 1px, transparent 1px); border: 1px solid var(--amber-lo); box-sizing: content-box; }
+#hub .shopGrid .item { cursor: pointer; }
+#hub .shopGrid .item.shopSel { outline: 2px solid var(--amber-dim); outline-offset: -1px; }
+#hub .shopGrid .item.shopFocus { outline: 2px solid var(--amber-hi); box-shadow: 0 0 10px rgba(var(--uiR),0.55); z-index: 1; }
+#hub .shopLbl { font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); font-size: 13px; margin: 12px 0 5px; display: flex; justify-content: space-between; }
+#hub .shopLbl:first-child { margin-top: 0; }
+#hub .shopLbl span { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 1px; opacity: 0.75; }
+#hub .shopLoad { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+#hub .shopEq { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; flex: 1; min-width: 0; }
+#hub .shopSlot span { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: rgba(var(--txtR),0.75); margin-bottom: 3px; }
+#hub .shopSide > .big { width: 100%; }
+#hub .shopKeys { font-family: var(--mono); font-size: 12px; letter-spacing: 2px; color: rgba(var(--txtR),0.6); margin-top: 10px; border-top: 2px dotted var(--amber-lo); padding-top: 8px; }
+@media (max-width: 1100px), (max-height: 820px) { #hub .shopWrap { grid-template-columns: 190px auto minmax(0, 1fr); gap: 10px; } #hub .portrait { display: none; } #hub .shopLog { min-height: 4.7em; } #hub .shopLog div:nth-last-child(n+4) { display: none; } #hub .shopLeft .tradeName { font-size: 11px; letter-spacing: 1px; } }
+
+/* ---------- HUB layout from Laurent's wireframes (2026-11-20) ----------
+   Every tab: one row of tabs along the top, no title bar, a small round MAIN MENU button at its right end (R1011).
+   TRADERS: left column = the trader box (portrait, then name, credits and text) over STOCK; right column = STASH / INVENTORY tabs over
+   one big grid. CHARACTER: left = name and level box over the character figure; middle = STATS; right = RECORD. */
+#hub .hubTabs, #hubStashBar .hubTabs { align-items: center; }
+#hub .hubTabs .hubRound, #hubStashBar .hubTabs .hubRound { margin-left: auto; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.hubTabs .hubRound i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; display: block; }
+#hubStashBar { padding: 16px 24px 10px; }
+/* TRADERS */
+#hub .shopCard { display: grid; grid-template-columns: minmax(120px, 40%) minmax(0, 1fr); gap: 14px; flex: none; }
+#hub .shopCard .portrait { margin-top: 0; aspect-ratio: auto; min-height: 150px; }
+#hub .shopCard .portrait:has(img) { aspect-ratio: 1; background: #000; overflow: hidden; align-self: start; } /* 2026-11-22: the trader's green portrait (CONFIG traders[].portrait) */
+#hub .shopCard .portrait img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#hub .shopCard:has(.portrait img) { grid-template-columns: clamp(120px, 22vh, 40%) minmax(0, 1fr); } /* Laurent 2026-11-22: a smaller portrait, so STOCK / QUESTS get the height */
+#hub .shopInfo { display: flex; flex-direction: column; min-width: 0; }
+#hub .trName { color: var(--txt); font-family: var(--label); font-weight: 700; font-size: 17px; letter-spacing: 1.5px; border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 3px 10px 1px; display: flex; justify-content: space-between; gap: 10px; text-shadow: var(--glow); white-space: nowrap; align-self: flex-start; min-width: 70%; }
+#hub .shopInfo .shopLog { min-height: 5.6em; flex: 1; }
+/* R1014 (Laurent): the trader switch, a column of square silhouette buttons on the trader box's right edge, outlined in each credit colour */
+#hub button.trPick svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+#hub .shopLeft { overflow: hidden; }
+#hub .shopLeft .shopStock { flex: 1; }
+#hub .shopTabs { display: flex; gap: 6px; margin-top: 0; align-items: flex-end; border-bottom: 1.5px solid var(--amber-dim); }
+#hub .shopTabs .shopTab { width: auto; min-width: 120px; padding: 4px 14px 2px; font-family: var(--label); font-weight: 700; font-size: 14px; letter-spacing: 2px; border-radius: 4px 4px 0 0; border-bottom: none; margin-bottom: -1.5px; }
+#hub .shopTabs span.shopTab { color: var(--txt); border: 1.5px solid var(--amber); border-bottom: none; background: rgba(var(--uiR),0.18); text-align: center; }
+#hub .shopTabs small { margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: rgba(var(--txtR),0.7); padding-bottom: 4px; }
+#hub .shopFoot { display: flex; gap: 12px; align-items: center; border-top: 1px dotted var(--amber-lo); padding-top: 8px; }
+#hub .shopFoot .shopPick { flex: 1; min-width: 0; margin: 0; padding: 0; border: none; min-height: 2.8em; opacity: 0.6; overflow: hidden; }
+#hub .shopFoot .shopPick.on { opacity: 1; }
+#hub .shopFoot .big { width: 180px; flex: none; }
+@media (max-width: 1100px), (max-height: 820px) { #hub .shopCard { grid-template-columns: minmax(0, 1fr); } #hub button.trPick { width: 36px; height: 34px; } #hub .shopCard .portrait { display: none; }
+  /* 2026-11-22 (Laurent): the portrait stays on small screens, a smaller square beside the name and text */
+  #hub .shopCard:has(.portrait img) { grid-template-columns: clamp(84px, 26%, 140px) minmax(0, 1fr); gap: 10px; }
+  #hub .shopCard .portrait:has(img) { display: block; min-height: 0; } }
+/* CHARACTER */
+#hub .charWrap { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(330px, 1.6fr) minmax(320px, 2.4fr); gap: 14px; flex: 1; min-height: 420px; }
+#hub .charLeft { display: flex; flex-direction: column; gap: 14px; min-height: 0; }
+#hub .charName { flex: none; }
+#hub .charNm { font-family: var(--label); font-weight: 700; font-size: 22px; letter-spacing: 3px; color: rgba(var(--txtR),0.55); }
+#hub .charLv { font-family: var(--label); font-weight: 700; font-size: 15px; letter-spacing: 2px; color: var(--txt); margin-top: 2px; }
+#hub .charLv b { color: var(--txt); font-size: 18px; }
+#hub .charFig { flex: 1; display: flex; min-height: 160px; }
+/* 2026-11-23: the UI COLOUR picker on the CHARACTER tab (hub.js colourBox) */
+#hub .charCol { flex: none; }
+#hub .uiColRow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+#hub .uiCol { min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 6px; background: rgba(0,0,0,0.35); border: 1px solid var(--kDim, rgba(var(--uiR),0.3)); color: rgba(var(--txtR),0.75); font-family: var(--mono); font-size: 10px; letter-spacing: 1px; cursor: pointer; }
+#hub .uiCol.lit { border-color: rgb(var(--uiR)); color: rgb(var(--uiR)); box-shadow: inset 0 0 0 1px rgb(var(--uiR)); }
+#hub .uiSw { display: flex; height: 14px; }
+#hub .uiSw i { flex: 1; }
+#hub .uiSw i:first-child { flex: 2; }
+#hub .uiColName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+#hub .figure { flex: 1; border: 1px solid var(--amber-lo); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.55); letter-spacing: 2px;
+  background: repeating-linear-gradient(0deg, rgba(var(--uiR),0.10) 0 2px, rgba(var(--uiR),0.03) 2px 4px); }
+#hub .charStats, #hub .charRec { overflow-y: auto; min-height: 0; }
+#hub .statRow2 { display: flex; align-items: center; gap: 8px; padding: 8px 2px; border-bottom: 1px dotted var(--amber-lo); font-family: var(--mono); color: var(--ink); }
+#hub .statRow2 .statPts { width: 34px; height: 30px; border: 1.5px solid var(--amber-dim); border-radius: 3px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 16px; flex: none; }
+#hub .statRow2 button { width: 34px; height: 30px; padding: 0; font-size: 16px; flex: none; }
+#hub .statTxt { flex: 1; min-width: 0; padding-left: 4px; }
+#hub .statTop { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+#hub .statRow2 .statName { width: auto; font-size: 14px; }
+#hub .statRow2 .statVal { width: auto; font-size: 13px; text-align: right; white-space: nowrap; }
+#hub .statRow2 .statEff { font-size: 11px; opacity: 0.7; margin-top: 2px; }
+#hub .recHead { font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); font-size: 13px; margin: 14px 0 2px; opacity: 0.85; }
+#hub .recRow { display: flex; justify-content: space-between; gap: 12px; padding: 5px 4px; border-bottom: 1px dotted var(--amber-lo); font-family: var(--mono); font-size: 13px; color: var(--ink); letter-spacing: 1px; }
+#hub .recRow b { color: var(--txt); font-weight: 400; font-size: 15px; }
+#hub .recRow small { opacity: 0.6; font-size: 10px; }
+#hub .recRow.recSub { padding-left: 22px; font-size: 12px; opacity: 0.85; }
+#hub .recRow.recSub b { font-size: 13px; }
+@media (max-width: 1100px) { #hub .charWrap { grid-template-columns: minmax(200px, 1fr) minmax(0, 1.6fr); } #hub .charRec { grid-column: 1 / -1; } }
+/* R1012: the name typed for a new save (slot picker) and shown on the CHARACTER tab */
+.slotCard .nameRow { display: flex; gap: 10px; align-items: center; margin: 6px 0 8px; font-size: 12px; }
+.slotCard .nameRow label { font-family: var(--label); font-weight: 700; letter-spacing: 2px; color: var(--txt); width: 110px; }
+.slotCard .nameRow input { font-family: var(--mono); font-size: 14px; letter-spacing: 1px; color: var(--txt); background: rgba(0,0,0,0.4); border: 1.5px solid var(--amber-dim); border-radius: 3px; padding: 3px 8px; width: 220px; outline: none; }
+.slotCard .nameRow input:focus { border-color: var(--amber); box-shadow: 0 0 8px rgba(var(--uiR),0.35); }
+.slotCard .nameNote { opacity: 0.7; letter-spacing: 1px; }
+.slotCard .nameNote.bad { color: #ff7a5a; opacity: 1; }
+#hub .charNm.named { color: var(--txt); text-shadow: var(--glow); }
+/* Folder tabs (Laurent 2026-11-20): the tabs stick out of their box's outline. Top tabs (.tabRow over .box2): STOCK, STASH,
+   INVENTORY. Side tabs (.trStrip right of the trader box): one silhouette square per trader in its credit colour. The picked tab
+   has the box's own (opaque) fill and overlaps the box's border, so it reads as open into the box. */
+#hub .tabbed { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#hub .shopLeft .tabbed { flex: 1; }
+#hub .tabbed > .box2 { flex: 1; min-height: 0; border-top-left-radius: 0; }
+#hub .tabRow { display: flex; gap: 4px; align-items: flex-end; position: relative; z-index: 1; }
+#hub .tabRow .fTab { width: auto; min-width: 128px; margin: 0; padding: 5px 16px 4px; font-family: var(--label); font-weight: 700; font-size: 14px; letter-spacing: 2px; text-align: center;
+  color: rgba(var(--txtR),0.6); border: 1.5px solid var(--amber-lo); border-bottom: none; border-radius: 6px 6px 0 0; background: rgba(8,6,3,0.92); box-shadow: none; }
+#hub .tabRow .fTab:hover { color: var(--txt); }
+#hub .tabRow .fTab.lit { color: var(--txt); border-color: var(--amber-dim); background: #0d0a05; margin-bottom: -1.5px; padding-bottom: 5.5px; text-shadow: var(--glow); }
+#hub .tabRow small { margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: rgba(var(--txtR),0.7); padding-bottom: 5px; }
+#hub .trRow { display: flex; align-items: stretch; flex: none; }
+#hub .trRow .shopCard { flex: 1; min-width: 0; border-top-right-radius: 0; }
+#hub .trStrip { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; position: relative; z-index: 1; }
+#hub button.trPick { width: 44px; height: 42px; margin: 0; padding: 4px 6px 0 4px; border: 1.5px solid; border-left: none; border-radius: 0 6px 6px 0; background: rgba(8,6,3,0.92); opacity: 0.5;
+  display: flex; align-items: flex-end; justify-content: center; overflow: hidden; box-shadow: none; }
+#hub button.trPick:hover { opacity: 0.8; }
+#hub button.trPick.lit { opacity: 1; background: #0d0a05; margin: 0 0 0 -1.5px; width: 45.5px; }
+#hub button.trPick.locked, #hub button.trPick:disabled { opacity: 0.22; }
+
+/* QUESTS tab (2026-11-20): six tabs; they shrink on narrow windows instead of pushing the round MAIN MENU button off screen */
+#hub .hubTabs button[data-tab], #hubStashBar .hubTabs button[data-tab] { flex: 0 1 160px; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* QUESTS (R1016, 2026-11-20): ACTIVE / FINISHED folder tabs over one table, after Tarkov's task screen; filters on top; TRADER, TASK,
+   LOCATION and PROGRESS headers sort */
+#hub .qWrap { flex: 1; min-height: 360px; }
+#hub .qBox { display: flex; flex-direction: column; gap: 10px; }
+#hub .tabRow .fTab small { font-family: var(--mono); font-size: 11px; opacity: 0.75; margin-left: 6px; letter-spacing: 1px; }
+#hub .qFilters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--txt); }
+#hub .qFilters select { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; color: var(--txt); background: #0d0a05; border: 1.5px solid var(--amber-dim); border-radius: 3px; padding: 3px 6px; margin-left: 6px; }
+#hub .qFilters button { width: auto; padding: 3px 12px; font-size: 12px; margin-left: auto; }
+#hub .qScroll { flex: 1; min-height: 0; overflow: auto; }
+#hub .qTable { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-family: var(--mono); color: var(--ink); }
+#hub .qTable th { position: sticky; top: 0; background: #0d0a05; font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 2px; color: rgba(var(--txtR),0.75); text-align: left; padding: 6px 12px; border-bottom: 1.5px solid var(--amber-dim); white-space: nowrap; }
+#hub .qTable th.qs { cursor: pointer; }
+#hub .qTable th.qs:hover, #hub .qTable th.on { color: var(--txt); }
+#hub .qTable td { background: rgba(var(--uiR),0.04); border-top: 1px solid var(--amber-lo); border-bottom: 1px solid var(--amber-lo); padding: 8px 12px; font-size: 14px; letter-spacing: 1px; }
+#hub .qTable td:first-child { border-left: 1px solid var(--amber-lo); }
+#hub .qTable td:last-child { border-right: 1px solid var(--amber-lo); }
+#hub .qTr { white-space: nowrap; width: 1%; }
+#hub .qTr span:last-child { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 1.5px; color: var(--txt); vertical-align: middle; margin-left: 10px; }
+#hub .qPic { display: inline-flex; width: 44px; height: 44px; border: 1.5px solid; border-radius: 3px; padding: 4px 4px 0; vertical-align: middle; background: rgba(0,0,0,0.35); align-items: flex-end; }
+#hub .qPic svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+#hub .qName { width: 40%; color: var(--txt); }
+#hub .qLoc { white-space: nowrap; }
+#hub .qSt { white-space: nowrap; text-align: center; font-family: var(--label); font-weight: 700; letter-spacing: 2px; font-size: 13px; width: 1%; }
+#hub .qSt.active { color: var(--txt); background: rgba(var(--uiR),0.16); text-shadow: var(--glow); }
+#hub .qSt.done { color: rgba(var(--txtR),0.6); }
+#hub .qPr { width: 180px; text-align: center; }
+#hub .qPr b { font-weight: 400; color: var(--txt); font-size: 15px; }
+#hub .qPr .xpBar { height: 8px; margin-top: 4px; }
+
+
+/* ==================== UI REVAMP (2026-11-20, Laurent; look sheet tools/ui-revamp-sheet.html, plan ui-revamp-plan.md) ====================
+   Gritty hyper sci-fi, brutalist, amber first: uneven bevelled corners, solid amber header slabs with black lettering, hard
+   buttons with one cut corner, hatching, tick rulers, gauges. CSS only, so re-rendered screens keep the look.
+   A bevelled box: clip-path cuts the corners (--c1 top left, --c2 top right, --c3 bottom right, --c4 bottom left), an inset
+   shadow draws the straight edges and one gradient per corner draws the cut edge; --bc is the outline colour.
+   U1 kit (this block) + U2 HUB. Later milestones: U3 inventory, U4 pause / death / extracted, U5 HUD bits. */
+:root, body[data-ui-pal]:has(#hub:not(.hidden)) { --kAcc: rgb(var(--uiAccR)); --kAccDim: rgba(var(--uiAccR),0.55); --kAmber: rgb(var(--uiR)); --kHi: rgb(var(--uiHiR)); --kOut: rgba(var(--uiR),0.6); --kDim: rgba(var(--uiR),0.34); --kLo: rgba(var(--uiR),0.14); --kOff: rgba(var(--uiR),0.08); --kInk: #130c02; --kFill: linear-gradient(#1a1208f0, #0a0704f5); }
+.kBev, #hub .box2, #saveSlots .slotCard {
+  --c1: 0px; --c2: 22px; --c3: 0px; --c4: 10px; --bc: var(--kOut);
+  border: none !important; border-radius: 0 !important;
+  clip-path: polygon(var(--c1) 0, calc(100% - var(--c2)) 0, 100% var(--c2), 100% calc(100% - var(--c3)), calc(100% - var(--c3)) 100%, var(--c4) 100%, 0 calc(100% - var(--c4)), 0 var(--c1));
+  box-shadow: inset 0 0 0 1.5px var(--bc) !important;
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left top / var(--c1) var(--c1) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right top / var(--c2) var(--c2) no-repeat,
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right bottom / var(--c3) var(--c3) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left bottom / var(--c4) var(--c4) no-repeat,
+    linear-gradient(var(--kHi), var(--kHi)) calc(var(--c1) + 12px) 0 / 70px 3px no-repeat,
+    repeating-linear-gradient(90deg, var(--kAccDim) 0 3px, transparent 3px 6px) calc(100% - 22px) calc(100% - 5px) / 33px 3px no-repeat,
+    var(--kFill) !important;
+}
+/* header slab: solid amber, black lettering, the right end cut */
+.kSlab, #hub .hbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; padding: 2px 30px 0 12px; border: none !important; border-radius: 0 !important;
+  background: var(--kAmber) !important; color: var(--kInk) !important; text-shadow: none !important; font-family: var(--label); font-weight: 700; font-size: 16px; letter-spacing: 3px;
+  clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+#hub .hbar small { font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: var(--kInk); opacity: 1; margin-left: auto; margin-right: 0; }
+#hub .box2 > .hbar:first-child { margin: -14px -14px 10px; }
+/* hard buttons with one cut corner; .big = the main action, solid amber */
+#hub button, #hubStashBar button, #saveSlots button { border: none !important; border-radius: 0 !important; background: linear-gradient(90deg, var(--kLo), rgba(var(--uiR),0.03)); box-shadow: inset 3px 0 0 var(--kAcc);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); font-family: var(--label); font-weight: 700; letter-spacing: 2px; }
+#hub button:hover, #hubStashBar button:hover, #saveSlots button:hover, #hub button.padFocus, #saveSlots button.padFocus { background: rgba(var(--uiR),0.3); outline: none; }
+#hub button.big, #hub button.lit:not([data-tab]):not(.fTab):not(.trPick), #saveSlots button.big { background: var(--kAmber) !important; color: var(--kInk) !important; text-shadow: none; box-shadow: 0 0 18px rgba(var(--uiR),0.45); }
+#hub button.big::before, #hub button.big::after { content: none; }
+#hub button:disabled { background: repeating-linear-gradient(-45deg, rgba(var(--uiR),0.07) 0 4px, transparent 4px 8px); box-shadow: inset 3px 0 0 rgba(var(--uiR),0.25); }
+/* segment bar: --p filled, --p2 the lighter "after" share (CHARACTER stats), the rest unlit */
+.segBar { height: 9px; margin: 4px 0 3px; background: linear-gradient(90deg, var(--kAmber) 0 var(--p, 0%), rgba(var(--uiHiR),0.42) var(--p, 0%) var(--p2, 0%), var(--kOff) var(--p2, 0%));
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); filter: drop-shadow(0 0 2px rgba(var(--uiR),0.45)); }
+.kTicks { height: 8px; background: repeating-linear-gradient(90deg, var(--kAccDim) 0 1px, transparent 1px 8px); }
+.kHatch { background: repeating-linear-gradient(-45deg, var(--kAmber) 0 6px, transparent 6px 12px); }
+
+/* ---------- U2 HUB: tab bar B (R1019): the picked tab big in the middle, neighbours small, Q / E and LB / RB, the index under the rule ---------- */
+#hub .hubTabs.tabsB, #hubStashBar .hubTabs.tabsB { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: 58px auto; column-gap: 12px; align-items: end; position: relative; flex: none; }
+.tabsB::after { content: ''; position: absolute; left: 0; right: 0; top: 58px; height: 2px; background: var(--kAmber); box-shadow: 0 0 6px rgba(var(--uiR),0.6); }
+.tabsB .tbTrack { overflow: hidden; height: 58px; position: relative; -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.tabsB .tbRail { position: absolute; left: 0; bottom: 0; display: flex; align-items: flex-end; gap: 30px; white-space: nowrap; transition: transform 0.18s ease-out; }
+#hub .tabsB .tbRail button[data-tab], #hubStashBar .tabsB .tbRail button[data-tab] { flex: none; width: auto; min-width: 0; overflow: visible; padding: 0 2px 8px; background: none !important; box-shadow: none !important; clip-path: none;
+  font-size: 18px; letter-spacing: 3px; color: rgba(var(--txtR),0.55); text-shadow: none; display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+.tabsB .tbRail button small { font-family: var(--mono); font-weight: 500; font-size: 9px; letter-spacing: 1px; opacity: 0.8; }
+#hub .tabsB .tbRail button[data-tab]:hover, #hubStashBar .tabsB .tbRail button[data-tab]:hover { color: var(--txt); }
+#hub .tabsB .tbRail button.lit, #hubStashBar .tabsB .tbRail button.lit { background: var(--kAmber) !important; color: var(--kInk); font-size: 30px; letter-spacing: 6px; padding: 5px 28px 2px; margin-bottom: 0;
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%, 0 14px); box-shadow: 0 0 28px rgba(var(--uiR),0.5) !important; }
+.tabsB .tbRail button.lit small { opacity: 0.75; }
+#hub .tabsB .tbKey, #hubStashBar .tabsB .tbKey { width: auto; height: 22px; padding: 0 8px; margin-bottom: 14px; font-family: var(--mono); font-weight: 500; font-size: 11px; letter-spacing: 1px; color: var(--txt);
+  background: none; box-shadow: inset 0 0 0 1.5px var(--kAmber); clip-path: polygon(0 0, 100% 0, 100% 70%, calc(100% - 6px) 100%, 0 100%); }
+.tabsB .tbKey i { font-style: normal; opacity: 0.6; margin-left: 4px; }
+#hub .tabsB .hubRound, #hubStashBar .tabsB .hubRound { width: 40px; height: 40px; margin: 0 0 9px; clip-path: none; border-radius: 50% !important; background: none; box-shadow: inset 0 0 0 1.5px var(--kAmber); }
+.tabsB .hubRound i { width: 13px; height: 13px; border: none; border-radius: 0; background: var(--kAmber); }
+.tabsB .tbIndex { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 8px; padding-top: 8px; background: repeating-linear-gradient(90deg, var(--kAccDim) 0 1px, transparent 1px 8px) 0 2px / 100% 6px no-repeat; }
+#hub .tabsB .tbIndex button, #hubStashBar .tabsB .tbIndex button { width: auto; padding: 0; background: none !important; box-shadow: none !important; clip-path: none; font-family: var(--mono); font-weight: 500; font-size: 10px; letter-spacing: 1.5px; color: rgba(var(--txtR),0.55); text-shadow: none; }
+#hub .tabsB .tbIndex button.lit, #hubStashBar .tabsB .tbIndex button.lit { color: var(--txt); }
+.tabsB .tbIndex span { color: rgba(var(--txtR),0.34); font-size: 10px; }
+#hubStashBar { padding: 12px 24px 6px; background: #050403; } /* solid: the HUB tab row behind it showed through */
+#inv.hubMode { top: 98px; }
+
+/* ---------- U2 HUB boxes: each kind its own cuts ---------- */
+#hub .charName { --c1: 0px; --c2: 26px; --c3: 0px; --c4: 0px; }
+#hub .charFig { --c1: 0px; --c2: 0px; --c3: 30px; --c4: 0px; }
+#hub .charStats { --c1: 0px; --c2: 0px; --c3: 0px; --c4: 20px; }
+#hub .charRec { --c1: 0px; --c2: 0px; --c3: 0px; --c4: 0px; } /* 2026-11-22 (Laurent): top-left cut removed, a plain square corner */
+#hub .trRow .shopCard { --c2: 30px; --c4: 12px; }
+#hub .shopStock { --c2: 0px; --c3: 24px; --c4: 0px; }
+#hub .shopMine { --c2: 26px; --c4: 0px; }
+#hub .qBox { --c1: 0px; --c2: 28px; --c3: 14px; --c4: 0px; }
+#saveSlots .slotCard { --c2: 16px; --c4: 8px; padding: 10px 12px; }
+#saveSlots .slotCard.here { --bc: var(--kAmber); }
+#hub .portrait, #hub .figure { border: none; box-shadow: inset 0 0 0 1px var(--kDim); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); }
+/* folder tabs over boxes (STOCK, STASH / INVENTORY, ACTIVE / FINISHED): slabs; the picked one solid, in the trader's colour for STOCK */
+#hub .tabRow .fTab { border: none !important; border-radius: 0 !important; margin: 0 0 2px; min-width: 120px; padding: 4px 30px 2px 12px; font-size: 15px; letter-spacing: 3px; color: var(--txt);
+  background: none !important; box-shadow: inset 0 -2px 0 var(--kAmber) !important; clip-path: none; text-shadow: var(--glow); }
+#hub .tabRow .fTab.lit { background: var(--tc, var(--kAmber)) !important; color: var(--kInk); text-shadow: none; box-shadow: none !important; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); padding-bottom: 2px; margin-bottom: 2px; }
+#hub .tabbed > .box2 { --c1: 0px; }
+/* trader switch squares: hard, cut bottom right */
+#hub button.trPick { border: none !important; border-radius: 0 !important; box-shadow: inset 0 0 0 2px currentColor !important; clip-path: polygon(0 0, 100% 0, 100% 72%, 72% 100%, 0 100%); background: rgba(8,6,3,0.92) !important; margin-left: 4px; }
+#hub button.trPick.lit { margin: 0 0 0 4px; width: 44px; background: rgba(242,242,242,0.16) !important; box-shadow: inset 0 0 0 3px currentColor, 0 0 14px currentColor !important; }
+#hub button.trPick.locked, #hub button.trPick:disabled { background: repeating-linear-gradient(-45deg, rgba(255,255,255,0.08) 0 3px, transparent 3px 6px) !important; }
+/* 2026-11-22 (Laurent): the trader's portrait in the side square, zoomed to the face, inside the coloured outline */
+#hub button.trPick:has(.trFace) { padding: 2px; }
+#hub button.trPick.lit:has(.trFace) { padding: 3px; }
+#hub button.trPick .trFace { display: block; width: 100%; height: 100%; overflow: hidden; background: #000; }
+#hub button.trPick .trFace img { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(2.1); transform-origin: 50% 40%; }
+#hub .trName { border: none; border-radius: 0; border-bottom: 2px solid; padding: 0 0 4px; font-size: 26px; letter-spacing: 4px; color: var(--txt); align-items: flex-end; min-width: 0; align-self: stretch; }
+#hub .trName .trCr { display: flex; align-items: flex-end; gap: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; }
+#hub .trName .trCr .seg7 .on { fill: currentColor; } #hub .trName .trCr .seg7 .off { fill: rgba(255,255,255,0.07); }
+#hub .trName .trCr .seg7 { filter: drop-shadow(0 0 3px currentColor); }
+#hub .shopLog { background: rgba(0,0,0,0.45); border-left: 3px solid var(--kAcc); padding: 6px 8px; }
+#hub .shopKeys { border-top: none; background: repeating-linear-gradient(90deg, var(--kAccDim) 0 1px, transparent 1px 8px) 0 0 / 100% 6px no-repeat; padding-top: 10px; }
+/* CHARACTER A (R1020): level in seven segments, XP and every stat as segment bars (stat now, lighter: after the +) */
+#hub .charLvRow { display: flex; align-items: flex-end; gap: 12px; margin-top: 4px; }
+#hub .charLvRow .charLv { margin: 0 0 4px; }
+#hub .charLvRow .seg7 { filter: drop-shadow(0 0 3px rgba(var(--uiR),0.55)); }
+#hub .charXp { flex: 1; min-width: 0; } #hub .charXp .xpLine { margin: 0 0 2px; font-size: 11px; }
+#hub .charNm { font-size: 26px; letter-spacing: 4px; }
+#hub .statRow2 { padding: 9px 2px; align-items: center; }
+#hub .statRow2 .statPts { width: 40px; height: 34px; border: none; border-radius: 0; justify-content: flex-start; }
+#hub .statRow2 .statPts .seg7 { filter: drop-shadow(0 0 3px rgba(var(--uiR),0.55)); }
+#hub .statRow2 button { width: 34px; height: 32px; padding: 0 0 0 3px; font-size: 18px; }
+#hub .statRow2 button:disabled { opacity: 0.5; }
+#hub .statRow2 .statVal em { color: var(--txt); opacity: 1; }
+#hub .recHead { color: var(--txt); border-bottom: 2px solid var(--kAmber); padding-bottom: 2px; text-shadow: var(--glow); opacity: 1; font-size: 14px; letter-spacing: 3px; }
+#hub .recRow b { font-family: var(--mono); }
+/* the rest of the HUB: XP bars, quest progress, notes */
+#hub .xpBar { border: none; height: 9px; background: var(--kOff); -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+#hub .qTable td { border-radius: 0; }
+#hub .hubWrap { margin: 14px 0 20px; }
+
+/* ---------- U3 inventory (2026-11-20 UI revamp; same layout and controls): bevelled panels, slab headers, hard tiles with a cut
+   corner and a rarity strip, equipped slots with hatched empties, the health box as a bevelled ladder, the container's search ring ---------- */
+.invPanel { --c1: 0px; --c2: 26px; --c3: 0px; --c4: 14px; --bc: var(--kOut);
+  border: none !important; border-radius: 0 !important;
+  clip-path: polygon(var(--c1) 0, calc(100% - var(--c2)) 0, 100% var(--c2), 100% calc(100% - var(--c3)), calc(100% - var(--c3)) 100%, var(--c4) 100%, 0 calc(100% - var(--c4)), 0 var(--c1));
+  box-shadow: inset 0 0 0 1.5px var(--bc) !important;
+  background:
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right top / var(--c2) var(--c2) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left bottom / var(--c4) var(--c4) no-repeat,
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left top / var(--c1) var(--c1) no-repeat,
+    repeating-linear-gradient(90deg, var(--kAccDim) 0 3px, transparent 3px 6px) calc(100% - 22px) calc(100% - 5px) / 33px 3px no-repeat,
+    var(--kFill) !important; }
+#invBox, #invSideR .invPanel { --c1: 22px; --c2: 0px; --c4: 0px; }
+#invSideL .invPanel { --c2: 0px; --c3: 20px; --c4: 0px; }
+body.invHolo #inv .invPanel { --kFill: linear-gradient(rgba(26,18,8,0.5), rgba(10,7,4,0.55)); }
+body.invHolo #inv .invPanel.float { --kFill: linear-gradient(#1a1208f0, #0a0704f5); }
+.invHead { border: none; border-radius: 0; background: var(--kAmber); color: var(--kInk); text-shadow: none; padding: 3px 30px 1px 12px; letter-spacing: 3px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+.invHead span { color: var(--kInk); opacity: 0.85; font-size: 12px; }
+.invHead #invBoxName, .invHead #invCaseName { color: var(--kInk); }
+/* the container's search: a ring that fills as items are found (--sp, invui.js) */
+#invBoxState { display: inline-flex; align-items: center; gap: 6px; }
+#invBoxState::before { content: ''; width: 13px; height: 13px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle, var(--kAmber) 0 30%, transparent 32%), conic-gradient(var(--kInk) 0 var(--sp, 0%), rgba(19,12,2,0.25) var(--sp, 0%));
+  -webkit-mask: radial-gradient(circle, #000 0 30%, transparent 31% 45%, #000 46%); mask: radial-gradient(circle, #000 0 30%, transparent 31% 45%, #000 46%); }
+.eqSlot .lbl { border: none; border-radius: 0; padding: 1px 2px 1px; box-shadow: inset 0 -2px 0 var(--kAmber); background: none; letter-spacing: 2px; }
+.eqBox, .attBox, #invGearSlot { border: none !important; border-radius: 0 !important; box-shadow: inset 0 0 0 1px var(--kDim);
+  background: repeating-linear-gradient(-45deg, rgba(var(--uiR),0.05) 0 4px, transparent 4px 8px); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+.eqBox.on { box-shadow: inset 0 0 0 2px var(--kAmber), inset 0 0 14px rgba(var(--uiR),0.35); }
+.quickBox .qkey { display: inline-grid; place-items: center; min-width: 14px; height: 14px; padding: 0 2px; box-shadow: inset 0 0 0 1.5px var(--kAmber); color: var(--txt); font-size: 10px; clip-path: polygon(0 0, 100% 0, 100% 70%, 72% 100%, 0 100%); }
+#invGrid, #invCaseGrid, #invWornGrid, #invStashGrid, #hub .shopGrid { background-image: linear-gradient(rgba(var(--uiR),0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.13) 1px, transparent 1px) !important; box-shadow: 0 0 0 1px var(--kDim); }
+/* item tiles: hard edges, cut top right, rarity strip along the bottom; picked / focused tiles use inset shadows (an outline would be cut off) */
+.item { border-radius: 0 !important; border: 1px solid color-mix(in srgb, var(--rc, #9a9a9a) 70%, transparent); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a); }
+.item b { letter-spacing: 1px; }
+.item.opened { outline: none; box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 2px var(--kAmber); }
+.item.searching, .item.ghost { box-shadow: none; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+#inv.shopMode .item.shopSel, #hub .shopGrid .item.shopSel { outline: none; box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 2px var(--kDim); }
+#inv.shopMode .item.shopFocus, #hub .shopGrid .item.shopFocus { outline: none; box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 2px var(--kHi), inset 0 0 16px rgba(var(--uiR),0.5); }
+#invDiscard { border: none !important; border-radius: 0 !important; color: var(--red); letter-spacing: 3px; font-family: var(--label); font-weight: 700;
+  background: linear-gradient(#0b0604, #0b0604) padding-box, repeating-linear-gradient(-45deg, var(--red) 0 6px, transparent 6px 12px) border-box !important; border: 3px solid transparent !important; }
+#invUse { letter-spacing: 1px; }
+/* the health box over the inventory (R737): bevelled, the bars as a hard ladder */
+#hpBox { --c1: 0px; --c2: 0px; --c3: 0px; --c4: 14px; --bc: var(--kOut); border: none !important; border-radius: 0 !important;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 14px 100%, 0 calc(100% - 14px)); box-shadow: inset 0 0 0 1.5px var(--kOut) !important;
+  background: linear-gradient(to bottom left, transparent calc(50% - 1px), var(--kOut) calc(50% - 1px), var(--kOut) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left bottom / 14px 14px no-repeat, var(--kFill) !important; }
+#hpBox .hudLabel { background: var(--kAmber); color: var(--kInk); text-shadow: none; padding: 1px 16px 0 6px; margin: -6px -8px 6px; letter-spacing: 2px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%); }
+#hp .bar { border-radius: 0; height: 9px; box-shadow: 0 0 4px rgba(var(--uiR),0.45); }
+#hp .bar .empty { background: var(--kOff); }
+#stam .seg { border-radius: 0; height: 9px; }
+.invPanel.float, body.invHolo #inv .invPanel.float { --kFill: linear-gradient(#1a1208, #0a0704); } /* a floating panel over the inventory stays opaque */
+
+/* ---------- U4 death screen B (R1021): a big YOU DIED column on the left, a ruled run report on the right; rows land one by one ---------- */
+#dead .deadB .dHatch { position: absolute; left: 30px; top: 40px; bottom: 40px; width: 110px; background: repeating-linear-gradient(-45deg, var(--red) 0 7px, transparent 7px 14px); opacity: 0.9; }
+#dead .deadB .banner { left: 172px; top: 34px; width: 470px; border: none; background: none; box-shadow: none; color: var(--red); }
+#dead .deadB .banner .deadTitle { color: var(--red) !important; font-family: var(--label); font-weight: 700; font-size: 132px; line-height: 0.84; letter-spacing: 6px; padding: 0; text-align: left;
+  text-shadow: 0 0 14px rgba(224,80,60,0.6), 0 0 40px rgba(224,80,60,0.25) !important; word-spacing: 100vw; }
+#dead .deadB .banner .deadCause { margin: 18px 0 0 4px; color: var(--red); font-family: var(--label); font-weight: 700; font-size: 30px; letter-spacing: 3px; line-height: 1.1; } /* 2026-11-26 (R1573): KILLED BY */
+#dead .deadB .banner .inner { margin: 22px 0 0 4px; background: none; color: var(--ink); text-align: left; padding: 0; font-size: 15px; letter-spacing: 1px; text-transform: none; text-shadow: none; line-height: 1.5; }
+#dead .deadB .warn { position: static; width: auto; border: none; background: none; box-shadow: none; }
+#dead .deadB .warn .wh { background: none; color: var(--txt); padding: 0; font-size: 14px; letter-spacing: 3px; text-shadow: var(--glow); }
+#dead .deadB .warn .wb { padding: 0; text-align: right; font-size: 20px; letter-spacing: 2px; }
+#dead .deadB .warn .wb span { border: none; padding: 0; white-space: normal; }
+#dead .deadB .dTimeRow { position: absolute; left: 176px; top: 378px; }
+#dead .deadB .dTimeRow .wh { font-family: var(--mono); font-weight: 400; font-size: 11px; letter-spacing: 1.5px; color: rgba(var(--txtR),0.7); text-shadow: none; margin-bottom: 6px; }
+#dead .deadB .dTimeRow .wb { text-align: left; line-height: 0; }
+#dead .deadB .dTimeRow .seg7 .on { fill: var(--red); } #dead .deadB .dTimeRow .seg7 .off { fill: rgba(224,80,60,0.08); }
+#dead .deadB .dTimeRow .seg7 { filter: drop-shadow(0 0 4px rgba(224,80,60,0.6)); }
+#dead .deadB .reportRow { position: absolute; left: 172px; top: auto; bottom: 40px; right: auto; width: 320px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+#dead .deadB .reportRow button, #extracted .endBtns button { font-family: var(--label); font-weight: 700; font-size: 17px; letter-spacing: 3px; text-align: left; padding: 6px 16px; margin: 0; border: none; border-radius: 0;
+  color: var(--txt); background: linear-gradient(90deg, var(--kLo), rgba(var(--uiR),0.03)); box-shadow: inset 3px 0 0 var(--amber); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+#dead .deadB .reportRow button::before, #dead .deadB .reportRow button::after, #extracted .endBtns button::before, #extracted .endBtns button::after { content: none; }
+#dead .deadB #deadMenuBtn, #extracted #menuBtn { background: var(--amber); color: var(--kInk); text-shadow: none; box-shadow: 0 0 18px rgba(var(--uiR),0.45); }
+#dead .deadB .reportRow button:hover, #dead .deadB .reportRow button.padFocus, #extracted .endBtns button:hover, #extracted .endBtns button.padFocus { background: var(--amber-hi); color: var(--kInk); outline: none; }
+#dead .deadB .reportRow .copyMsg { font-size: 12px; }
+#dead .deadB .dLedger { position: absolute; left: 660px; top: 40px; width: 590px; height: 640px; padding: 0 20px 14px; --c2: 40px; --c4: 16px; }
+#dead .deadB .dLedger .kSlab { margin: 0 -20px 6px; background: var(--red) !important; }
+#dead .deadB .dLedger .warn { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 16px 0 14px; border-bottom: 1px dotted var(--amber-lo);
+  background: repeating-linear-gradient(90deg, var(--kDim) 0 1px, transparent 1px 8px) 0 100% / 100% 5px no-repeat; }
+#dead .deadB .dLedger .warn .wb { max-width: 62%; color: var(--txt); }
+#dead .deadB .dLedger .warn.dBad .wh, #dead .deadB .dLedger .warn.dBad .wb { color: var(--red); text-shadow: 0 0 6px rgba(224,80,60,0.5); }
+#dead .deadB .dLedger .warn.dBad .wh::before { content: '\25B2  '; }
+#dead .deadB .warn:not(.in) { opacity: 0; transform: translateX(10px); }
+#dead .deadB .warn.in { opacity: 1; transform: none; transition: opacity 0.06s, transform 0.1s; }
+#dead .deadB .deadVer { left: 30px; bottom: 14px; }
+
+/* ---------- U4 Extracted (R1025): death B's layout, in amber ---------- */
+#extracted .endWrap { position: absolute; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(420px, 1.15fr); gap: 40px; padding: 40px 40px 40px 30px; }
+#extracted .endLeft { position: relative; padding-left: 142px; display: flex; flex-direction: column; min-height: 0; }
+#extracted .endHatch { position: absolute; left: 0; top: 0; bottom: 0; width: 110px; background: repeating-linear-gradient(-45deg, var(--amber) 0 7px, transparent 7px 14px); opacity: 0.85; }
+#extracted .endTitle { font-size: clamp(44px, 5.8vw, 120px); line-height: 0.84; letter-spacing: 6px; margin: -6px 0 0; text-align: left; color: var(--txt); }
+#extracted .endTimeLbl { font-family: var(--mono); font-size: 11px; letter-spacing: 1.5px; color: rgba(var(--txtR),0.7); margin: 40px 0 6px; }
+#extracted .endTime { line-height: 0; } #extracted .endTime .seg7 { filter: drop-shadow(0 0 4px rgba(var(--uiR),0.6)); }
+#extracted .endBtns { margin-top: auto; display: flex; flex-direction: column; gap: 8px; width: 320px; }
+#extracted .endBtns .reportRow { display: flex; flex-direction: column; gap: 8px; margin: 0; align-items: stretch; width: 100%; }
+#extracted .endBtns .reportRow button { width: 100%; }
+#extracted .endLedger { display: flex; flex-direction: column; min-height: 0; padding: 0 20px 14px; --c2: 40px; --c4: 16px; }
+#extracted .endLedger .kSlab { margin: 0 -20px 6px; }
+#extracted .endScroll { overflow-y: auto; min-height: 0; flex: 1; }
+#extracted table.stats { width: 100%; border-collapse: collapse; }
+#extracted table.stats td { padding: 11px 2px 9px; border-bottom: 1px dotted var(--amber-lo); font-size: 14px; letter-spacing: 1px; }
+#extracted table.stats td:first-child { font-family: var(--label); font-weight: 700; letter-spacing: 3px; color: var(--txt); text-transform: uppercase; text-shadow: var(--glow); }
+#extracted table.stats td:last-child { text-align: right; color: var(--txt); }
+#extracted #exHub { border: none; border-radius: 0; padding: 10px 0 6px; margin: 0 0 6px; border-bottom: 2px solid var(--amber); }
+#extracted #exHub .xpBar { border: none; height: 10px; -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+#extracted #exHub table.stats td { padding: 5px 2px; font-size: 13px; }
+
+/* ---------- U4 pause and settings: hatched rail, big PAUSED, hard highlighted row, the key list in a bevelled panel ---------- */
+#pauseTop, #pauseHints { border: none; }
+#pauseTop { box-shadow: 0 2px 0 var(--amber), 0 4px 8px rgba(var(--uiR),0.3); }
+#pauseHints { background: repeating-linear-gradient(90deg, var(--kDim) 0 1px, transparent 1px 8px) 0 0 / 100% 6px no-repeat; }
+#pauseMain { padding-left: 32px !important; background: repeating-linear-gradient(-45deg, var(--amber) 0 5px, transparent 5px 10px) 0 0 / 12px 100% no-repeat !important; }
+#pauseMain h2 { font-size: 64px; line-height: 1; letter-spacing: 12px; margin: 0 0 18px; }
+.mrow, #pauseMain > button, .sensRow { font-family: var(--label); font-weight: 700; font-size: 19px; letter-spacing: 3px; padding: 7px 14px 5px; box-shadow: inset 3px 0 0 var(--kDim); }
+.sensRow .sensVal, .sensRow .optBtn { font-family: var(--mono); font-weight: 400; }
+#pauseMain .hl { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); box-shadow: 0 0 18px rgba(var(--uiR),0.45); }
+#pauseMain > #quitBtn:not(.hl) { color: var(--red); box-shadow: inset 3px 0 0 var(--red); text-shadow: 0 0 6px rgba(224,80,60,0.5); }
+#pauseKeys { --c1: 22px; --c2: 0px; --c3: 0px; --c4: 12px; padding: 0 26px 22px; }
+#pauseKeys i { display: none; }
+#pauseKeys .lbl { margin: 0 -26px 14px; padding: 2px 30px 0 12px; background: var(--amber); color: var(--kInk); text-shadow: none; letter-spacing: 3px; font-size: 16px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+
+/* ---------- U5 HUD bits (2026-11-20 UI revamp): the F prompt in a bevelled box with corner brackets and a key chip, the toast
+   between two rules, the speed gauge reskinned at its old size and place (Laurent: "the way we had it before was great, just
+   skinned with these new colours and elements"), the Full HUD (debug) boxes bevelled; the main menu panel too ---------- */
+#prompt { border: none; border-radius: 0; padding: 7px 14px 6px 10px; font-family: var(--mono); color: var(--ink); background: linear-gradient(#1a1208e8, #0a0704ee);
+  box-shadow: inset 0 0 0 1.5px var(--kOut); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%); }
+#prompt .pKey { display: inline-grid; place-items: center; min-width: 22px; height: 20px; padding: 0 4px; margin-right: 10px; color: var(--txt); box-shadow: inset 0 0 0 1.5px var(--amber);
+  clip-path: polygon(0 0, 100% 0, 100% 70%, 75% 100%, 0 100%); font-weight: 500; text-shadow: var(--glowHud); }
+#prompt #holdBar { border-radius: 0; }
+#toast { padding: 5px 24px 4px; border-top: 1px solid var(--kDim); border-bottom: 1px solid var(--kDim); }
+#toast:empty { border: none; }
+/* speed gauge: same size, place, ticks, mark and fade as before; amber, hard square ticks (every fifth from the bottom longer), a bevelled cap, a notch for the mark */
+#speedGauge .gLine { top: -6px; background: rgba(var(--uiR),0.38); }
+#speedGauge .gTick { left: -2.5px; width: 4px; height: 1.5px; margin-top: -0.75px; border-radius: 0; background: rgba(var(--uiR),0.45); }
+#speedGauge .gTick.big { left: -4px; width: 6px; background: rgba(var(--uiR),0.75); }
+#speedGauge .gCap { left: -3px; top: -8px; width: 5px; height: 3px; background: var(--amber); clip-path: polygon(0 0, 100% 0, 100% 100%, 40% 100%, 0 40%); }
+#speedGauge .gMark { left: 3px; width: 7px; height: 6px; margin-top: -3px; border-radius: 0; background: var(--amber-hi); clip-path: polygon(0 50%, 45% 0, 100% 0, 100% 100%, 45% 100%); filter: drop-shadow(0 0 3px var(--amber)); }
+/* the Full HUD boxes (debug panel): bevelled, slab labels; the HUD's half-strength scanlines kept */
+#noiseBox, #ammoBox, #place, #clock { border: none !important; border-radius: 0 !important; box-shadow: inset 0 0 0 1.5px rgba(var(--uiR),0.45) !important;
+  background: repeating-linear-gradient(to bottom, rgba(0,0,0,var(--scanHud)) 0 1px, rgba(0,0,0,0) 1px 3px), linear-gradient(#1a1208e0, #0a0704e8) !important; }
+#ammoBox, #clock { clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+#noiseBox, #place { clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+#noiseBox .hudLabel { background: var(--amber); color: var(--kInk); text-shadow: none; margin: -2px -4px 5px; padding: 1px 6px 0; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 100%, 0 100%); }
+#noiseBox #noiseText { color: var(--kInk); }
+#ammoBox #weaponName { color: var(--txt); }
+#slots .slot { border: none; border-radius: 0; box-shadow: inset 0 0 0 1.5px var(--amber-dim); clip-path: polygon(0 0, 100% 0, 100% 70%, 75% 100%, 0 100%); }
+#ammoWord { border: none; box-shadow: inset 0 0 0 1.5px var(--amber-dim); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+#ammoWord.empty { box-shadow: inset 0 0 0 1.5px rgba(224,80,60,0.7); }
+#menu .panel { --c1: 0px; --c2: 34px; --c3: 0px; --c4: 16px; }
+/* the main menu's TEST RUN button (Laurent 2026-11-21: restyle it): solid amber, hard, one cut corner, like the HUB's main buttons */
+#menu #startBtn { border: none; border-radius: 0; padding: 8px 34px 6px; font-family: var(--label); font-weight: 700; font-size: 24px; letter-spacing: 5px;
+  background: var(--amber); color: var(--kInk); text-shadow: none; box-shadow: 0 0 22px rgba(var(--uiR),0.45); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+#menu #startBtn::before, #menu #startBtn::after { content: none; }
+#menu #startBtn:hover, #menu #startBtn:focus, #menu #startBtn.padFocus { background: var(--amber-hi); color: var(--kInk); outline: none; }
+
+/* ---------- 2026-11-21 (Laurent): no seven-segment ("alarm clock") digits anywhere; numbers in IBM Plex Mono (UiLook.seg7 now writes a span) ---------- */
+span.seg7 { display: inline-block; vertical-align: bottom; font-family: var(--mono); font-weight: 500; line-height: 1; letter-spacing: 0.5px; color: var(--txt); text-shadow: var(--glowHud); filter: none !important; }
+#clock.closing span.seg7, #ammoBox.low #ammoMag span.seg7, #dead .deadB .dTimeRow span.seg7 { color: var(--red); }
+#dead .deadB .dTimeRow span.seg7 { text-shadow: 0 0 10px rgba(224,80,60,0.5); }
+#hub .trName .trCr span.seg7 { color: inherit; }
+#extracted .endTime span.seg7, #hub .charLvRow span.seg7 { color: var(--txt); text-shadow: var(--glow); }
+#clock, #ammoMag, #extracted .endTime, #dead .deadB .dTimeRow .wb { line-height: 1; }
+
+/* ---------- 2026-11-21 (Laurent): the HP bar as slim as it can be sideways; HEALTH reads HP ---------- */
+#hpBox { padding: 6px 5px 7px; column-gap: 3px; }
+#hpBox .hudLabel { margin: -6px -5px 6px; padding: 1px 12px 0 5px; }
+#hp .bar { width: 5px; }
+#stam .seg { width: 3px; }
+/* 2026-11-21 (Laurent): the HP box without its outline; the HP blocks a bit wider (8 px), the stamina boxes stay 3 px */
+#hpBox { box-shadow: none !important; background: none !important; clip-path: none; }
+#hp .bar { width: 8px; }
+
+/* ---------- 2026-11-21 UI palettes: the HUB's background tinted by the trader palette while it is on ---------- */
+body[data-ui-pal]:has(#hub:not(.hidden)) #hub.screen { background: radial-gradient(ellipse at center, rgba(var(--uiR),0.07), rgba(3,3,3,0.98)), #050505; }
+
+/* ==================== Trader credits (2026-11-21, Laurent): every credit amount in its trader's colour, with the trader's letter
+   (O, D, M, P, S: CONFIG.hub.traders sym) in a small box before CR, the box in the same colour, so credits read without colour ==================== */
+#hub .cr { color: var(--cc) !important; white-space: nowrap; text-shadow: 0 0 4px color-mix(in srgb, var(--cc) 45%, transparent); }
+#hub .crSym { display: inline-grid; place-items: center; min-width: 13px; height: 13px; margin-right: 3px; padding: 0 2px; font-style: normal; font-family: var(--mono); font-weight: 600;
+  font-size: 9.5px; line-height: 1; letter-spacing: 0; color: currentColor; box-shadow: inset 0 0 0 1.5px currentColor; vertical-align: 1px;
+  clip-path: polygon(0 0, 100% 0, 100% 72%, 72% 100%, 0 100%); }
+#hub .trName .trCr .crSym { min-width: 15px; height: 15px; font-size: 10.5px; }
+
+/* 2026-11-21 (Laurent): the trader's QUESTS tab beside STOCK (hub.js traderQuests). List on the left, the picked quest on the right. */
+#hub .tqWrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(150px, 40%) minmax(0, 1fr); gap: 12px; }
+#hub .tqList, #hub .tqDet { min-height: 0; overflow-y: auto; }
+#hub .tqHead { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--ink); margin: 8px 0 4px; border-bottom: 1px dotted var(--amber-lo); }
+#hub .tqHead:first-child { margin-top: 0; }
+#hub .tqHead small { font-family: var(--mono); opacity: 0.7; }
+#hub .tqRow { display: flex; width: 100%; justify-content: space-between; gap: 8px; margin: 0 0 3px; padding: 5px 8px; text-align: left; font-size: 13px; letter-spacing: 1px; }
+#hub .tqRow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hub .tqRow small { font-family: var(--mono); font-size: 11px; opacity: 0.8; flex: none; }
+#hub .tqRow.avail small { color: var(--bc, var(--amber)); opacity: 1; }
+#hub .tqRow.done, #hub .tqRow.later, #hub .tqRow.failed { opacity: 0.55; }
+#hub .tqRow.failed small, #hub .qSt.failed, #hub .tqChoice { color: #e05a4a; } /* 2026-11-26: a lost choice; the choice warning */
+#hub .tqRow.lit { border-color: var(--bc, var(--amber)); color: var(--txt); background: rgba(var(--uiR),0.1); }
+#hub .tqName { font-family: var(--label); font-weight: 700; font-size: 18px; letter-spacing: 2px; color: var(--txt); border-left: 3px solid; padding-left: 8px; }
+#hub .tqSay { margin: 10px 0 4px; color: var(--txt); opacity: 0.9; line-height: 1.4; font-style: italic; white-space: pre-line; } /* R1413 */
+#hub .tqSay span { display: block; font-family: var(--label); font-style: normal; font-size: 11px; letter-spacing: 2px; margin-bottom: 2px; }
+#hub .tqText { margin: 10px 0; color: var(--txt); opacity: 0.9; line-height: 1.4; white-space: pre-line; } /* 2026-11-23: briefings keep their paragraphs */
+#hub .tqLabel { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--ink); margin: 10px 0 4px; border-bottom: 1px dotted var(--amber-lo); }
+#hub .tqGoal { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 13px; padding: 2px 0; }
+#hub .tqGoal.ok { color: var(--txt); opacity: 0.6; }
+#hub .tqRew { font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+#hub .tqHint { margin-top: 10px; font-size: 11px; opacity: 0.6; }
+
+/* 2026-11-21 (Laurent): the quest pop-up: a gift on accept, rewards and XP on completing (hub.js showPop) */
+#hub .qPopBack { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.72); }
+#hub .qPop { width: min(460px, 92vw); max-height: 86vh; overflow-y: auto; padding: 18px 20px; border: 1.5px solid; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 0 40px rgba(0,0,0,0.8); }
+#hub .qPopHead { font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 3px; }
+#hub .qPopName { font-family: var(--label); font-weight: 700; font-size: 22px; letter-spacing: 2px; color: var(--txt); text-shadow: var(--glow); margin-bottom: 4px; }
+#hub .qPopItems { display: flex; flex-wrap: wrap; gap: 10px; }
+#hub .qPopItem { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; color: var(--txt); }
+#hub .qPopItem > div { outline: 1px solid var(--bc, var(--amber-dim)); }
+#hub .qPopXp { display: flex; justify-content: space-between; align-items: baseline; border: 1px solid var(--bc, var(--amber-dim)); padding: 8px 12px; margin-top: 6px; font-family: var(--label); font-weight: 700; letter-spacing: 2px; }
+#hub .qPopXp b { font-size: 24px; color: var(--txt); text-shadow: var(--glow); }
+#hub .qPopSay { margin: 8px 0 12px; color: var(--txt); opacity: 0.9; line-height: 1.4; font-style: italic; white-space: pre-line; } /* R1398 */
+#hub .qPopSay span { display: block; font-family: var(--label); font-style: normal; font-size: 11px; letter-spacing: 2px; margin-bottom: 2px; }
+#hub .qPopLine { font-family: var(--mono); font-size: 13px; letter-spacing: 1px; padding: 2px 0; }
+#hub .qPopLine.lit { color: var(--txt); }
+#hub .qPop #questPopOk { align-self: flex-end; margin-top: 12px; width: 160px; }
+/* 2026-11-22 trade pop-ups: how many to buy, confirm a dragged sale; drag ghost and drop highlight */
+#hub .tPopItem { display: flex; align-items: center; gap: 12px; font-family: var(--label); font-weight: 700; font-size: 16px; letter-spacing: 2px; color: var(--txt); }
+#hub .tPopItem > div { position: relative; }
+#hub .tPopQty { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-family: var(--mono); }
+#hub .tPopQty button { width: 40px; height: 34px; font-size: 20px; padding: 0; }
+#hub .tPopQty b { min-width: 48px; text-align: center; font-size: 24px; color: var(--txt); text-shadow: var(--glow); }
+#hub .tPopQty small { letter-spacing: 1px; opacity: 0.7; }
+#hub .tPopBtns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; }
+#hub .tPopBtns button { width: 150px; }
+#hub .tPopBtns small { font-size: 10px; opacity: 0.7; margin-left: 4px; }
+body.tradeDragBuy #hub .shopMine, body.tradeDragBuy #inv.shopMode, body.tradeDragSell #hub #shopStockBox { outline: 1px dashed var(--amber-dim); outline-offset: -3px; }
+body.tradeDragBuy.tradeDropOk #hub .shopMine, body.tradeDragBuy.tradeDropOk #inv.shopMode, body.tradeDragSell.tradeDropOk #hub #shopStockBox { outline: 2px solid var(--amber-hi); }
+body.tradeDragBuy, body.tradeDragSell { cursor: grabbing; }
+body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENTORY tab's #inv (z 11) */
+
+/* 2026-11-22 walkable HUB (hub-walk-plan.md): the F prompt under the centre dot, and the SHIP button on the HUB menu's tab row */
+#walkPrompt { position: fixed; left: 50%; top: calc(50% + 34px); transform: translateX(-50%); z-index: 12; pointer-events: none; display: none;
+  font-family: 'Share Tech Mono', Menlo, monospace; font-size: 15px; letter-spacing: 0.06em; color: var(--amber); text-shadow: 0 0 6px rgba(0,0,0,0.9); white-space: nowrap; }
+#walkPrompt.on { display: block; }
+#walkPrompt::before { content: ''; position: absolute; left: 50%; top: -36px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--amber); opacity: 0.8; }
+#hub .hubTabs.tabsB.withShip, #hubStashBar .hubTabs.tabsB.withShip { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+#hub .tabsB .hubShip, #hubStashBar .tabsB .hubShip { width: auto; height: 32px; margin: 0 0 13px; padding: 0 14px; font-size: 13px; letter-spacing: 0.12em; }
+
+/* ==================== RAID space map (2026-11-22, Laurent; raid-map-plan.md; spacemap.js) ==================== */
+#hub .hubRaid { display: flex; flex-direction: column; }
+#hub .hubRaid #hubSpaceMap { position: relative; margin: 0 -14px; }
+.smWrap { position: relative; height: min(62vh, 600px); min-height: 340px; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 55%, rgba(var(--uiR),0.07), transparent 65%),
+    repeating-linear-gradient(0deg, rgba(var(--uiR),0.03) 0 1px, transparent 1px 3px); }
+.smCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.smLabels { position: absolute; inset: 0; pointer-events: none; }
+.smDot { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 10px; margin: -20px 0 0 -20px; padding: 0 !important;
+  background: none !important; border: none !important; box-shadow: none !important; clip-path: none !important; pointer-events: auto; cursor: pointer;
+  color: var(--txt); font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-align: left; transition: opacity 0.3s; white-space: nowrap; }
+.smDot .smPip { width: 40px; height: 40px; flex: none; position: relative; }
+.smDot .smPip::before, .smDot .smPip::after { content: ''; position: absolute; width: 8px; height: 8px; border: 1.5px solid rgb(var(--uiR)); opacity: 0; transition: opacity 0.15s, inset 0.15s; }
+.smDot .smPip::before { left: -3px; top: -3px; border-right: none; border-bottom: none; }
+.smDot .smPip::after { right: -3px; bottom: -3px; border-left: none; border-top: none; }
+.smDot:hover .smPip::before, .smDot:hover .smPip::after, .smDot:focus-visible .smPip::before, .smDot:focus-visible .smPip::after { opacity: 1; }
+.smDot .smName { padding: 2px 8px 1px; background: rgba(8,6,3,0.72); box-shadow: inset 2px 0 0 rgb(var(--uiR)); text-shadow: var(--glow); }
+.smDot:hover .smName, .smDot:focus-visible .smName { background: rgb(var(--uiR)); color: var(--kInk); text-shadow: none; }
+.smDot.off { cursor: default; opacity: 0.5; }
+.smDot.off .smName { box-shadow: inset 2px 0 0 rgba(160,160,160,0.6); color: rgba(var(--txtR),0.7); text-shadow: none; }
+.smDot.off:hover .smName { background: rgba(8,6,3,0.72); color: rgba(var(--txtR),0.7); }
+.smDot small { display: block; font-size: 9px; letter-spacing: 2px; color: rgb(var(--uiAccR)); opacity: 0.85; }
+.smBody { position: absolute; left: 0; top: 0; margin: -8px 0 0 -40px; width: 80px; text-align: center; font-family: var(--mono); font-size: 10px; letter-spacing: 4px; color: rgba(var(--txtR),0.6); }
+.smWrap.zoomed .smDot, .smWrap.zoomed .smBody { opacity: 0; pointer-events: none; }
+.smPanel { position: absolute; right: 28px; bottom: 26px; width: 300px; padding: 0 0 4px; opacity: 0; transform: translateX(16px); pointer-events: none; transition: opacity 0.35s, transform 0.35s; }
+.smWrap.ready .smPanel { opacity: 1; transform: none; pointer-events: auto; }
+.smPanel .smKicker { font-family: var(--mono); font-size: 10px; letter-spacing: 4px; color: rgba(var(--txtR),0.6); }
+.smPanel .smTitle { font-family: var(--label); font-weight: 700; font-size: 30px; letter-spacing: 4px; color: var(--txt); text-shadow: var(--glow); border-bottom: 2px solid rgb(var(--uiR)); padding-bottom: 6px; margin-bottom: 14px; }
+.smPanel .smBtns { display: flex; flex-direction: column; gap: 10px; }
+.smPanel .smBtns button { width: 100% !important; margin: 0 !important; }
+.smPanel .smStart { font-size: 22px; padding: 10px 0; }
+.smPanel .smBack { font-size: 13px; padding: 6px 0; }
+#smDim { position: fixed; inset: 0; z-index: 9000; background: #000; opacity: 0; pointer-events: none; transition: opacity 0.6s ease-in; }
+#smDim.on { opacity: 1; pointer-events: auto; }
+#hub .smTest { margin-top: 12px; font-family: var(--mono); font-size: 11px; color: rgba(var(--txtR),0.6); }
+#hub .smTest summary { cursor: pointer; letter-spacing: 3px; }
+#hub .smTest #hubStartBtn { margin-top: 8px; font-size: 12px; }
+#hub .smTest .smTestNote { margin-left: 10px; }
+/* space map on the pad (2026-11-22): the highlighted dot looks like the hovered one */
+#hub .smDot.padFocus { outline: none; box-shadow: none !important; }
+#hub .smDot.padFocus .smPip::before, #hub .smDot.padFocus .smPip::after { opacity: 1; }
+#hub .smDot.padFocus .smName { background: rgb(var(--uiR)); color: var(--kInk); text-shadow: none; }
+#hub .smDot.off.padFocus .smName { background: rgba(160,160,160,0.35); color: var(--txt); }
+.smPanel .smBack.padFocus { background: rgba(var(--uiR),0.3) !important; }
+
+/* 2026-11-23 (Laurent): the Matron's MARKET tab (hub.js marketView): a broken-line chart of each line's price multiplier */
+#hub .mkWrap { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+#hub .mkChart { flex: none; width: 100%; height: auto; aspect-ratio: 420 / 200; }
+#hub .mkChart .mkGrid { stroke: var(--amber-lo); stroke-width: 0.5; opacity: 0.5; }
+#hub .mkChart .mkBase { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 4 3; opacity: 0.8; }
+#hub .mkChart .mkHot { fill: #ff4a4a; opacity: 0.1; }
+#hub .mkChart .mkHotT { fill: #ff4a4a; font: 700 10px var(--label); letter-spacing: 2px; }
+#hub .mkChart .mkAx { fill: var(--ink); opacity: 0.6; font: 10px var(--mono); text-anchor: end; }
+#hub .mkChart .mkX { text-anchor: middle; }
+#hub .mkChart .mkLine { fill: none; stroke-width: 1.8; stroke-linejoin: round; }
+#hub .mkChart .mkName { font: 700 10.5px var(--label); letter-spacing: 1px; }
+#hub .mkRows { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 2px 12px; font-size: 12px; letter-spacing: 1px; }
+#hub .mkRow { display: flex; align-items: center; gap: 6px; }
+#hub .mkRow i { width: 10px; height: 3px; flex: none; }
+#hub .mkRow span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hub .mkRow em { font-style: normal; color: #ff4a4a; font-weight: 700; }
+/* 2026-11-24 (Laurent): the LIGHTER COLOUR swatches in UPGRADES; locked ones dimmed, no hint */
+#hub .ltSwatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 4px 10px; border-bottom: 1px dotted var(--amber-lo); }
+#hub .ltSw { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; padding: 5px 2px; }
+#hub .ltSw i { display: block; width: 18px; height: 40px; border: 1px solid rgba(255,255,255,0.25); border-radius: 3px; }
+#hub .ltSw small { font-size: 9px; letter-spacing: 1px; white-space: nowrap; }
+#hub .ltSw.locked { opacity: 0.35; }
+
+/* 2026-11-24 (Laurent): the CHARACTER tab's anatomy chart (anatomy.js, CONFIG.ui.anatomy): a skeleton x-ray and six stat callouts in the UI colour */
+#hub .figure.anFig { display: block; padding: 4px; min-height: 0; }
+#hub .anSvg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 3px rgba(var(--uiR),0.55)); }
+#hub .anSvg text { font-family: var(--mono); fill: var(--txt); letter-spacing: 0.4px; }
+#hub .anSvg .anLbl { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
+#hub .anSvg .anPts { font-size: 10px; opacity: 0.7; }
+#hub .anSvg .anVal { font-size: 11px; fill: var(--amber); }
+#hub .anSvg .anNext { font-size: 9px; opacity: 0.75; }
+#hub .anSvg .anScan { animation: anScan 6s linear infinite; }
+@keyframes anScan { 0% { transform: translateY(0); opacity: 0; } 8% { opacity: 0.55; } 50% { opacity: 0.55; } 60%, 100% { transform: translateY(320px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #hub .anSvg .anScan { animation: none; opacity: 0; } }
+
+/* 2026-11-25 (Laurent): KEY BINDINGS page and the key-conflict pop-up */
+#pauseMain > #keysBtn { margin-top: 12px; }
+#keysPage { width: 640px; flex: none; }
+#keysPage .keyBtns { display: flex; gap: 12px; margin: 10px 0 4px; position: sticky; top: 0; }
+#keysPage .keyBtns button { flex: 1; }
+#keysPage h3 { margin: 14px 0 4px; }
+.keyRow { display: flex; align-items: center; gap: 8px; padding: 2px 0; font-size: 13px; }
+.keyRow .keyName { flex: 1; letter-spacing: 1px; }
+.keyRow .keySlot { width: 120px; padding: 3px 6px; font-size: 13px; letter-spacing: 1px; }
+.keyRow .keySlot.empty { opacity: 0.5; }
+.keyRow .keySlot.cap { background: var(--amber); color: #140d02; text-shadow: none; }
+#keyAsk { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.65); }
+#keyAsk.hidden { display: none; }
+#keyAsk .askBox { width: min(520px, calc(100% - 60px)); padding: 24px 28px; background: #0b0905; border: 2px solid var(--amber); box-shadow: 0 0 24px rgba(var(--uiR),0.35); text-align: left; }
+#keyAsk .askTitle { margin: 0 0 10px; font-size: 17px; letter-spacing: 2px; color: var(--amber); }
+#keyAsk .askText { margin: 0 0 18px; font-size: 13px; line-height: 1.5; color: var(--txt); }
+#keyAsk .askBtns { display: flex; gap: 10px; justify-content: flex-end; }
+#pauseWrap:has(#keysPage:not(.hidden)) #pauseKeys { display: none; }
+#keyAsk .askBtns button { white-space: nowrap; }
+
+/* ---------- 2026-11-26 the quest nod (UI.questNod, CONFIG.hub.quests.nod): a small tick and the quest's name, top right, out of the
+   way of the aim; an outlined tick for a step, a filled one for a goal or the quest's last goal. Stays up over the inventory. */
+#questNod { position: absolute; right: 28px; top: 26px; display: flex; align-items: center; gap: 8px; pointer-events: none;
+  font-family: var(--mono); font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--txt); text-shadow: var(--glowHud);
+  opacity: 0; transform: translateX(6px); transition: opacity 0.6s, transform 0.6s; }
+#questNod.on { opacity: 0.85; transform: none; transition: opacity 0.15s, transform 0.15s; }
+#questNod span { max-width: 280px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#questNod i { position: relative; flex: none; width: 12px; height: 12px; box-shadow: inset 0 0 0 1.5px var(--amber-dim); }
+#questNod i::after { content: ''; position: absolute; left: 4px; top: 1.5px; width: 3px; height: 6px; border: solid var(--txt); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#questNod.goal i, #questNod.quest i { background: var(--amber); box-shadow: none; }
+#questNod.goal i::after, #questNod.quest i::after { border-color: var(--black); }

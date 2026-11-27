@@ -1,0 +1,71 @@
+/* Dossier (2026-11-21, R1033 B): the item inspect panel, from tools/item-inspect-sheet.html. Frames, bars and slabs take the
+   UI palette (--uiR); text is white (--txt), as in the rest of the kit. Code: dossier.js, numbers: CONFIG.inventory.dossier. */
+#dossier { position: fixed; top: 0; right: 0; bottom: 0; z-index: 60; transform: translateX(104%); transition: transform .18s cubic-bezier(.2,.8,.2,1);
+  background: linear-gradient(90deg, #120c06, #0a0704); box-shadow: -2px 0 0 var(--amber), -30px 0 60px rgba(0,0,0,0.75);
+  padding: 18px 20px 16px 30px; display: flex; flex-direction: column; font-family: var(--label); color: var(--txt); pointer-events: none;
+  overflow-y: auto; overflow-x: hidden; } /* 2026-11-22: with the parts it can be taller than the screen: it scrolls */
+#dossier.on { transform: none; pointer-events: auto; }
+#dossier .dsRail { position: absolute; left: 6px; top: 18px; bottom: 16px; width: 12px; opacity: .85;
+  background: repeating-linear-gradient(-45deg, var(--amber) 0 6px, transparent 6px 12px); }
+#dossier .dsBand { height: 6px; background: var(--dr); box-shadow: 0 0 14px var(--dr); flex: none; }
+#dossier .dsMeta { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: rgba(var(--txtR),0.65); }
+#dossier .dsMeta span:first-child { flex: 1; }
+#dossier .dsRar { color: var(--dr); }
+#dossier .dsX { font-style: normal; width: 24px; height: 22px; display: grid; place-items: center; cursor: pointer; background: var(--amber); color: #130c02; font-weight: 700; }
+#dossier .dsX:hover { background: var(--red); }
+#dossier h3 { margin: 8px 0 0; font-weight: 700; font-size: 34px; line-height: 0.95; letter-spacing: 3px; color: var(--txt); text-shadow: var(--glow); text-transform: uppercase; }
+#dossier .dsLadder { display: flex; gap: 3px; margin: 10px 0; flex: none; }
+#dossier .dsLadder i { flex: 1; height: 15px; border: 1px solid var(--amber-dim); font-style: normal; font-family: var(--mono); font-size: 8.5px; color: rgba(var(--txtR),0.6); display: grid; place-items: center; }
+#dossier .dsLadder i.on { background: var(--dr); border-color: var(--dr); color: #130c02; }
+#dossier .dsView { position: relative; height: 230px; flex: none; background: radial-gradient(ellipse at 50% 60%, #22180c, #070504 75%); border-top: 1px solid var(--amber-dim); border-bottom: 1px solid var(--amber-dim); }
+#dossier .dsView canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; }
+#dossier .dsView canvas:active { cursor: grabbing; }
+#dossier .dsVt { position: absolute; left: -12px; top: 0; bottom: 0; width: 8px; background: repeating-linear-gradient(0deg, var(--amber-lo) 0 1px, transparent 1px 8px); }
+#dossier .dsC { position: absolute; width: 12px; height: 12px; border: solid var(--amber); pointer-events: none; }
+#dossier .dsC.tl { left: 6px; top: 6px; border-width: 2px 0 0 2px; } #dossier .dsC.br { right: 6px; bottom: 6px; border-width: 0 2px 2px 0; }
+#dossier .dsNone { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 11px; letter-spacing: 2px; color: rgba(var(--txtR),0.4); pointer-events: none; }
+#dossier .dsTicks { height: 8px; margin-top: 4px; flex: none; background: repeating-linear-gradient(90deg, var(--amber-lo) 0 1px, transparent 1px 8px); }
+#dossier .dsStats { margin: 8px 0; flex: none; }
+#dossier .dsSt { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-height: 30px; padding: 3px 0; border-bottom: 1px solid var(--amber-off); font-family: var(--mono); font-size: 12px; }
+#dossier .dsSt .l { flex: 1; color: rgba(var(--txtR),0.65); letter-spacing: 1px; text-transform: uppercase; }
+#dossier .dsSt .v { color: var(--txt); white-space: nowrap; }
+#dossier .dsBar { flex: 0 0 100%; height: 4px; display: flex; gap: 2px; margin-top: 4px; }
+#dossier .dsBar i { flex: 1; background: var(--amber-off); }
+#dossier .dsBar i.on { background: var(--amber); box-shadow: 0 0 6px rgba(var(--uiR),0.6); }
+#dossier .dsH { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: rgba(var(--txtR),0.55); }
+#dossier .dsDesc { flex: 1; min-height: 40px; overflow-y: auto; padding: 6px 0; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: rgba(var(--txtR),0.8); }
+#dossier .dsDesc .todo { color: var(--red); }
+#dossier .dsFoot { display: flex; gap: 10px; align-items: center; padding-top: 8px; border-top: 1px solid var(--amber-dim); font-family: var(--mono); font-size: 10.5px; color: rgba(var(--txtR),0.65); flex: none; }
+#dossier .dsFoot .key { display: inline-grid; place-items: center; min-width: 26px; height: 18px; padding: 0 4px; border: 1.5px solid var(--amber); color: var(--txt); font-size: 10px; margin-left: 6px; }
+#dossier .dsFoot .key:first-child { margin-left: 0; }
+
+/* R1037 item tags: the picker in the Dossier and the dots on item tiles (InvUI.itemEl) */
+#dossier .dsH span { float: right; color: rgba(var(--txtR),0.4); }
+#dossier .dsTags { display: flex; gap: 8px; margin: 6px 0 10px; flex: none; }
+#dossier .dsTags i { width: 22px; height: 22px; border-radius: 50%; cursor: pointer; border: 2px solid var(--tc); background: transparent; opacity: .55; position: relative; }
+#dossier .dsTags i:hover { opacity: 1; }
+#dossier .dsTags i.on { background: var(--tc); opacity: 1; box-shadow: 0 0 8px var(--tc); }
+#dossier .dsTags i.on::after { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: rgba(0,0,0,0.35); }
+#dossier .dsTags i.cur { outline: 2px solid var(--txt); outline-offset: 3px; }
+.item .tagDots { position: absolute; right: 3px; top: 11px; bottom: 3px; display: flex; flex-direction: column; flex-wrap: wrap-reverse; align-content: flex-start; gap: 2px; pointer-events: none; z-index: 3; }
+.item .tagDots i { width: var(--td, 8px); height: var(--td, 8px); border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0,0,0,0.85), 0 0 4px rgba(0,0,0,0.6); }
+
+/* 2026-11-22 (Laurent): the side arrow (the panel on the left edge), and the parts: attachments, ammo, head light, battery */
+#dossier.left { right: auto; left: 0; transform: translateX(-104%); box-shadow: 2px 0 0 var(--amber), 30px 0 60px rgba(0,0,0,0.75); }
+#dossier.left.on { transform: none; }
+#dossier .dsSide { font-style: normal; width: 24px; height: 22px; display: grid; place-items: center; cursor: pointer; border: 1.5px solid var(--amber); color: var(--txt); font-weight: 700; box-sizing: border-box; }
+#dossier .dsSide:hover { background: var(--amber); color: #130c02; }
+#dossier .dsParts { flex: none; }
+#dossier .dsRow { display: flex; gap: 6px; margin: 6px 0 10px; }
+#dossier .dsPart { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+#dossier .dsSq { position: relative; width: 100%; box-sizing: border-box; border: 1px solid var(--amber-dim); background: rgba(0,0,0,0.35); }
+#dossier .dsPart.empty .dsSq { border-style: dashed; }
+#dossier .dsPart.none .dsSq { opacity: .35; }
+#dossier .dsSq .free { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--mono); font-size: 9px; letter-spacing: 1px; color: rgba(var(--txtR),0.45); }
+#dossier .dsSq .item { cursor: context-menu; }
+#dossier .dsPart.bat .dsSq .item { cursor: grab; }
+#dossier .dsPart.ok .dsSq { border: 1.5px solid var(--amber); box-shadow: 0 0 10px rgba(var(--uiR),0.6); }
+#dossier .dsPart.bad .dsSq { border: 1.5px solid var(--red); }
+#dossier .dsPl { font-family: var(--mono); font-size: 8.5px; letter-spacing: .5px; color: rgba(var(--txtR),0.7); text-align: center; line-height: 1.15; max-width: 100%; }
+#dossier .dsLvl { position: absolute; right: -9px; top: 2px; bottom: 2px; width: 5px; border: 1px solid var(--amber-dim); display: flex; align-items: flex-end; pointer-events: none; }
+#dossier .dsLvl b { display: block; width: 100%; background: var(--amber); box-shadow: 0 0 5px rgba(var(--uiR),0.6); }

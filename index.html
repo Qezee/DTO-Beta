@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Despite the Odds</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<script>document.write('<link rel="stylesheet" href="style.css?v=' + Date.now() + '">');</script>
+<link rel="stylesheet" href="vendor/fonts/fonts.css"><!-- 2026-11-18 (R727, R731): the UI fonts, shipped with the game -->
+<script>document.write('<link rel="stylesheet" href="ui-look.css?v=' + Date.now() + '">');</script><script>document.write('<link rel="stylesheet" href="dossier.css?v=' + Date.now() + '">');</script><!-- 2026-11-21: the item Dossier (R1033 B) --><!-- 2026-11-18: the UI look (R720 to R731) -->
+<script>document.write('<link rel="stylesheet" href="loading.css?v=' + Date.now() + '">');</script><!-- 2026-11-22: the raid loading screen -->
+<noscript><link rel="stylesheet" href="style.css"></noscript>
+</head>
+<body>
+<script>document.write('<script src="loading.js?v=' + Date.now() + '"><\/script>');</script><!-- 2026-11-22: the raid loading screen, first so it is up before the game loads -->
+<div id="view"></div>
+
+<div id="blackout"></div>
+<div id="hud" class="hidden minimal"><!-- R729: minimal unless CONFIG.ui.fullHud (debug panel "Full HUD") -->
+  <div id="hurt"></div>
+  <div id="hurtFire" class="hurtTint"></div>
+  <div id="hurtShock" class="hurtTint"></div>
+  <div id="crosshair"></div>
+  <div id="meleeGauge"><div id="meleeGaugeFill"></div><div id="meleeGaugeMark"></div><div id="meleeGaugeText"></div></div>
+  <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+  <div id="toast"></div>
+  <div id="questNod"><i></i><span></span></div><!-- 2026-11-26: the quest nod, a tick and the quest's name (UI.questNod, CONFIG.hub.quests.nod) -->
+  <div id="ammoWord"></div><!-- 2026-11-18 (R747): the ammo check word -->
+  <div id="godTag" class="hidden">GOD MODE</div>
+  <div id="maxSpawnTag" class="hidden">MAX SPAWN RATE [K]</div>
+  <div id="ammoBox">
+    <div id="slots"></div>
+    <div class="hudLabel" id="weaponName"></div>
+    <div id="ammoRow"><span id="ammoMag">15</span><span id="ammoRes">/ 30</span></div>
+    <div id="ammoNote"></div>
+    <div id="reloadBar"><div id="reloadFill"></div></div>
+    <div id="chargeBar"><div id="chargeFill"></div></div>
+  </div>
+  <div id="prompt" class="hidden"><span id="promptText"></span><div id="holdBar"><div id="holdFill"></div></div></div>
+  <div id="place"></div>
+  <div id="clock">00:00</div>
+  <div id="hpBox"><div class="hudLabel">HP <span id="hpTags"></span></div><div id="hp"></div><div id="stam"></div><div id="hpStatus"></div></div><!-- R737: #hpStatus, the bonuses and afflictions beside the bar -->
+  <div id="useBar"><div class="hudLabel">USING MED</div><div id="useTrack"><div id="useFill"></div></div></div>
+  <div id="speedGauge"></div><!-- 2026-11-20 (Laurent): the mouse wheel speed gauge, always shown (CONFIG.ui.speedGauge) -->
+  <div id="noiseBox"><div class="hudLabel">NOISE <span id="noiseText">silent</span></div><div id="noiseMeter"><div id="noiseFill"></div></div></div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel kBev">
+    <h1>DESPITE THE ODDS</h1>
+    <div class="sub" id="versionText"></div>
+    <button id="startBtn" class="big">START RUN</button>
+    <table class="controls">
+      <tr><th></th><th>Keyboard / mouse</th><th>Gamepad</th></tr>
+      <tr><td>Move / look</td><td>WASD / mouse</td><td>Left / right stick</td></tr>
+      <tr><td>Sprint (stands you up)</td><td>Shift</td><td>L3</td></tr>
+      <tr><td>Crouch (silent walk)</td><td>Hold Ctrl or C</td><td>B (toggle)</td></tr>
+      <tr><td>Jump (stands you up)</td><td>Space</td><td>A</td></tr>
+      <tr><td>Fire / aim (hold for auto, flames, Coil charge)</td><td>Left / right click</td><td>RT / LT</td></tr>
+      <tr><td>Switch weapon (2 at most; others go in the grid)</td><td>1, 2 / wheel</td><td>Y</td></tr>
+      <tr><td>Reload (rounds left in the magazine are lost)</td><td>R</td><td>Hold X (0.5 s); X with nothing to use in front of you</td></tr>
+      <tr><td>Melee (with a melee weapon in hand: left click swings it, right click is its special: the Shiv slash)</td><td>X</td><td>R3</td></tr>
+      <tr><td>Open / close door, search container</td><td>F</td><td>Tap X</td></tr>
+      <tr><td>Flashlight on / off (no slot, no inventory space)</td><td>T or 9</td><td>LB</td></tr>
+      <tr><td>Laser Tip or gun flashlight on / off (the weapon in hand)</td><td>Y or 8</td><td>LB twice</td></tr>
+      <tr><td>Inventory (drag items; R rotates while dragging; right-click a med or Batteries to use it; double-click an item for its details)</td><td>Tab</td><td>View (tap)</td></tr>
+      <tr><td>Look at the watch (health and stamina)</td><td>Z or 0 (hold, or toggle in settings)</td><td>Hold View</td></tr>
+      <tr><td>Check ammo</td><td>Hold R</td><td>Double-press X</td></tr>
+      <tr><td>In the inventory or a container (controller)</td><td></td><td>Right stick moves, A picks up / puts down, double A takes, Y rotates, hold B drops, X closes</td></tr>
+      <tr><td>Menus (controller)</td><td></td><td>Right stick moves, A presses</td></tr>
+      <tr><td>Use the first med in your grid</td><td>H or -</td><td>D-pad up</td></tr>
+      <tr><td>Lean left / right (hold, or toggle in the pause screen; keys can be swapped there)</td><td>Q / E</td><td></td></tr>
+      <tr><td>Extract (at the exit)</td><td>Hold F</td><td>Hold X</td></tr>
+      <tr><td>Pause</td><td>Esc</td><td>Start</td></tr>
+      <tr class="devOnly"><td>Debug panel</td><td>~ (backquote)</td><td></td></tr>
+      <tr class="devOnly"><td>Test: max spawn rate on / off</td><td>K</td><td></td></tr>
+      <tr><td>Low ready (gun down; aim, fire or melee raises it)</td><td>L or 7</td><td></td></tr>
+      <tr class="devOnly"><td>Test: random weapon in hand, full ammo</td><td>M</td><td></td></tr>
+    </table>
+    <div class="note" id="lastRun"></div>
+    <div class="note">Milestone 4: loot. Search containers (F): one item shows about every second. Drag what you want into your 5 x 4 grid. Spare ammo is the ammo in your grid. The amber lamp on a container means it is not fully searched yet.</div>
+  </div>
+</div>
+
+<div id="hub" class="screen hidden"></div><!-- 2026-11-20 HUB menu (hub.js) -->
+
+<div id="pause" class="screen hidden">
+  <div class="crossGrid" style="opacity:0.5"></div>
+  <div id="pauseTop"><span id="pausePlace"></span><span id="pauseClock"></span></div>
+  <div id="pauseWrap">
+  <div class="panel small" id="pauseMain">
+    <h2>PAUSED</h2>
+    <button id="resumeBtn" class="big">RESUME</button>
+    <div class="sensRow" data-sens="mouse"><span class="sensName">MOUSE SENSITIVITY</span>
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="pad"><span class="sensName">CONTROLLER LOOK SPEED</span>
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="kick"><span class="sensName">SCREEN KICK</span>
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="pixelCap"><span class="sensName">PIXEL RATIO CAP</span>
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="fov"><span class="sensName">FIELD OF VIEW</span><!-- 2026-11-25 (Laurent): accessibility settings -->
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="brightness"><span class="sensName">BRIGHTNESS</span>
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="ambient"><span class="sensName">AMBIENT HUM</span><!-- 2026-11-26 (Laurent): the ship's ambient bed -->
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow optRow" data-opt="leanToggle" data-names="HOLD|TOGGLE"><span class="sensName">LEAN (KEYBOARD)</span><button class="optBtn"></button></div>
+    <div class="sensRow optRow" data-opt="leanSwap" data-names="Q LEFT, E RIGHT|Q RIGHT, E LEFT"><span class="sensName">LEAN KEYS</span><button class="optBtn"></button></div>
+    <div class="sensRow optRow" data-opt="watchToggle" data-names="HOLD|TOGGLE"><span class="sensName">WATCH (Z OR 0 / HOLD VIEW)</span><button class="optBtn"></button></div>
+    <div class="sensRow optRow" data-opt="willMode" data-names="WILL MODE: OFF|WILL MODE: ON"><span class="sensName">WILL MODE (ESDF, LEAN W / R, INTERACT G, RELOAD Q, THROW A)</span><button class="optBtn"></button></div>
+    <button id="keysBtn">KEY BINDINGS</button>
+    <button id="invHowBtn">HOW TO USE THE INVENTORY</button>
+    <button id="quitBtn">QUIT TO MAIN MENU</button>
+  </div>
+  <div id="pauseKeys" class="kBev"><i></i><i></i><i></i><i></i><div class="lbl">KEYBOARD / MOUSE</div>WASD ............ MOVE
+SHIFT ........... SPRINT
+CTRL / C ........ CROUCH
+SPACE ........... JUMP
+F ............... OPEN / SEARCH
+X ............... MELEE
+R ............... RELOAD (HOLD: CHECK AMMO)
+Z ............... LOOK AT WATCH
+TAB ............. INVENTORY
+Q / E ........... LEAN
+H ............... USE FIRST MED
+T ............... FLASHLIGHT</div>
+  </div>
+  <div id="pauseHints"><span>&uarr;&darr; SELECT &nbsp;/&nbsp; &larr;&rarr; CHANGE &nbsp;/&nbsp; ENTER PRESS &nbsp;/&nbsp; ESC RESUME</span><span id="pauseVersion"></span></div>
+  <div class="panel howPanel hidden" id="keysPage"><!-- 2026-11-25 (Laurent): remap every key; a key already taken asks CANCEL / CLEAR / COMBINE -->
+    <h2>KEY BINDINGS</h2>
+    <div class="note" id="keyHint">CLICK A KEY, THEN PRESS THE NEW ONE. EACH ACTION HAS TWO SLOTS.</div>
+    <div class="keyBtns"><button id="keysReset">RESET TO DEFAULTS</button><button id="keysBack" class="big">BACK</button></div>
+    <div id="keyList"></div>
+  </div>
+  <div id="keyAsk" class="hidden"><div class="askBox"><h3 class="askTitle"></h3><p class="askText"></p><div class="askBtns"></div></div></div>
+  <div class="panel howPanel hidden" id="invHow"><!-- 2026-11-16 (Laurent): the inventory instructions, moved off the inventory screen -->
+    <h2>HOW TO USE THE INVENTORY</h2>
+    <h3>KEYBOARD AND MOUSE</h3><ul><li>Drag items</li><li>R rotates while dragging</li><li>Click a container item to take it</li><li>Shift-click your item to put it in the container</li><li>Right-click a med to use it, Batteries to refill the flashlight, a weapon to take it in hand, a flashlight or armour to wear it, a case to open it, a stash item to move it to your loadout</li><li>Double-click any item for its details (Esc closes them)</li><li>Drag a Storage item onto BAG to wear it (its grid shows under yours; not the Large Case)</li><li>Drag a weapon onto a WEAPON slot to take it in hand, out of it to stow it</li><li>Drag an item onto a QUICK slot, then press its key (3 to 6) to use a med or Batteries or take the item in hand; click a quick slot to take it out</li><li>Double-click a case to open it</li><li>Drop an item on a case to put it inside</li><li>Shift-click moves between your grid and the open case</li><li>Drop ammo on ammo to merge</li><li>Drop an item outside the panels to put it on the floor (F picks it up)</li><li>You can walk (WASD)</li><li>Tab, F or Esc closes</li></ul>
+    <h3>CONTROLLER</h3><ul><li>Right stick moves</li><li>A picks up / puts down</li><li>Double tap A takes a container item into your grid, opens a case, uses a med or Batteries, takes a weapon in hand</li><li>Put an item down on FLASHLIGHT, BAG, ARMOUR, a WEAPON slot or a QUICK slot to equip it (D-pad left / right in play steps through the quick slots); A on a slot picks it up, double tap A takes it off</li><li>Y rotates</li><li>Click the left stick for the highlighted item's details (B, X or the left stick closes them)</li><li>Hold B drops on the floor</li><li>X closes</li></ul>
+    <button id="invHowBack" class="big">BACK</button>
+  </div>
+</div>
+
+<div id="extracted" class="screen hidden"><!-- 2026-11-20 UI revamp (R1025): laid out like death screen B, in amber: the title column on the left, the run report ledger on the right -->
+  <div class="crossGrid"></div>
+  <div class="endWrap">
+    <div class="endLeft">
+      <div class="endHatch"></div>
+      <h2 class="endTitle">EXTRACTED</h2>
+      <div class="endTimeLbl">TIME IN SHIP</div><div class="endTime" id="exTimeBig"></div>
+      <div class="endBtns"><button id="menuBtn" class="big">MAIN MENU</button>
+      <div class="reportRow"><button class="copyReport">COPY RUN REPORT</button><button class="copyLog">COPY ALL RUNS</button><span class="copyMsg"></span></div></div>
+    </div>
+    <div class="endLedger kBev">
+      <div class="kSlab">RUN REPORT</div>
+      <div class="endScroll">
+      <table class="stats">
+        <tr><td>Time in ship</td><td id="exTime"></td></tr>
+        <tr><td>Kills</td><td id="exKills"></td></tr>
+        <tr><td>Items carried</td><td id="exItems"></td></tr>
+        <tr><td>By rarity</td><td id="exRarity"></td></tr>
+        <tr><td>Grid cells used</td><td id="exCells"></td></tr>
+        <tr><td>Meds used</td><td id="exMeds"></td></tr>
+        <tr><td>Distance walked</td><td id="exDist"></td></tr>
+        <tr><td>Health left</td><td id="exHp"></td></tr>
+        <tr><td>Shots fired</td><td id="exShots"></td></tr>
+        <tr><td>Rounds thrown away on reload</td><td id="exLost"></td></tr>
+        <tr><td>Ammo found</td><td id="exFound"></td></tr>
+      </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="dead" class="screen hidden"><!-- 2026-11-20 UI revamp, R1021 B: a big YOU DIED column on the left, the numbers on a ruled run report on the right; each row lands as a pop-up, one clack each (ui-look.js deadPlay) -->
+  <div class="crossGrid"></div>
+  <div class="deadStage deadB">
+    <div class="dHatch"></div>
+    <div class="banner"><h2 class="deadTitle" id="deadTitle">YOU DIED</h2><div class="deadCause hidden" id="deadCause"></div><div class="inner">Everything you carried is lost.</div></div>
+    <div class="warn dTimeRow"><div class="wh">Time in ship</div><div class="wb"><span id="dTime"></span></div></div>
+    <div class="reportRow"><button id="deadMenuBtn" class="big">MAIN MENU</button><button class="copyReport">COPY RUN REPORT</button><button class="copyLog">COPY ALL RUNS</button><span class="copyMsg"></span></div>
+    <div class="dLedger kBev">
+      <div class="kSlab">RUN REPORT</div>
+      <div class="warn"><div class="wh">Kills</div><div class="wb"><span id="dKills"></span></div></div>
+      <div class="warn dBad"><div class="wh">Damage taken</div><div class="wb"><span id="dDamage"></span></div></div>
+      <div class="warn"><div class="wh">Meds used</div><div class="wb"><span id="dMeds"></span></div></div>
+      <div class="warn"><div class="wh">Shots fired</div><div class="wb"><span id="dShots"></span></div></div>
+      <div class="warn"><div class="wh">Rounds thrown away on reload</div><div class="wb"><span id="dLost"></span></div></div>
+      <div class="warn"><div class="wh">Ammo found</div><div class="wb"><span id="dFound"></span></div></div>
+    </div>
+    <div class="deadVer" id="deadVer"></div>
+  </div>
+</div>
+
+<div id="inv" class="hidden"><!-- 2026-11-16 (Laurent): the inventory always in the middle; an open case on its left, a container on its right -->
+  <div id="invSideL" class="invSide"></div>
+  <div class="invPanel" id="invMain">
+    <div class="invHead">INVENTORY <span id="invUsed"></span></div>
+    <div class="invBody"><!-- R410, R411: FLASHLIGHT and ARMOUR left of the grid, the two WEAPON slots right of it -->
+      <div id="invLeft" class="invCol"></div>
+      <div id="invGrid"><div id="invHl"></div></div>
+      <div id="invRight" class="invCol"></div>
+    </div>
+    <div id="invUse"></div>
+  </div>
+  <div id="invSideR" class="invSide">
+  <div class="invPanel hidden" id="invBox">
+    <div class="invHead"><span id="invBoxName"></span> <span id="invBoxState"></span></div>
+    <div id="invBoxItems"></div>
+  </div>
+  </div>
+  <div id="invDiscard">RELEASE TO DROP ON THE FLOOR</div>
+  <div id="padCursor"><i id="padFill"></i></div>
+  <div id="padGhost"></div>
+</div>
+
+<div id="debug" class="hidden">
+  <div class="dbgTitle">DEBUG <span>(~ to close)</span></div>
+  <label>Door open time <span id="dbgOpenVal"></span><input id="dbgOpen" type="range" min="0.2" max="2.5" step="0.1"></label>
+  <label><input id="dbgAutoOn" type="checkbox"> Doors close on their own (off since R18)</label>
+  <label>Walk speed <span id="dbgWalkVal"></span><input id="dbgWalk" type="range" min="2" max="7" step="0.25"></label>
+  <label>Crouch speed <span id="dbgCrouchVal"></span><input id="dbgCrouch" type="range" min="0.8" max="4" step="0.1"></label>
+  <details class="dbgGroup"><summary>HUB</summary><div id="dbgHub"></div></details><!-- 2026-11-20 HUB H2 -->
+  <details class="dbgGroup"><summary>World flags</summary><div id="dbgFlags"></div></details><!-- 2026-11-20 world-flags-plan.md W2 -->
+  <details class="dbgGroup"><summary>Helmets</summary><div id="dbgHelmets"></div></details><!-- 2026-11-21 helmets-build-plan.md -->
+  <details class="dbgGroup"><summary>Spawn ramp (D1)</summary>
+    <label>First spawn at <span id="dbgFirstVal"></span><input id="dbgFirst" type="range" min="0" max="120" step="5"></label>
+    <label>Starting interval <span id="dbgBaseVal"></span><input id="dbgBase" type="range" min="10" max="90" step="5"></label>
+    <label>Interval shrinks per minute <span id="dbgShrinkVal"></span><input id="dbgShrink" type="range" min="0" max="0.4" step="0.01"></label>
+    <label>Fastest interval <span id="dbgMinVal"></span><input id="dbgMin" type="range" min="2" max="30" step="1"></label>
+    <div class="dbgHint">First spawn applies from the next run. Cap is CONFIG.spawn.maxAlive (25, R359).</div>
+  </details>
+  <details class="dbgGroup"><summary>Hearing and noise</summary>
+    <label>Walk noise <span id="dbgNWalkVal"></span><input id="dbgNWalk" type="range" min="0" max="15" step="0.5"></label>
+    <label>Sprint noise <span id="dbgNSprintVal"></span><input id="dbgNSprint" type="range" min="0" max="25" step="0.5"></label>
+    <label>Door noise <span id="dbgNDoorVal"></span><input id="dbgNDoor" type="range" min="0" max="30" step="1"></label>
+    <label>P-9 gunshot noise <span id="dbgNGunVal"></span><input id="dbgNGun" type="range" min="5" max="60" step="1"></label>
+    <label>"Right here" range (chase at once) <span id="dbgCloseVal"></span><input id="dbgClose" type="range" min="1" max="10" step="0.5"></label>
+    <label>Click alert range <span id="dbgClickVal"></span><input id="dbgClick" type="range" min="2" max="15" step="0.5"></label>
+  </details>
+  <details class="dbgGroup"><summary>Astropods</summary>
+    <label>Chase speed (x size) <span id="dbgChaseVal"></span><input id="dbgChase" type="range" min="2" max="8" step="0.25"></label>
+    <label>Burrow away after <span id="dbgBurrowVal"></span><input id="dbgBurrow" type="range" min="10" max="90" step="5"></label>
+    <label>Bite damage per second <span id="dbgBiteVal"></span><input id="dbgBite" type="range" min="0" max="30" step="1"></label>
+    <label><input id="dbgSmokeRings" type="checkbox"> Show the smoke circles (grey: keeps Astropods and Moths away; purple: PER4M pull)</label>
+  </details>
+  <details class="dbgGroup"><summary>Intensity Director</summary>
+    <div class="dbgRow">Jump to: <button data-phase="buildup">Build-up</button><button data-phase="peak">Peak</button><button data-phase="release">Release</button><button data-phase="silence">Silence</button></div>
+    <div class="dbgRow"><button id="dbgDirLog">Copy raid log</button></div>
+    <div class="dbgHint">Phases only for now (D1), no effect on spawns. Open the game with ?seed=N to replay a run's phases, ?director=off to turn it off.</div>
+  </details>
+  <details class="dbgGroup"><summary>Pirates</summary>
+    <div class="dbgRow">Spawn now: <button data-pirate="rat">Rat</button><button data-pirate="bandit">Bandit</button><button data-pirate="seeker">Seeker</button><button data-pirate="hunter">Hunter</button><button data-pirate="raider">Raider group</button><button data-pirate="exMarine">Ex-Marine</button><button data-pirate="exMarineSquad">Ex-Marine Squad</button></div>
+    <div class="dbgRow"><button id="dbgPirateClear">Remove all Pirates</button></div>
+    <label><input id="dbgPirateShow" type="checkbox"> Show cones, meters, states, paths</label>
+    <div class="dbgHint">Spawned 9 m ahead (or as far as the room allows). Open the game with ?pirates to spawn them early (first at 6 s, then every 25 to 40 s).</div>
+  </details>
+  <details class="dbgGroup"><summary>Centipedes</summary>
+    <div class="dbgRow"><button id="dbgCentiSpawn">Spawn on the ceiling ahead</button><button id="dbgCentiSkip">Skip the countdown</button></div>
+    <div class="dbgRow"><button id="dbgCentiClear">Remove all Centipedes</button></div>
+    <label><input id="dbgCentiLog" type="checkbox"> Log their states in the console</label>
+    <div class="dbgHint">State, countdown and spawn checks are in the info text. They spawn on their own only in Centipede zone spaces (tick box in BluuPrints), e.g. ?map=test-map.</div>
+  </details>
+  <details class="dbgGroup"><summary>Leeches</summary>
+    <div class="dbgRow"><button id="dbgLeechSpawn">Spawn one in the water ahead</button><button id="dbgLeechLeg">Put one on my leg</button></div>
+    <div class="dbgRow"><button id="dbgLeechRoll">Spawn roll now</button><button id="dbgLeechClear">Remove all Leeches</button></div>
+    <label><input id="dbgLeechLog" type="checkbox"> Log their states in the console</label>
+    <div class="dbgHint">Count, states and the next spawn roll are in the info text. They live only in Shallow water rooms (tick box in BluuPrints), e.g. ?map=water-test. "Put one on my leg" needs you standing in the water.</div>
+  </details>
+  <details class="dbgGroup"><summary>Egg Clusters</summary>
+    <div class="dbgRow"><button id="dbgEggFront">Egg cluster in front</button><button id="dbgEggBurst">Burst the nearest</button></div>
+    <div class="dbgRow"><button id="dbgEggOnYou">Tiny Centipede on you</button><button id="dbgEggClear">Remove all</button></div>
+    <label><input id="dbgEggMarkers" type="checkbox"> Show clusters (posts through the walls)</label>
+    <label><input id="dbgEggLog" type="checkbox"> Log them in the console</label>
+    <div class="dbgHint">"Egg cluster in front" puts one on the floor 2.5 m ahead and one on the ceiling just past it. Clusters are placed on their own in Centipede zone spaces each run, e.g. ?map=test-map. ?eggs=0 turns them off. Count, states and who they cling to are in the info text.</div>
+  </details>
+  <details class="dbgGroup"><summary>Roaches</summary>
+    <div class="dbgRow"><button id="dbgRoachSpawn">Spawn one ahead</button><button id="dbgRoachClear">Remove all Roaches</button></div>
+    <label><input id="dbgRoachLog" type="checkbox"> Log their states in the console</label>
+    <div class="dbgHint">Count and states are in the info text. Up to 10 spawn once at the start of a run, one per free room corner. They bolt when they see you.</div>
+  </details>
+  <details class="dbgGroup"><summary>Manglers</summary>
+    <div class="dbgRow"><button id="dbgManglerSpawn">Mangler ahead</button><button id="dbgManglerDoor">4 Manglers behind the door you look at</button></div>
+    <div class="dbgHint">Door health: DTO.doorHealth() in the console (40, or 160 Disabled or Blocked; Locked, exit and airlock doors never break). DTO.manglers() lists them. Registree turns Manglers off per map.</div>
+  </details>
+  <details class="dbgGroup"><summary>Larvae</summary>
+    <div class="dbgRow"><button id="dbgLarvaSpawn">10 Larvae ahead</button><button id="dbgMaggotSpawn">10 Mothmaggots (in water)</button><button id="dbgLarvaClear">Remove all</button></div>
+    <label><input id="dbgLarvaLog" type="checkbox"> Log crushes, kills and meals in the console</label>
+    <div class="dbgHint">Astropod Larvae (walls, floors, ceilings, everywhere but airlocks) and Mothmaggots (Shallow water, near the surface), 6 to 12 a room, drawn within 15 m. Counts are in the info text. Registree turns each kind off per map.</div>
+  </details>
+  <details class="dbgGroup"><summary>Moths</summary>
+    <div class="dbgRow"><button id="dbgMothSwarm">Spawn a swarm ahead</button><button id="dbgMothClear">Remove all Moths</button></div>
+    <label><input id="dbgMothLog" type="checkbox"> Log their states in the console</label>
+    <div class="dbgHint">Count, states and the battery drain are in the info text. They start and respawn only in Moth zone spaces (tick box in BluuPrints), e.g. ?map=test-map. Turn your flashlight on to draw them.</div>
+  </details>
+  <details class="dbgGroup"><summary>Floors</summary>
+    <div class="dbgRow"><button id="dbgOtherFloor">Go to the other floor (same spot)</button></div>
+    <div class="dbgRow"><button id="dbgShaftBottom">Go to the shaft (bottom)</button><button id="dbgShaftTop">Go to the shaft (top)</button></div>
+    <div class="dbgRow"><button id="dbgElevOut">Go to the elevator (call button)</button><button id="dbgElevIn">Go into the elevator</button></div>
+    <div class="dbgRow"><button id="dbgElevUnlock">Unlock the elevator (no key)</button></div>
+    <div class="dbgHint">Two-floor BluuPrints maps only, e.g. ?map=floor-link-test. Floors are joined by the shaft (F3) and the elevator (F4: needs a Level 1 key the first time and its floor's power). The teleport buttons show each room's floor (F1, F2).</div>
+  </details>
+  <details class="dbgGroup"><summary>Drawing</summary>
+    <label><input id="dbgCull" type="checkbox" checked> Room culling: draw only the rooms I can see (off: draw everything)</label>
+    <label><input id="dbgFrameTimes" type="checkbox"> Frame times (top left, also with this panel shut; ?frametimes=1)</label>
+    <div class="dbgRow"><button id="dbgDrawStats">Count this view's draw calls</button></div>
+    <div id="dbgDrawOut" class="dbgHint">Room culling C0: one frame's draw calls by kind (hidden ones in brackets: in rooms you cannot see from here), the rooms in sight, and what a room cull would leave. Takes about a second.</div>
+  </details>
+  <details class="dbgGroup"><summary>Climbing</summary>
+    <label><input id="dbgLedges" type="checkbox"> Show tops I can grab from here (green)</label>
+    <label><input id="dbgFallLog" type="checkbox"> Show every fall's height and damage</label>
+    <div class="dbgHint">Ledge grab: jump at an edge up to 1.5 m high while moving toward it (CONFIG.climb). Falls over 3 m hurt, 8 m costs 6 bars (CONFIG.fall). God mode still shows the numbers but takes no damage.</div>
+  </details>
+  <div class="dbgRow">Tuning: <button id="dbgCopyTune">Copy what I changed</button><button id="dbgResetTune">Undo all slider changes</button></div>
+  <label><input id="dbgMute" type="checkbox"> Mute sounds</label>
+  <label><input id="dbgFullHud" type="checkbox"> Full HUD (clock, place, weapon and ammo, noise; R729)</label>
+  <div class="dbgRow">Speed gauge (mouse wheel): <button id="dbgGaugeMid">Middle of the left edge</button><button id="dbgGaugeBot">Bottom left</button> <span class="dbgHint" id="dbgGaugeNow"></span></div>
+  <div class="dbgRow">Inventory (R741): <button id="dbgInvA">A separate</button><button id="dbgInvB">B hologram</button> <span class="dbgHint" id="dbgInvNow"></span></div>
+  <div class="dbgRow">Watch look (R750): <button id="dbgWatchA">A Military issue</button><button id="dbgWatchB">B LysCo line</button><button id="dbgWatchC">C Clean line</button><button id="dbgWatchD">D Field rig</button> <span class="dbgHint" id="dbgWatchNow"></span></div>
+  <div class="dbgRow">Watch face (UI revamp): <span id="dbgFaceBtns"></span> <span class="dbgHint" id="dbgFaceNow"></span></div>
+  <div class="dbgRow">Watch colour (UI palettes): <span id="dbgFaceCol"></span></div>
+  <div class="dbgRow">Experimental palettes (CONFIG.ui.palettesTry): <span id="dbgPalTryBtns"></span> <span class="dbgHint" id="dbgPalTryNow">now off (approved)</span></div>
+  <div class="dbgRow">Watch bracelet (Hub later): <span id="dbgBrBtns"></span> <span class="dbgHint" id="dbgBrNow"></span></div>
+  <label><input id="dbgGod" type="checkbox"> God mode (no damage)</label>
+  <label><input id="dbgHit" type="checkbox"> Show Astropod hitboxes</label>
+  <label><input id="dbgHear" type="checkbox"> Show hearing ranges, states and spawn spots</label>
+  <label><input id="dbgLoot" type="checkbox"> Pretend to be looting (spawn rule test)</label>
+  <label><input id="dbgNoSpawn" type="checkbox"> Pause spawning</label>
+  <label><input id="dbgMaxSpawn" type="checkbox"> Max spawn rate (K)</label>
+  <label><input id="dbgStamina" type="checkbox"> Infinite stamina</label>
+  <label><input id="dbgBuffer" type="checkbox"> Melee input buffer (R80)</label>
+  <div class="dbgRow">Astropods: <button id="dbgSpawnNow">Spawn now</button><button id="dbgSpawn">Spawn in front</button><button id="dbgClear">Remove all</button></div>
+  <div class="dbgRow">Weapons: <button id="dbgRefill">Refill ammo</button> <span class="dbgHint">1-9, 0 or wheel to switch</span></div>
+  <div class="dbgRow">Doors: <button id="dbgKey">Give a Level 1 key</button> <button id="dbgStashKey">Give a Stash Key</button></div>
+  <div class="dbgRow">Gear: <button id="dbgLight">Give a random flashlight</button> <button id="dbgStorage">Give a random Storage item</button></div>
+  <div class="dbgLegend">State marks: <b style="color:#fff">wander</b> <b style="color:#ffe040">investigate</b> <b style="color:#ff9a30">search</b> <b style="color:#ff3030">chase</b> <b style="color:#b050ff">at a door</b></div>
+  <div class="dbgRow" id="dbgTeleport">Teleport:
+    <button data-tp="airlock">Airlock</button><button data-tp="hallA">A</button><button data-tp="roomB">B</button><button data-tp="roomC">C</button><button data-tp="roomD">D</button>
+  </div>
+  <div id="dbgInfo"></div>
+  <div class="dbgHint">Slider changes last until reload; put keepers in config.js.</div>
+</div>
+
+<!-- Every game script is asked for with a new ?v= each load, so the browser can never mix old and new
+     files after an update (Round 25: an old cached invui.js broke the controller inventory). Add new files here, in order. -->
+<script>
+window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.defaultMap (the test pages leave this unset)
+(function () {
+  var v = '?v=' + Date.now(), files = ['vendor/three.min.js',
+    'config.js',
+    'intro.js', // 2026-11-26: the new-save intro (black screen and line), early so it covers the ship's loading screen
+    'skin-cache.js', // 2026-11-26: Sector skins kept in the browser between loads (starts reading at once; game.js waits for it)
+    'item-descriptions.js', // 2026-11-25: Laurent's item descriptions (generated from item-descriptions.csv by tools/make-descriptions.py)
+    'rules/progress.js', // 2026-11-20 HUB (hub-menu-plan.md): XP, levels, stats, death by mode
+    'rules/save.js',
+    'rules/hub.js',
+    'rules/spacemap.js', // 2026-11-22 the RAID tab's space map (raid-map-plan.md)
+    'rules/quests.js', // 2026-11-20 QUESTS tab list (R1016)
+    'rules/lighter.js', // 2026-11-24 lighter colours (gifts to the Prisoner)
+    'rules/objectives.js', // 2026-11-23 map objectives marked in BluuPrints (R1394)
+    'rules/stock.js', // STOCKroom shelves (2026-11-20)
+    'rules/market.js', // the Matron's market (2026-11-23)
+    'save.js', // before world-flags.js: the save's flags decide the map
+    'smoke-mode.js', // 2026-11-25: Smoke Sensitive mode (candy bars): names follow the save
+    'level.js',
+    'rules/spaceshape.js',
+    'rules/hangar.js', // 2026-11-19: hangars (bulkhead wall, no loot)
+    'rules/shaft.js',
+    'rules/elevator.js',
+    'rules/floorsound.js',
+    'rules/airlocks.js', // 2026-11-20: Airlock Sets (A / B)
+    'rules/world-flags.js', // 2026-11-20: World flags (world-flags-plan.md)
+    'world-flags.js',
+    'rules/planter-fire.js', // 2026-11-26: before map-loader.js, which keeps burnt planters dead from their world flags
+    'rules/map-rules.js', // 2026-11-22 Map Rules (per-map settings, tools/map-rules.html)
+    'map-loader.js',
+    'rules/doors.js',
+    'rules/levelgraph.js',
+    'rules/visibility.js', // room culling C1 (2026-11-19)
+    'rules/props.js',
+    'rules/surface-fill.js', // F1 (2026-11-18): the Contents field on tables and desks
+    'rules/lights.js',
+    'gun-sample-data.js',
+    'voice-sample-data.js', // 2026-11-20: Pirate voicelines (tools/embed-voices.sh)
+    'weapon-sample-data.js', // 2026-11-21: new-weapon recordings (tools/embed-weapon-sounds.sh)
+    'ui-item-sample-data.js', // 2026-11-25: menu and item recordings (tools/embed-ui-item-sounds.sh; empty until Laurent's files)
+    'fire-sample-data.js', // 2026-11-26: the fire burning recording (tools/embed-fire-sound.sh), CONFIG.audio.sampleFire
+    'quest-nod-sample-data.js', // 2026-11-26: the quest nod takes (tools/make-quest-nod.sh), CONFIG.audio.sampleQuestNod
+    'soundkit.js',
+    'ambience.js',
+    'foley.js',
+    'sfx.js',
+    'textures.js',
+    'texture-variants.js',
+    'skin-paint.js', // 2026-11-23: the believable Sector skin painter
+    'sector-skins.js',
+    'bulkhead.js', // 2026-11-19: the hangar's bulkhead-door wall
+    'batch.js',
+    'models/model-copy.js', // 2026-11-26 load time: shared copies of models built many times (loose loot, containers)
+    'drawstats.js', // room culling C0 (2026-11-19): DTO.drawStats(), debug only
+    'cull.js', // room culling C2 (2026-11-19): skip drawing rooms you cannot see
+    'world.js',
+    'doors.js',
+    'glass.js',
+    'rules/combat.js',
+    'rules/hydra.js', // 2026-11-21: the Hydra's two loaded sets
+    'rules/nav.js',
+    'astropod.js',
+    'models/astropod-model.js',
+    'models/astropod-skin.js',
+    'anim/astropod-anim.js',
+    'models/weapon-kit.js',
+    'models/hands.js',
+    'watch-face.js', // 2026-11-21: the watch face styles in the UI revamp kit
+    'watch.js', // 2026-11-18 (Laurent, R741 to R750): the wrist watch (diegetic UI)
+    'models/p9.js',
+    'models/muncher.js',
+    'models/whisper.js',
+    'models/carbine.js',
+    'models/carbine-mn.js', // 2026-11-21/22: Carbine looks M, N, P, Q (P and Q in game)
+    'models/pirate-kit.js',
+    'models/pirate-model.js',
+    'anim/pirate-anim.js',
+    'models/bulkhead.js',
+    'models/furnace.js',
+    'models/lysco-kit.js',
+    'models/torch.js',
+    'models/hammer.js',
+    'models/flare.js',
+    'models/fire.js',
+    'models/shiv.js',
+    'models/axe.js',
+    'models/crowbar.js',
+    'models/arc.js',
+    'models/pulse.js',
+    'models/coil.js',
+    'models/new-weapons.js', // 2026-11-21: the eight new weapons
+    'models/new-weapons-c.js', // 2026-11-21: their look C (Laurent's references)
+    'models/welder-d.js', // 2026-11-21: Plasma Welder look D (Laurent's flame-pistol pictures)
+    'models/hydra.js', // 2026-11-21: the Hydra (Prime)
+    'models/variation-x.js', // 2026-11-21: Variation X (the Coil G level of detail on the in-game looks)
+    'models/book-covers.js', // 2026-11-21: the ten named books
+    'models/keycards.js', // 2026-11-22: keycards per map (CONFIG.keycards)
+    'models/item-models.js',
+    'models/bolt-money.js', // 2026-11-26: the Bolts' currency looks
+    'rules/attach.js',
+    'rules/climb.js',
+    'models/attachments.js',
+    'settings.js',
+    'rules/keybinds.js', // 2026-11-25: key bindings and Will Mode (pause screen, KEY BINDINGS)
+    'keybinds.js',
+    'player.js',
+    'rules/spawn.js',
+    'rules/director.js',
+    'rules/podsize.js',
+    'rules/surface.js',
+    'rules/mangler.js', // 2026-11-22 Manglers M3
+    'astropods.js',
+    'spawner.js',
+    'director.js',
+    'rules/melee.js',
+    'rules/ammo-check.js', // 2026-11-18 (R747): ammo check states
+    'anim/viewmodel-anim.js',
+    'anim/offhand-shiv.js',
+    'anim/muzzle-fx.js',
+    'bullet-fx.js',
+    'cut-fx.js',
+    'weapons.js',
+    'rules/keycards.js', // 2026-11-22: keycards per map (stamp, look, colours)
+    'rules/loot.js',
+    'rules/inventory.js',
+    'rules/throw.js',
+    'rules/grenade.js',
+    'rules/hazards.js',
+    'rules/water-fx.js', // 2026-11-20: floating trash and ripples (rules)
+    'hazards.js',
+    'rules/fuel-spill.js', 'fuel-spill.js', // 2026-11-23 (R1361): Fuel Can spills
+    'planter-fire.js', // 2026-11-26: overgrown planters burn (its rules load before map-loader.js)
+    'water-fx.js', // 2026-11-20: floating trash and ripples
+    'rules/power.js',
+    'rules/flashlight.js',
+    'power.js',
+    'elevator.js',
+    'rules/pirate-light.js',
+    'rules/pirate-perception.js',
+    'rules/pirate-brain.js',
+    'rules/pirate-voice.js', // 2026-11-20: voicelines when a Pirate spots you
+    'rules/pirate-nearby.js', // 2026-11-23: noises from a Pirate in the room next to yours
+    'rules/pirate-radio.js', // 2026-11-24: walkie-talkies (Rogue blips, Ring Station callouts)
+    'rules/pirate-patrol.js', // 2026-11-26: Rogues as guards on Ring Station
+    'rules/pirate-look.js', // 2026-11-20: head and aim follow, goggle alert glow
+    'rules/pirate-spawn.js',
+    'rules/pirate-loot.js',
+    'rules/health.js',
+    'rules/stamina.js',
+    'rules/gait.js', // 2026-11-20: the speed gauge (mouse wheel walking pace)
+    'rules/bag-noise.js', // 2026-11-26: the worn Storage item's noise when moving
+    'rules/smoke.js',
+    'rules/lightsticks.js',    // 2026-11-22: light stick rules
+    'rules/seat.js',           // 2026-11-22: sitting on seats
+    'rules/cola.js',           // 2026-11-21: Epsis Cola
+    'rules/helmet.js',         // 2026-11-21: helmets and the Welder Mask (HelmetRules)
+    'stamina.js',
+    'scope-view.js', // 2026-11-21: the Longsight's zoomed circle
+    'item-look.js',
+    'models/container-look.js',
+    'models/prop-look.js',
+    'models/surface-items.js', // F1 (2026-11-18): small things on tops (Contents)
+    'models/office-look.js',   // F1 (2026-11-18): the Admin kit (PropLook.define)
+    'models/map-sign.js',      // 2026-11-26: the lit map screen on a wall (PropLook.define)
+    'models/ring-props.js',    // 2026-11-18: Ring Station set pieces (PropLook.define)
+    'models/cover-props.js',   // 2026-11-19: the seven cover props (PropLook.define)
+    'models/console-look.js',  // 2026-11-19 (R809): the Console prop's model (PropLook.define)
+    'models/cable-look.js',    // 2026-11-19 (R861): the Hanging cables ceiling fixture (PropLook.define)
+    'models/bed-look.js',      // 2026-11-19 (R813): the Bed and Bunk bed props' models (PropLook.define)
+    'models/crate-look.js',    // 2026-11-19 (R815): the Crate prop's model (PropLook.define)
+    'models/bathroom-look.js', // 2026-11-21 (R1052): the public bathroom's stall row and sink row (PropLook.define)
+    'models/old-man.js',       // 2026-11-22: the Old Man (trader 1) from Laurent's portrait
+    'models/traders.js',       // 2026-11-26: the Doctor, Matron, Prisoner and Scrapper from Laurent's portraits (needs old-man.js)
+    'models/homey-look.js',    // 2026-11-22: the HUB homey props (sofa, armchair, rug, floor lamp, low table, CRT set, picture frame, wall shelf)
+    'models/asclepius-props.js', // 2026-11-22: the Asclepius props (asclepius-models-build-plan.md; PropLook.define)
+    'models/ceiling-props.js', // 2026-11-25: the ceiling set (asclepius-ceiling-set-plan.md; PropLook.define)
+    'models/hospital-props.js', // 2026-11-25: the hospital set (asclepius-hospital-set-plan.md; PropLook.define)
+    'held-view.js',
+    'grenades.js',
+    'candy-view.js', // 2026-11-25: Smoke Sensitive mode's candy bar (first person, Pirates)
+    'smoking.js',
+    'textures/posters.js',     // 2026-11-24: Laurent's poster images (embedded; make-posters.sh), read by models/prop-look.js
+    'textures/cola-labels.js', // 2026-11-21: Laurent's Epsis Cola labels (embedded images)
+    'models/cola-can.js',      // 2026-11-21: Epsis Cola logo and can
+    'models/lightstick.js',    // 2026-11-22: Light Stick model (milestone 2: the item and its picture)
+    'models/lightstick-trackers.js', // 2026-11-22: tracker looks A to E (CONFIG.lightsticks.look)
+    'models/player-legs.js',   // 2026-11-22: your legs while seated (R1300 to R1303)
+    'models/helmets.js',       // 2026-11-21: helmet and Welder Mask models (HelmetModels)
+    'cola.js',                 // 2026-11-21: Epsis Cola in first person
+    'lightsticks.js',          // 2026-11-22: placed light sticks and the left-hand placing
+    'container-batch.js', // 2026-11-19: shut containers of a room drawn together
+    'loot.js',
+    'aim-glow.js', // 2026-11-19: the amber glow on what the F prompt is for
+    'pirates.js',
+    'models/centipede-model.js',
+    'anim/centipede-anim.js',
+    'rules/centipede.js',
+    'centipedes.js',
+    'anim/leech-anim.js',
+    'rules/leech.js',
+    'leeches.js',
+    'models/egg-cluster-model.js',
+    'rules/eggcluster.js',
+    'eggclusters.js',     // 2026-11-19 Egg Clusters E3
+    'models/moth-model.js',
+    'anim/moth-anim.js',
+    'rules/moth.js',
+    'moths.js',
+    'models/roach-model.js',
+    'anim/roach-anim.js',
+    'rules/roach.js',
+    'roaches.js',
+    'models/larva-model.js', // 2026-11-22 Larvae V3
+    'rules/larvae.js',
+    'larvae.js',
+    'seat-sample-data.js',  // 2026-11-22: the seat recordings (R1292)
+    'larva-sample-data.js', // 2026-11-22: the Larva crunch recording (R1226)
+    'roach-sample-data.js', // 2026-11-25: the Roach chirp recording
+    'mangler-sample-data.js', // 2026-11-22: Laurent's Mangler recordings (door bang, steps, screech, buzz)
+    'rules/item-tags.js',
+    'rules/item-sound.js', // 2026-11-25: which sound an item plays (CONFIG.audio.itemSounds)
+    'item-tags.js',
+    'dossier.js',
+    'anatomy.js', // 2026-11-24: the CHARACTER tab's anatomy chart
+    'visor.js',                // 2026-11-21: the helmet visor edge on screen
+    'invui.js',
+    'ui-look.js', // 2026-11-18: the UI look (R720 to R731)
+    'ui.js',
+    'map-pick.js', // 2026-11-19 (Laurent): the map selector on the main menu
+    'spacemap.js', // 2026-11-22 the RAID tab's space map (raid-map-plan.md)
+    'hub.js', // 2026-11-20: save slots and the HUB screen (H2)
+    'demo-console.js', // 2026-11-26: the hidden debug console (Shift + 3 + Space held), demo too
+    'hub-walk.js', // 2026-11-22: the walkable HUB ship (hub-walk-plan.md)
+    'jukebox.js', // 2026-11-22: the Jukebox HUB add-on (model and placeholder music)
+    'quest-raid.js', // 2026-11-21: trader quests in the raid (spawns, repairs)
+    'playtest.js',
+    'look.js',
+    'game.js'];
+  // 2026-11-22: with the raid loading screen up, the scripts load in order without holding up the page's first paint, so the screen
+  // shows and moves while the game loads (written in, they block painting until all of them have run)
+  if (typeof Loading !== 'undefined' && Loading.shown()) files.forEach(function (f) { var sc = document.createElement('script'); sc.src = f + (f.indexOf('vendor/') === 0 ? '' : v); sc.async = false; document.body.appendChild(sc); });
+  else files.forEach(function (f) { document.write('<script src="' + f + (f.indexOf('vendor/') === 0 ? '' : v) + '"><\/script>'); });
+})();
+</script>
+</body>
+</html>
