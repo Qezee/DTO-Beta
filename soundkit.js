@@ -379,6 +379,17 @@ var SoundKit = (function () {
   }
   // A shaped one-shot from a loaded recording. o: { vol, rate, rateVar, volVar, skip (s into the recording after its
   // start), len, fade (s of output), fadeIn, hp, lp (Hz), drive }. Returns false while the recording is decoding.
+  // 2026-11-27 (Laurent): one recorded heartbeat (CONFIG.audio.heartbeat; takes bdy_heartbeat_N), never the same take twice in a row.
+  // which: 'lowHealth' | 'death'; k: times its vol. False while the takes decode (the caller plays its synth thump then)
+  var heartLast = null;
+  function heartbeat(ctx, out, t, which, k) {
+    var H = typeof CONFIG !== 'undefined' && CONFIG.audio.heartbeat; if (!H || !H.on || typeof GUN_SAMPLE_DATA === 'undefined') return false;
+    var pre = H.takes + '_', ts = Object.keys(GUN_SAMPLE_DATA).filter(function (n) { return n.indexOf(pre) === 0 && samples[n]; });
+    if (!ts.length) { Object.keys(GUN_SAMPLE_DATA).forEach(function (n) { if (n.indexOf(pre) === 0) loadSample(ctx, n); }); return false; }
+    var pool = ts.length > 1 ? ts.filter(function (n) { return n !== heartLast; }) : ts, n = pool[Math.floor(Math.random() * pool.length)], P = H[which] || {};
+    heartLast = n;
+    return !!playSample(ctx, out, t, n, { vol: (P.vol || 0.5) * (k == null ? 1 : k), rate: 1, from: 0, len: samples[n].b.duration, fade: 0.08, lp: P.lp || undefined });
+  }
   function playSample(ctx, out, t, name, o) {
     var s = samples[name]; if (!s) return false;
     var rate = o.rate * rnd(o.rateVar || 0), vol = o.vol * rnd(o.volVar || 0);
@@ -588,6 +599,6 @@ var SoundKit = (function () {
   return {
     noiseBuf: noiseBuf, brownBuf: brownBuf, rnd: rnd, dbToGain: dbToGain, env: env, nz: nz, osc: osc,
     panned: panned, shaper: shaper, reverb: reverb,
-    click: click, skitter: skitter, warmTaps: warmTaps, hiss: hiss, gunshot: gunshot, realShot: realShot, blastBuffer: blastBuffer, loadGunSample: loadGunSample, loadSample: loadSample, playSample: playSample, glassBreak: glassBreak, coughSample: coughSample, dragSample: dragSample, exhaleSample: exhaleSample, lighterSpark: lighterSpark, flameLoop: flameLoop, loopBuffer: loopBuffer, sampleReady: function (n) { return samples[n] || null; }, sampleShot: sampleShot, gunSampleReady: function () { return gunSample; }, duck: duck, falloff: falloff, place: place
+    click: click, skitter: skitter, warmTaps: warmTaps, hiss: hiss, gunshot: gunshot, realShot: realShot, blastBuffer: blastBuffer, loadGunSample: loadGunSample, loadSample: loadSample, playSample: playSample, heartbeat: heartbeat, glassBreak: glassBreak, coughSample: coughSample, dragSample: dragSample, exhaleSample: exhaleSample, lighterSpark: lighterSpark, flameLoop: flameLoop, loopBuffer: loopBuffer, sampleReady: function (n) { return samples[n] || null; }, sampleShot: sampleShot, gunSampleReady: function () { return gunSample; }, duck: duck, falloff: falloff, place: place
   };
 })();

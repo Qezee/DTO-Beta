@@ -450,7 +450,7 @@
 
   function startRun(opts) {
     Save.setLive(!!(opts && opts.hub)); // HUB H2: a raid from the HUB writes to the save; a Test run (START button) does not
-    blackout(0); closeT = 0; lastCause = null; // 2026-11-26: a new run, nothing has hurt you yet
+    blackout(0); closeT = 0; lastCause = null; groanHp = null; groanT = 0; // 2026-11-26: a new run, nothing has hurt you yet
     if (typeof Jukebox !== 'undefined') Jukebox.stop(); // 2026-11-22: no HUB music in a raid
     noLock = !!(opts && opts.noLock);
     Sfx.ensure();
@@ -1847,7 +1847,7 @@
     if (state === 'walkPaused') { state = 'walk'; walkMenu(); Hub.toMenu(); return; } // QUIT TO MAIN MENU from the ship: the save menu, as the HUB's MAIN MENU button (no raid to abandon)
     if (run.hub && (state === 'playing' || state === 'paused' || state === 'closing')) { var q = hubRaidEnd(true); UI.toast('RAID ABANDONED: COUNTS AS A DEATH'); if (q) console.log('HUB: raid quit from the pause menu = a death (R997)', q); } // R997
     closeInv(true);
-    state = 'menu'; UI.show('menu');
+    state = 'menu'; UI.show('menu'); blackout(0); deadShowAt = 0; // 2026-11-27: the death fade's black never follows you to the HUB or the ship
     headChanged(); // 2026-11-21: the EVA muffle and the visor edge only during a raid
     Sfx.stopBed(); if (typeof Jukebox !== 'undefined') Jukebox.stop(); // 2026-11-22: the Jukebox too
     UI.lastRun(lastRun);
@@ -1975,7 +1975,16 @@
   }
 
   // 2026-11-26 (Laurent, R1573): what last hurt you, named on the death screen (CONFIG.death.causes); reset when a run starts
-  var lastCause = null;
+  // 2026-11-27 (Laurent): you lose health and are left under CONFIG.audio.hurtGroans.player.below HP: a groan only you hear, any damage
+  // (watched on player.hp, so every source counts); the next one waits until this one ends plus gap s
+  var groanHp = null, groanT = 0;
+  function groanStep(dt) {
+    var G = CONFIG.audio.hurtGroans; if (groanT > 0) groanT -= dt;
+    var hurt = groanHp != null && player.hp < groanHp - 0.001; groanHp = player.hp;
+    if (!hurt || !G || !G.on || groanT > 0 || !(player.hp > 0) || player.hp >= G.player.below) return;
+    var len = Sfx.hurtGroan('player'); if (len) groanT = len + G.player.gap;
+  }
+  var lastCause = null, deadShowAt = 0; // deadShowAt: 2026-11-27, s after dying the death screen shows (0 = shown)
   function blame(c) { lastCause = c; }
   function die(airlockClosed) {
     closeInv(true);
@@ -1993,8 +2002,10 @@
     UI.hubEnd(hr);
     var rep = runReport(true); rep.airlockClosed = !!airlockClosed;
     UI.report(Playtest.finish(rep));
-    UI.show('dead');
-    blackout(airlockClosed ? 1 : 0); // the airlock: the screen stays black behind the game-over panel
+    // 2026-11-27 (Laurent): a real death fades to black over CONFIG.death.screenDelay s (the scream plays), then the death screen
+    // shows over the black (tick). The airlock has faded already: its screen shows at once, black behind the game-over panel.
+    deadShowAt = airlockClosed ? 0 : (CONFIG.death.screenDelay || 0);
+    if (deadShowAt > 0) blackout(0); else { UI.show('dead'); blackout(airlockClosed ? 1 : 0); }
   }
 
   // M5: the numbers for the copyable run report (playtest.js)
@@ -2529,7 +2540,11 @@
     if (a.inventory && state === 'hub' && walkNoMenu && LEVEL.hub && Hub.shown() && Hub.tab() === 'stash') { Hub.back(); return; } // 2026-11-26: Tab again closes the stash, back to walking the ship
     if (state === 'walk') { walkTick(dt, a); return; } // 2026-11-22 walkable HUB: its own small step (no raid systems run)
     if (state === 'walkPaused') { if (a.pause || (a.escape && performance.now() - walkPausedAt > 400)) resume(); return; } // 2026-11-26: the settings screen over the ship; Esc (the footer's ESC RESUME) or Start goes back to walking. The wait: the Esc that opened it never closes it
-    if (state === 'dead') { deadT += dt; return; } // the death screen stays until MAIN MENU is clicked (R15)
+    if (state === 'dead') { // the death screen stays until MAIN MENU is clicked (R15)
+      deadT += dt;
+      if (deadShowAt > 0) { blackout(Math.min(1, deadT / deadShowAt)); if (deadT >= deadShowAt) { deadShowAt = 0; UI.show('dead'); } } // 2026-11-27: the fade, then the screen
+      return;
+    }
     if (state === 'closing') { // 2026-11-16: the extraction window ran out; the screen fades to black, then the game is over
       closeT += dt; blackout(Math.min(1, closeT / CONFIG.extract.blackoutTime));
       if (closeT >= CONFIG.extract.blackoutTime) die(true);
@@ -2938,6 +2953,7 @@
     if (Spawner.looting() && !openBox) Playtest.flag('pretend looting');
     if (Stamina.infinite()) Playtest.flag('infinite stamina');
     if (player.hp <= 0) { die(); return; }
+    groanStep(dt); // 2026-11-27 (Laurent): hurt under 10 HP, a groan only you hear
 
     // (2026-11-19: the walk-over ammo pickups are gone: the map's ammo spots are loose floor items, picked up with F)
 

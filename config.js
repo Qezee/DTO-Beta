@@ -84,6 +84,9 @@ var CONFIG = {
   // 2026-11-26 (Laurent, R1573): the death screen says what killed you, "KILLED BY: <name>". game.js blame(cause) names the last thing that
   // hurt you; a Pirate is 'pirate:<type>'. Unknown causes show nothing. [CLAUDE: 'cough' (Spring Sticks) and 'blast' (a blast with no grenade)]
   death: {
+    // 2026-11-27 (Laurent): when you die the screen fades to black over screenDelay s (the scream plays), then the death screen shows
+    // over the black. The airlock closing has its own fade (CONFIG.extract.blackoutTime) and shows the screen at once.
+    screenDelay: 1.5,
     causes: {
       astropod: 'ASTROPOD', mangler: 'MANGLER', centipede: 'CENTIPEDE', hatchling: 'TINY CENTIPEDES', leech: 'LEECH',
       'pirate:rat': 'RAT', 'pirate:bandit': 'BANDIT', 'pirate:seeker': 'SEEKER', 'pirate:hunter': 'HUNTER', 'pirate:raider': 'RAIDER',
@@ -1095,6 +1098,9 @@ var CONFIG = {
     nameMax: 16,             // R1012: the character name typed for a new save, at most this many characters [CLAUDE]
     saveVersion: 5,          // 5: Bolts are the currency, kept in the stash (2026-11-23); save.credits is turned into Bolts once and dropped. 2: trader shelves (STOCKroom S1, 2026-11-20). 3: stash 10 wide, repacked once (2026-11-21). 4: one HUB credit, save.credits a number, old trader credits dropped (R1400, 2026-11-23). Bumped when the save's shape changes; SaveRules.upgrade brings old saves up to date
     modes: ['easy', 'normal', 'hardcore'], // R968 (Laurent), picked when a save is made, never changed (R984)
+    // 2026-11-27 (Laurent): the names shown for the modes. The ids above stay (saves keep them), only the shown name changed:
+    // easy = Easy, normal = Hard, hardcore = Lethal.
+    modeNames: { easy: 'Easy', normal: 'Hard', hardcore: 'Lethal' },
     stash: { cols: 8, rows: 13, rowsPerUpgrade: 2, maxUpgrades: 0 }, // 104 slots, +16 per upgrade; maxUpgrades 0 = no cap (R983). 2026-11-21 (Laurent): Tarkov-style, scrolls down (was 20 x 5, R739). 2026-11-22 (Laurent, R1311): 2 narrower (was 10 x 10) so it sits beside the inventory in smaller windows (from about 1366 px wide, was 1480); rows 13 to keep about 100 slots [CLAUDE]; old saves are repacked on load (SaveRules reshapeStash)
     stashUpgradeCost: [],    // R983: Upgrade items each +20 needs ([{ item, count }]); empty = none
     stashUpgradeBolts: 20,   // 2026-11-26 (Laurent): each stash upgrade costs this many Bolts more than the one before (1st 20, 2nd 40, 3rd 60 ...); 0 = free
@@ -3514,6 +3520,39 @@ var CONFIG = {
   // the legs (Heavy step, 10 legs) and the attack hiss. Still old sfx.js placeholders: every other sound.
   // Volumes are 0..1 gains; times in s; Hz.
   audio: {
+    // 2026-11-27 (Laurent): death screams. The player's death and every Pirate's death play one of his six downloads at random
+    // (assets/audio/voice-death-1 to -6.mp3, cut by src/tools/cut-death-sounds.sh, embedded by tools/embed-voices.sh; Sfx.deathScream),
+    // never the same one twice in a row [CLAUDE]. player: your own scream, not placed (vol, hp, lp Hz); foley: the old body-drop and
+    // heartbeat (foley.playerDie) still plays under it [CLAUDE: kept]. pirate: placed at the body like a yell (range m, vol, rate,
+    // hp, lp, drive); its own voice pitch (CONFIG.pirates.voice.pitchVar) on top [CLAUDE numbers].
+    // 2026-11-27 (Laurent): hurt groans, his download of a man in light pain cut into 14 groans (assets/audio/voice-hurt-1 to -14.mp3,
+    // src/tools/cut-hurt-sounds.sh, embedded by tools/embed-voices.sh; Sfx.hurtGroan). One at random, never the last one again [CLAUDE].
+    // player [FIXED]: you lose health and are left under below HP (still alive): heard only by you, not placed, no noise for enemies.
+    // pirate [FIXED]: a Pirate loses health (not killed): heard only by you, only within range m (fall-off to silent at range), no noise
+    // for enemies. Pirates' groans are a bit pitched down (rate); a Pirate wearing a helmet is muffled (helmet: lp Hz, vol) [CLAUDE numbers].
+    // gap: s after a groan ends before the next (fire, Leeches and other damage over time would groan every frame) [CLAUDE].
+    hurtGroans: {
+      on: true,
+      files: ['voiceHurt1', 'voiceHurt2', 'voiceHurt3', 'voiceHurt4', 'voiceHurt5', 'voiceHurt6', 'voiceHurt7', 'voiceHurt8', 'voiceHurt9', 'voiceHurt10', 'voiceHurt11', 'voiceHurt12', 'voiceHurt13', 'voiceHurt14'],
+      player: { below: 10, vol: 0.85, rate: 1.0, hp: 80, lp: 14000, gap: 0.5 },
+      pirate: { range: 6, vol: 0.9, rate: 0.88, hp: 90, lp: 12000, gap: 0.5, helmet: { lp: 700, vol: 0.75 } }
+    },
+    // 2026-11-27 (Laurent: "Change the heartbeat noises for this one"): his heartbeat download (70 bpm) cut into 10 lub-dubs
+    // (assets/audio/body/heartbeat-1 to -10.mp3, src/tools/cut-heart-click-sounds.sh, embedded by tools/embed-ui-item-sounds.sh as
+    // bdy_heartbeat_N). One take per beat, never the same twice in a row. lowHealth: the heartbeat under 10 HP (CONFIG.audio.lowHealth
+    // keeps its bpm and fade-in; vol here, lp Hz 0 = no muffle). death: the beats in your death sound (foley.playerDie beats, s).
+    // The old synth thumps play only while the recording decodes [CLAUDE numbers].
+    heartbeat: {
+      on: true, takes: 'bdy_heartbeat',
+      lowHealth: { vol: 0.35, lp: 0 },
+      death: { vol: 0.2, lp: 0 }
+    },
+    deathScreams: {
+      on: true,
+      files: ['voiceDeath1', 'voiceDeath2', 'voiceDeath3', 'voiceDeath4', 'voiceDeath5', 'voiceDeath6'],
+      player: { vol: 0.5, rate: 1.0, hp: 80, lp: 14000, drive: 0, foley: true }, // vol 2026-11-27 (Laurent: "less loud for the player's perspective"; was 0.9)
+      pirate: { range: 34, vol: 1.0, rate: 1.0, hp: 120, lp: 11000, drive: 0.6 }
+    },
     // 2026-11-25 item sounds (Laurent: one sound per item type when you pick it up, move it to another grid spot or grid, or
     // open its Dossier). rules/item-sound.js picks the group, Sfx.item(event, it) plays it. Every number and every group
     // below is a [CLAUDE] placeholder until Laurent's recordings come in.
@@ -4431,7 +4470,7 @@ var CONFIG = {
         B: { name: 'Slide and clasp', vol: 0.233, move: 0.2, creak: 0, creakF: 240, slide: 0.4, thunk: 0.6, latch: 0.9, latchGap: 0.05 } } },
       playerDie: { pick: 'B', variants: { // R310: B
         A: { name: 'Collapse', vol: 0.573, gear: 5, beats: [0.5, 1.4], droneF: 110, droneLen: 2.2, drone: 0.2, wash: 0 },
-        B: { name: 'Fade out', vol: 0.455, gear: 2, beats: [0.6], droneF: 80, droneLen: 3, drone: 0.25, wash: 0.4 } } },
+        B: { name: 'Fade out', vol: 0.25, gear: 2, beats: [0.6], droneF: 80, droneLen: 3, drone: 0.25, wash: 0 } } }, // vol 0.25: 2026-11-27 (Laurent: your death "less loud"; was 0.455, about -5 dB like the scream). wash 0: 2026-11-27 (Laurent: "remove the breathing noise"; was 0.4, a swell of noise like a last breath). beats: the recorded heartbeat (CONFIG.audio.heartbeat.death)
       podDie: { pick: 'A', variants: {
         A: { name: 'Crack and twitch', vol: 0.596, wet: 0.5, thumpF: 110, legs: 8, exhale: 0 },
         B: { name: 'Collapse and rattle', vol: 0.533, wet: 0.35, thumpF: 80, legs: 4, exhale: 0.3 } } },
@@ -4528,7 +4567,9 @@ var CONFIG = {
         B: { name: 'Grinding rails', vol: 0.135, start: 1, startF: 900, startRing: 210, rumble: 0.6, rumbleF: 180, sway: 5, swayDepth: 0.5, scrape: 0.5, scrapeF: 850, motor: 0, motorF: 70, ticks: 0, tickF: 1100, tick: 0, creaks: 5, creakF: [600, 1400], creak: 0.16, shudders: 0.8, shudder: 0.5, rec: 0 },
         C: { name: 'Shuddering cage', vol: 0.111, start: 1.2, startF: 650, startRing: 140, rumble: 1.0, rumbleF: 120, sway: 7, swayDepth: 0.7, scrape: 0.15, scrapeF: 500, motor: 0.08, motorF: 60, ticks: 0, tickF: 800, tick: 0, creaks: 3, creakF: [300, 700], creak: 0.14, shudders: 2.2, shudder: 0.7, rec: 0.5, recHp: 30, recLp: 9000 },
         D: { name: 'Recording only', vol: 0, start: 1.2, startF: 650, startRing: 140, rumble: 1.0, rumbleF: 120, sway: 7, swayDepth: 0.7, scrape: 0.15, scrapeF: 500, motor: 0.08, motorF: 60, ticks: 0, tickF: 800, tick: 0, creaks: 3, creakF: [300, 700], creak: 0.14, shudders: 2.2, shudder: 0.7, rec: 0.55, recHp: 30, recLp: 9000 } } },
-      uiClack: { pick: 'A', variants: { // R730 (Laurent 2026-11-18): the death screen's warning pop-ups, one clack each; Laurent 2026-11-18: A (R735)
+      // rec: 2026-11-27 (Laurent): the death screen's clacks are his chutter click download (assets/audio/ui/dead-clack-1.mp3), at this
+      // volume; the synth below plays only while it decodes. 0 = the synth
+      uiClack: { rec: 0.4, pick: 'A', variants: { // R730 (Laurent 2026-11-18): the death screen's warning pop-ups, one clack each; Laurent 2026-11-18: A (R735)
         A: { name: 'Light relay', vol: 0.12, press: 0, delay: 0, clacks: 1, gap: 0.04, f: 1700, weight: 0.5, ringF: 1100, ring: 0.1, chatter: 1 },
         B: { name: 'Double relay', vol: 0.13, press: 0, delay: 0, clacks: 2, gap: 0.035, f: 1400, weight: 0.6, ringF: 900, ring: 0.12, chatter: 2 },
         C: { name: 'Heavy latch', vol: 0.14, press: 0.15, delay: 0.01, clacks: 1, gap: 0.04, f: 900, weight: 1.2, ringF: 500, ring: 0.15, chatter: 0 } } },

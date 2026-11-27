@@ -19,6 +19,32 @@ var Sfx = (function () {
   }
   // R280: is a closed door between the player and this point? Set by the game (Sfx.setOcclusion)
   var blockedFn = null, cur = null;
+  // 2026-11-27 (Laurent): a death scream (CONFIG.audio.deathScreams), one of his six recordings at random, never the last one again.
+  // who: 'player' (not placed) or 'pirate' (place it first with from(p, range)); rate: the Pirate's own pitch. false while decoding.
+  var lastScream = null;
+  // 2026-11-27 (Laurent): a hurt groan (CONFIG.audio.hurtGroans). kind: 'player' (not placed), 'pirate' or 'pirateHelmet' (muffled);
+  // place a Pirate's with from(p, range). rate: the Pirate's own pitch. Returns the groan's length in s, 0 while decoding.
+  var lastGroan = null;
+  function hurtGroan(kind, rate) {
+    var G = CONFIG.audio.hurtGroans; if (!G || !G.on || !ctx || muted || typeof SoundKit === 'undefined') return 0;
+    var ready = G.files.filter(function (f) { return SoundKit.sampleReady(f); });
+    if (ready.length < G.files.length && SoundKit.loadSample) G.files.forEach(function (f) { if (!SoundKit.sampleReady(f)) SoundKit.loadSample(ctx, f); });
+    if (!ready.length) return 0;
+    var pool = ready.length > 1 ? ready.filter(function (f) { return f !== lastGroan; }) : ready, f = pool[Math.floor(Math.random() * pool.length)];
+    var S = kind === 'player' ? G.player : G.pirate, H = kind === 'pirateHelmet' ? S.helmet || {} : {}, r0 = (S.rate || 1) * (rate || 1), len = SoundKit.sampleReady(f).b.duration / r0;
+    lastGroan = f;
+    return SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, f, { vol: S.vol * (H.vol || 1), rate: r0, from: 0, len: len, fade: 0.05, hp: S.hp, lp: H.lp || S.lp, drive: 0 }) ? len : 0;
+  }
+  function deathScream(who, rate) {
+    var D = CONFIG.audio.deathScreams; if (!D || !D.on || !ctx || muted || typeof SoundKit === 'undefined') return false;
+    var ready = D.files.filter(function (f) { return SoundKit.sampleReady(f); });
+    if (ready.length < D.files.length && SoundKit.loadSample) D.files.forEach(function (f) { if (!SoundKit.sampleReady(f)) SoundKit.loadSample(ctx, f); });
+    if (!ready.length) return false;
+    var pool = ready.length > 1 ? ready.filter(function (f) { return f !== lastScream; }) : ready, f = pool[Math.floor(Math.random() * pool.length)];
+    var S = who === 'pirate' ? D.pirate : D.player, r0 = (S.rate || 1) * (rate || 1), len = SoundKit.sampleReady(f).b.duration;
+    lastScream = f;
+    return !!SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, f, { vol: S.vol, rate: r0, from: 0, len: len / r0, fade: 0.05, hp: S.hp, lp: S.lp, drive: S.drive || 0 });
+  }
   function blocked(at) { try { return !!(blockedFn && at && blockedFn(at.x, at.z, at.spaces)); } catch (e) { return false; } }
   // Where a world sound goes: direction from the panner, muffled (low-pass and quieter) through a closed door [R280].
   // range: if given, loudness also falls off with distance like the game's other sounds ((1 - d/range)^1.5)
@@ -426,8 +452,13 @@ var Sfx = (function () {
     unhush: function () { var h = hushed || []; hushed = null; return h; }, // ... and hand back what waited
     replay: function (list) { (list || []).forEach(function (n) { if (api[n]) api[n](); }); },
     mapZoom: function (zoom, rise) { ensure(); fol('mapZoom', 1, { zoom: zoom, rise: rise }); }, // 2026-11-22 the space map zooming in
-    uiClack: function () { ensure(); fol('uiClack', 1); },           // R730 (2026-11-18): a death screen warning pop-up
-    playerDie: function () { flamesOff(); fol('playerDie', 1); },
+    uiClack: function () { ensure(); var R = CONFIG.audio.foley.uiClack.rec; if (R && recPlay('ui_dead-clack', R, {})) return; fol('uiClack', 1); }, // 2026-11-27: Laurent's chutter click           // R730 (2026-11-18): a death screen warning pop-up
+    playerDie: function () { // 2026-11-27 (Laurent): a random death scream; the old body drop and heartbeat under it (CONFIG.audio.deathScreams.player.foley)
+      flamesOff(); var D = CONFIG.audio.deathScreams, ok = deathScream('player');
+      if (!ok || !D || D.player.foley !== false) fol('playerDie', 1);
+    },
+    deathScream: function (who, rate) { return deathScream(who, rate); },
+    hurtGroan: function (kind, rate) { return hurtGroan(kind, rate); }, // 2026-11-27: you (not placed) or a Pirate: Sfx.from(p, range).hurtGroan('pirate' | 'pirateHelmet', p.voiceRate) // a Pirate's: Sfx.from(p, range).deathScream('pirate', p.voiceRate)
     podDie: function (v) { fol('podDie', v == null ? 1 : v); },
     burrow: function (v) { fol('dig', v, 'burrow'); },
     emerge: function (v) { fol('dig', v, 'emerge'); },

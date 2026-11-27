@@ -1437,8 +1437,19 @@ var Pirates = (function () {
     return n > 0 ? LootRules.ammoItem(L, fam, n) : null;
   }
 
+  // 2026-11-27 (Laurent): a Pirate that lost health (and lives) groans (CONFIG.audio.hurtGroans.pirate): heard only by you, only within
+  // range m, muffled under a helmet; never a noise for Astropods or Pirates. Any damage counts (watched on p.hp); one at a time.
+  function groanStep(p, dt) {
+    var G = CONFIG.audio.hurtGroans; if (p.groanT > 0) p.groanT -= dt;
+    var hurt = p.groanHp != null && p.hp < p.groanHp - 0.001; p.groanHp = p.hp;
+    if (!hurt || !G || !G.on || p.groanT > 0 || !(p.hp > 0)) return;
+    var pl = env.ctx && env.ctx.player, R = G.pirate.range; if (!pl || Math.hypot(pl.x - p.x, pl.z - p.z) > R) return;
+    var len = Sfx.from(p, R).hurtGroan(p.helmetId ? 'pirateHelmet' : 'pirate', p.voiceRate); if (len) p.groanT = len + G.pirate.gap;
+  }
+
   function die(p) {
     p.hp = 0; p.mode = 'dead'; stats.deaths++;
+    var DS = CONFIG.audio.deathScreams; if (DS && DS.on) Sfx.from(p, DS.pirate.range).deathScream('pirate', p.voiceRate); // 2026-11-27 (Laurent): a random death scream from the body
     if (p.climb) { // F3: killed on the shaft's ledges: it drops onto the ledge or floor under it (lower floor coordinates)
       var sc = p.climb.sh; if (p.climb.hi) { p.x -= sc.dx; p.y = (p.y || 0) + sc.H; }
       p.y = PropRules.groundAt(env.solids || [], p.x, p.z, 0.3, (p.y || 0) + 0.1, 0.05); p.climb = null;
@@ -1661,6 +1672,7 @@ var Pirates = (function () {
     var C = P(), T = C.types[p.type];
     p.act = ''; p.actProgress = 0;
     if (p.swingT > 0) p.swingT -= dt; // 2026-11-17: the melee swing pose (contact hit, door blows)
+    groanStep(p, dt); // 2026-11-27 (Laurent): hurt, a groan only you hear within 6 m
     if (p.hurtT > 0) p.hurtT -= dt; if (p.slowT > 0) p.slowT -= dt; if (p.fireAnimT > 0) p.fireAnimT -= dt; if (p.flashT > 0) p.flashT -= dt; if (p.yellHoldT > 0) p.yellHoldT -= dt;
     if (p.flameT > 0) { p.flameT -= dt; if (p.flameT <= 0 && p.model.userData.flame) p.model.userData.flame.visible = false; }
     var sp0 = p.space; p.space = (spaceAt(p.x, p.z) || { id: p.space }).id;

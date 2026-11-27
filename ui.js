@@ -359,6 +359,7 @@ var UI = (function () {
   // HUB H3 (2026-11-20): the end of a HUB raid. r = null (a Test run: nothing kept) or { died, mode, xp: ProgressRules.raidXp,
   // levelBefore, level, levelsUp, xpNow, need } on extract, { died, mode, lost, kept, reset } on death. Made here (no index.html change).
   var KILL_NAMES = { astropod: 'Astropods', mangler: 'Manglers', pirate: 'Pirates', boss: 'Bosses', centipede: 'Centipedes', leech: 'Leeches', roach: 'Roaches', hatchling: 'Tiny Centipedes', moth: 'Moths', egg: 'Egg Clusters' };
+  function modeName(m) { var N = CONFIG.hub.modeNames; return String((N && N[m]) || m).toUpperCase(); } // 2026-11-27 (Laurent): Easy, Hard, Lethal
   function hubEnd(r) {
     var ex = $('extracted'), box = $('exHub');
     if (!box) { box = document.createElement('div'); box.id = 'exHub'; var tb = ex.querySelector('table.stats'); tb.parentNode.insertBefore(box, tb); }
@@ -369,8 +370,8 @@ var UI = (function () {
     var inner = document.querySelector('#dead .banner .inner');
     if (inner) {
       if (!r) inner.textContent = 'Everything you carried is lost.';
-      else if (r.mode === 'easy') inner.textContent = 'EASY: you keep your weapons, keys, armour and flashlight. ' + r.lost + (r.lost === 1 ? ' item' : ' items') + ' lost.';
-      else inner.textContent = r.mode.toUpperCase() + ': everything you carried is lost (' + r.lost + (r.lost === 1 ? ' item' : ' items') + ')' + (r.reset ? ', and your level, XP and stat points.' : '.');
+      else if (r.mode === 'easy') inner.textContent = modeName(r.mode) + ': you keep your weapons, keys, armour and flashlight. ' + r.lost + (r.lost === 1 ? ' item' : ' items') + ' lost.';
+      else inner.textContent = modeName(r.mode) + ': everything you carried is lost (' + r.lost + (r.lost === 1 ? ' item' : ' items') + ')' + (r.reset ? ', and your level, XP and stat points.' : '.');
     }
     if (!r || r.died) return;
     var x = r.xp, rows = [];

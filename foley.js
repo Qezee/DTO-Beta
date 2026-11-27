@@ -597,7 +597,7 @@ var Foley = (function () {
     var vol = v * p.vol;
     thud(ctx, out, t, 70, vol, 0.3); nz(ctx, out, t, { type: 'bandpass', f: 700, q: 0.8, vol: vol * 0.5, attack: 0.002, decay: 0.15 });
     for (var i = 0; i < p.gear; i++) ring(ctx, out, t + r(0.03, 0.25), r(700, 1800), vol * 0.18, 0.12, [1, 2.4]);
-    p.beats.forEach(function (s) { var lp = filt(ctx, 'lowpass', 150); lp.connect(out); thud(ctx, lp, t + s, 55, vol * 0.9, 0.16); });
+    p.beats.forEach(function (s) { if (K.heartbeat && K.heartbeat(ctx, out, t + s, 'death', v)) return; var lp = filt(ctx, 'lowpass', 150); lp.connect(out); thud(ctx, lp, t + s, 55, vol * 0.9, 0.16); }); // 2026-11-27: the recorded heartbeat (CONFIG.audio.heartbeat.death); the thump while it decodes
     var dr = ctx.createBufferSource(); dr.buffer = K.brownBuf(ctx); dr.loop = true; dr.start(t); dr.stop(t + p.droneLen + 0.3); // R309: a dark falling rumble, not a tone
     var dl = filt(ctx, 'lowpass', p.droneF * 3, 3); dl.frequency.setValueAtTime(p.droneF * 3, t); dl.frequency.exponentialRampToValueAtTime(p.droneF * 0.6, t + p.droneLen); dr.connect(dl);
     held(ctx, out, t, dl, vol * p.drone * 3, 0.3, p.droneLen * 0.5, p.droneLen * 0.5);

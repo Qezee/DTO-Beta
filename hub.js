@@ -12,6 +12,7 @@ var Hub = (function () {
   };
   var STAT_NAMES = { hp: 'HEALTH', speed: 'SPEED', endurance: 'ENDURANCE', strength: 'STRENGTH', dexterity: 'DEXTERITY', precision: 'PRECISION' };
   function $(id) { return document.getElementById(id); }
+  function modeName(m) { return String((H.modeNames && H.modeNames[m]) || m).toUpperCase(); } // 2026-11-27 (Laurent): Easy, Hard, Lethal (CONFIG.hub.modeNames)
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
   function date(ms) { if (!ms) return ''; var d = new Date(ms), p = function (v) { return (v < 10 ? '0' : '') + v; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function x2(v) { return 'x' + (Math.round(v * 100) / 100); }
@@ -26,12 +27,12 @@ var Hub = (function () {
           '<div class="nameRow"><label for="newName">NAME</label><input id="newName" maxlength="' + H.nameMax + '" autocomplete="off" spellcheck="false" value="' + esc(newName).replace(/"/g, '&quot;') + '">' +
           '<span class="nameNote' + (nameMissing ? ' bad' : '') + '">' + (nameMissing ? 'TYPE A NAME FIRST' : 'UP TO ' + H.nameMax + ' LETTERS') + '</span></div>');
         h.push('<div class="modeRow smokeRow"><button data-smoke="1" class="' + (newSmoke ? 'on' : '') + '" aria-pressed="' + newSmoke + '">SMOKE SENSITIVE: ' + (newSmoke ? 'ON' : 'OFF') + '</button><span>' + MODES.smoke + '</span></div>'); // 2026-11-25 (Laurent)
-        H.modes.forEach(function (m) { h.push('<div class="modeRow"><button data-mode="' + m + '" data-slot="' + n + '">' + m.toUpperCase() + '</button><span>' + MODES[m] + '</span></div>'); });
+        H.modes.forEach(function (m) { h.push('<div class="modeRow"><button data-mode="' + m + '" data-slot="' + n + '">' + modeName(m) + '</button><span>' + MODES[m] + '</span></div>'); });
         h.push('<div class="modeNote">Your stash is always kept. The mode and Smoke Sensitive cannot be changed later.</div><button data-cancel="1">CANCEL</button></div>');
         return;
       }
       if (!s) { h.push('<div class="slotCard empty"><div class="slotName">SLOT ' + n + ' &nbsp;/&nbsp; EMPTY</div><button data-new="' + n + '">NEW SAVE</button></div>'); return; }
-      h.push('<div class="slotCard' + (here ? ' here' : '') + '"><div class="slotName">SLOT ' + n + ' &nbsp;/&nbsp; ' + (s.name ? esc(s.name.toUpperCase()) + ' &nbsp;/&nbsp; ' : '') + s.mode.toUpperCase() + (s.smokeSensitive ? ' &nbsp;/&nbsp; SMOKE SENSITIVE' : '') + ' &nbsp;/&nbsp; LEVEL ' + s.level + '</div>' +
+      h.push('<div class="slotCard' + (here ? ' here' : '') + '"><div class="slotName">SLOT ' + n + ' &nbsp;/&nbsp; ' + (s.name ? esc(s.name.toUpperCase()) + ' &nbsp;/&nbsp; ' : '') + modeName(s.mode) + (s.smokeSensitive ? ' &nbsp;/&nbsp; SMOKE SENSITIVE' : '') + ' &nbsp;/&nbsp; LEVEL ' + s.level + '</div>' +
         '<div class="slotInfo">' + s.raids + (s.raids === 1 ? ' raid' : ' raids') + ' &nbsp;/&nbsp; last played ' + date(s.played) + '</div>' +
         '<button data-cont="' + n + '">CONTINUE</button> <button data-del="' + n + '" class="del">' + (confirmDel === n ? 'SURE? DELETE' : 'DELETE') + '</button></div>');
     });
@@ -66,7 +67,7 @@ var Hub = (function () {
   function enter(n) {
     // 2026-11-23: the save's loading screen; the slot's line on it is read before Save.use (which may reload the page)
     var ship = !!(handlers && handlers.walkable && handlers.walkable()); // walkable HUB on: a picked save goes straight into the ship (R1388)
-    var sv = Save.read(n), o = typeof Loading !== 'undefined' ? { kind: 'save', file: 'save', to: ship ? 'SHIP' : 'HUB', name: 'SLOT ' + n + (sv && sv.name ? ' / ' + sv.name : '') + (sv ? ' / ' + String(sv.mode).toUpperCase() : '') } : null;
+    var sv = Save.read(n), o = typeof Loading !== 'undefined' ? { kind: 'save', file: 'save', to: ship ? 'SHIP' : 'HUB', name: 'SLOT ' + n + (sv && sv.name ? ' / ' + sv.name : '') + (sv ? ' / ' + modeName(sv.mode) : '') } : null;
     if (ship) {
       // this page is not the ship (or must be rebuilt for the slot's world flags): load the ship map, the save's screen across the reload
       if (Save.use(n) || !handlers.walkHere()) { if (o) Loading.show(Loading.arm(o)); Save.view('walk'); location.href = MapPick.urlFor((CONFIG.hubWalk && CONFIG.hubWalk.map) || 'hub-ship'); return; }
@@ -217,7 +218,7 @@ var Hub = (function () {
       '<div class="charLvRow"><span class="charLv">LEVEL</span>' + UiLook.seg7((s.level < 10 ? '0' : '') + s.level, 44) +
       '<div class="charXp"><div class="xpLine">XP ' + s.xp + ' / ' + need + '</div><div class="segBar" style="--p:' + pct.toFixed(1) + '%;--p2:' + pct.toFixed(1) + '%"></div></div></div>' +
       '<div class="xpLine">STAT POINTS <b>' + s.statPoints + '</b></div>' +
-      '<div class="hubNote">SLOT ' + Save.slot() + ' &nbsp;/&nbsp; ' + s.mode.toUpperCase() + '</div></div>' +
+      '<div class="hubNote">SLOT ' + Save.slot() + ' &nbsp;/&nbsp; ' + modeName(s.mode) + '</div></div>' +
       colourBox() +
       '<div class="box2 charFig"><div class="figure anFig">' + anatomy(s, e, can, val) + '</div></div></div>' +
       '<div class="box2 charStats"><div class="hbar">STATS <small>' + (can ? s.statPoints + ' TO SPEND' : '') + '</small></div>' + rows +

@@ -253,14 +253,15 @@ var Ambience = (function () {
     };
   }
 
-  // ---------- Low health: muffled heartbeat [R288; R293: no breathing] ----------
+  // ---------- Low health: heartbeat [R288; R293: no breathing; 2026-11-27: Laurent's recording, CONFIG.audio.heartbeat] ----------
   // set(hp) each frame; below shared.below it fades in, faster and louder towards 0. p: a CONFIG.audio.lowHealth variant
   function lowHealth(ctx, out, p, shared) {
     var g = ctx.createGain(), muffle = ctx.createBiquadFilter(), timer = null, level = 0, nextBeat = 0, sched = 0;
     g.gain.value = 0.0001; muffle.type = 'lowpass'; muffle.frequency.value = p.muffleHz;
     muffle.connect(g); g.connect(out);
     function beat(t, k) {
-      // lub-dub: two low thumps, the second softer, through the muffle
+      if (K.heartbeat && K.heartbeat(ctx, g, t, 'lowHealth')) return; // 2026-11-27 (Laurent): his heartbeat recording, straight into the fade (not the 140 Hz muffle)
+      // lub-dub: two low thumps, the second softer, through the muffle (while the recording decodes)
       [0, 0.26 - k * 0.06].forEach(function (off, i) {
         K.osc(ctx, muffle, t + off, { type: 'sine', f: i ? 52 : 60, f2: 35, vol: p.beat * (i ? 0.6 : 1), attack: 0.008, decay: 0.16 });
         K.nz(ctx, muffle, t + off, { type: 'lowpass', f: 120, vol: p.beat * 0.4 * (i ? 0.6 : 1), attack: 0.005, decay: 0.1 });
