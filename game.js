@@ -2683,7 +2683,7 @@
       throwAim.t = 0; hideArc();
     }
     if (!a.throwHeld) throwAim.armed = true;
-    if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; } // bare hands: the Shiv is on the floor
+    if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = false; if (!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on)) a.melee = false; } // bare hands: the Shiv is on the floor (2026-11-27: F punches, Fists)
     var before = ammoTotals();
     Weapons.setPools(before); // spare ammo = the stacks in the grid
     Weapons.setCells({ fuel: InvRules.bestCell(inv, 'fuel'), plasma: InvRules.bestCell(inv, 'plasma'), ballistic: 0, shells: 0 }); // a Fuel or Plasma reload loads the fullest cell

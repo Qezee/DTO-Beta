@@ -4085,6 +4085,15 @@ var CONFIG = {
       sit:    { vol: 0.5, rateVar: 0.04, volVar: 0.08, len: 1.0, fade: 0.1, hp: 60, lp: 14000, takes: ['seatSitA', 'seatSitB'], takeVol: [1.0, 1.0] },
       squeak: { vol: 0.35, rateVar: 0.05, volVar: 0.1, len: 0.75, fade: 0.08, hp: 120, lp: 16000, takes: ['seatSqueakA', 'seatSqueakB', 'seatSqueakC'], takeVol: [0.8, 1.0, 1.0] },
       turn:   { vol: 0.3, rateVar: 0.06, volVar: 0.1, len: 0.9, fade: 0.15, hp: 120, lp: 16000, takes: ['seatTurnA', 'seatTurnB', 'seatTurnC', 'seatTurnD'], takeVol: [1.0, 1.0, 1.0, 1.0] } },
+    // 2026-11-27 (Laurent): the fists' sounds, from his three downloads (src/tools/cut-punch-sounds.sh -> assets/audio/punch-*.mp3,
+    // src/punch-sample-data.js). flesh: a punch on an Astropod, an unarmoured Pirate or any other creature; metal: a punch on a wall,
+    // door or prop, or on a Pirate's worn plate (body) or helmet (head); whiff: a punch that hits nothing, one of six takes (not the
+    // last again). They replace the bare melee whoosh and hit sounds for the fists (the noise Astropods hear is unchanged).
+    // vols and the variation [CLAUDE], to set by ear.
+    samplePunch: { on: true,
+      flesh: { vol: 0.8, rateVar: 0.05, volVar: 0.1, len: 0.72, fade: 0.15, takes: ['punchFlesh'] },
+      metal: { vol: 0.75, rateVar: 0.05, volVar: 0.1, len: 1.37, fade: 0.3, takes: ['punchMetal'] },
+      whiff: { vol: 0.55, rateVar: 0.06, volVar: 0.12, len: 0.42, fade: 0.1, takes: ['punchWhiff1', 'punchWhiff2', 'punchWhiff3', 'punchWhiff4', 'punchWhiff5', 'punchWhiff6'] } },
     // 2026-11-25 (Laurent): the Roach chirp is his cricket download (assets/audio/roach-chirp.mp3: 0.2 to 1.0 s of the take, its two
     // chirps, mono). vol and the variation [CLAUDE]; when and how far: CONFIG.roaches.game.sound.chirpEvery, chirpRange.
     sampleRoachChirp: { on: true, file: 'roachChirp', vol: 0.5, rate: 1, rateVar: 0.06, volVar: 0.1, fade: 0.08 },
@@ -6025,6 +6034,31 @@ var CONFIG = {
         // the gun, one-handed, moved aside: [x, y, z, pitch, yaw, roll] added to the hip pose while the left hand is away
         gun: { pistol: [0.05, -0.04, 0.04, 0.1, -0.12, -0.25], long: [0.07, -0.05, 0.06, 0.22, -0.25, -0.35] }
       },
+      // ---- 2026-11-27 (Laurent): fists. Empty hands (no weapon, or the Shiv thrown and nothing else out): F punches, with
+      // bare melee's damage, reach, cooldown, stamina and noise (CONFIG.melee, the same as the gun-butt). src/anim/fists.js.
+      // The whole punch takes CONFIG.melee.cooldown s (x the empty-stamina factor); u below are shares of it. ----
+      fists: {
+        on: true,            // false: empty hands can't melee (as before 2026-11-27)
+        alternate: true,     // [FIXED] Laurent 2026-11-27 "Keep alternating": punches go right, left, right...; false: always the right fist
+        hitAt: 0.2,          // [CLAUDE] share of the punch when the hit lands (about 0.11 s after the press)
+        scale: 1.0,
+        wristBack: 0.095,    // m: the hand sits this far behind the rig's origin, so `at` is the front of the fist
+        // Closed hand: rad each finger joint turns into the palm (knuckle, middle, tip), x a per-finger factor (index .. pinky);
+        // thumb: [x, y, z] rad per thumb joint (y, z mirrored on the left hand): folded across the front of the fingers
+        curl: { fingers: [1.55, 1.7, 1.2], spread: [1, 1.02, 1.04, 1.06],
+                thumb: [[-0.55, -0.85, 0.2], [-0.2, -0.75, 0], [-0.1, -0.5, 0]] },
+        // The right fist's path, camera space (the left fist is the mirror, x negated): u = share of the punch when it is
+        // reached; at = the front of the fist (m: +x right, +y up, -z forward); aim = where the knuckles face; back = where
+        // the back of the hand faces (made square to aim); ease = how the segment that ends here eases. Hidden before the
+        // first key and after the last.
+        path: [
+          { u: 0.0,  at: [0.2, -0.45, -0.2],   aim: [-0.1, 0.5, -1],  back: [1, 0.3, 0.2] },                    // below the screen, bottom right
+          { u: 0.1,  at: [0.15, -0.11, -0.3],  aim: [-0.2, 0.15, -1], back: [1, 0.35, 0], ease: 'out' },        // drawn back by the chin, fist upright
+          { u: 0.2,  at: [0.03, -0.075, -0.42], aim: [-0.08, 0, -1],   back: [0.25, 1, 0], ease: 'in' },         // driven to the centre, turned flat (the hit)
+          { u: 0.32, at: [0.035, -0.08, -0.4], aim: [-0.08, 0, -1],  back: [0.25, 1, 0], ease: 'out' },        // held
+          { u: 0.75, at: [0.2, -0.45, -0.2],   aim: [-0.1, 0.5, -1],  back: [1, 0.3, 0.2], ease: 'inout' }      // pulled back down out of view
+        ]
+      },
       // ---- 2026-11-12: weight on impact (Laurent: "No weight on impact"). Visual only: the rules' timings are unchanged
       // (a hit-stop holds the pose, then the rest of the motion plays a little faster to finish on time). ----
       // flesh: an Astropod; hard: a wall, prop or door; floor: the Hammer's charged smash.
@@ -6034,6 +6068,8 @@ var CONFIG = {
         stiffness: 260, damping: 16,     // the rebound spring
         bare:   { flesh: { stop: 0.05, sink: 0.015, tremble: 0.002, trembleTime: 0.1 },
                   hard:  { stop: 0.04, back: 0.04, up: 0.01, pitch: 0.25, yaw: 0.15, tremble: 0.004, trembleTime: 0.18 } },
+        fist:   { flesh: { stop: 0.05, sink: 0.02, tremble: 0.002, trembleTime: 0.09 },  // 2026-11-27 [CLAUDE] fists
+                  hard:  { stop: 0.045, back: 0.03, up: 0.006, pitch: 0.12, yaw: 0, tremble: 0.004, trembleTime: 0.16 } },
         shiv:   { flesh: { stop: 0.04, sink: 0.03, tremble: 0.0015, trembleTime: 0.08 },
                   hard:  { stop: 0.035, back: 0.035, up: 0.008, pitch: 0.2, yaw: 0.2, tremble: 0.003, trembleTime: 0.15 } },
         axe:    { flesh: { stop: 0.07, sink: 0.03, tremble: 0.003, trembleTime: 0.14 },

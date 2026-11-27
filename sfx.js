@@ -170,7 +170,7 @@ var Sfx = (function () {
   }
   var dragH = null, flameH = null; // the held drag (SoundKit.dragSample handle); the lighter flame loop (SoundKit.flameLoop)
   // One of a recording's takes (P.takes, P.takeVol), never the same one twice in a row; false while it decodes
-  var colaLast = {};
+  var colaLast = {}, hushHits = false; // hushHits: Sfx.hushHits (2026-11-27, fists)
   function colaTake(P, key, level) {
     var ready = [], i; for (i = 0; i < P.takes.length; i++) if (SoundKit.sampleReady(P.takes[i])) ready.push(i);
     if (!ready.length) return false;
@@ -395,8 +395,12 @@ var Sfx = (function () {
       fol('whiz', v);
     },
     selector: function () { fol('selector', 1); },
-    hitBody: function (kind) { fol('hit', 1, hitKind(kind), false); },
-    hitHead: function (kind) { fol('hit', 1, hitKind(kind), true); },
+    hitBody: function (kind) { if (hushHits) return; fol('hit', 1, hitKind(kind), false); },
+    hitHead: function (kind) { if (hushHits) return; fol('hit', 1, hitKind(kind), true); },
+    // 2026-11-27 (Laurent): the fists' recordings (CONFIG.audio.samplePunch): 'flesh', 'metal' or 'whiff'. Returns false if not played
+    punch: function (kind, v) { var P = CONFIG.audio.samplePunch; return !!(ctx && !muted && P && P.on && P[kind] && colaTake(P[kind], 'punch.' + kind, v)); },
+    // While on, the creature and armour hit sounds are skipped (a fist hit plays its own punch instead)
+    hushHits: function (on) { hushHits = !!on; },
     bite: function (v, band) { fol('bite', v == null ? 1 : v, band); }, // band: 'small' | 'medium' | 'big' (PodSize.soundBand)
     // R309: the Coil Rifle hum runs from the press until the shot (or a dropped charge); the Hammer's strain is a one-shot
     chargeStart: function (kind) {
@@ -630,7 +634,7 @@ var Sfx = (function () {
     // 2026-11-18 (Rogue playtest): a round stopped by a Pirate's worn plate: the metal impact recording (P.sample loud, P.sampleRate
     // pitch) under the armourHit recipe; plateBreak: the round that uses the plate up. Picks in CONFIG.audio.foley
     armourHit: function (v) {
-      v = v == null ? 1 : v;
+      v = v == null ? 1 : v; if (hushHits) return;
       if (!ctx || muted || v <= 0.02) return;
       var F = CONFIG.audio.foley.armourHit, P = F.variants[F.pick], SH = CONFIG.audio.sampleHits, sm = SH && SH.on && SH.mats.metal;
       if (sm && P.sample) { var o = {}, k; for (k in sm) o[k] = sm[k]; o.vol = sm.vol * v * P.sample; o.rate = sm.rate * P.sampleRate; o.len = sm.len / P.sampleRate; SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, sm.s, o); }
@@ -640,7 +644,7 @@ var Sfx = (function () {
     // 2026-11-21 (Laurent): a round into a Pirate's bare head: the Pirate hit recording at head pitch, under a random take of
     // CONFIG.audio.foley.fleshHead (not the last one again), a small pitch change. take: force a take, for the sound board. Returns the take
     fleshHead: function (v, take) {
-      v = v == null ? 1 : v;
+      v = v == null ? 1 : v; if (hushHits) return;
       if (!ctx || muted || v <= 0.02) return;
       var F = CONFIG.audio.foley.fleshHead, takes = F.takes || [F.pick];
       if (!take) { var pool = takes.filter(function (k) { return k !== lastFleshTake; }); take = (pool.length ? pool : takes)[Math.floor(Math.random() * (pool.length || takes.length))]; }
@@ -655,14 +659,14 @@ var Sfx = (function () {
     // 2026-11-21: each hit a random take of CONFIG.audio.foley.helmet.takes (not the last one again), a small pitch change; self: your own
     // helmet hit, heard from inside it (CONFIG.audio.foley.helmet.self). take: force a take ('A', 'B', 'C'), for the sound board
     helmetHit: function (v, self, take) {
-      v = v == null ? 1 : v;
+      v = v == null ? 1 : v; if (hushHits && !self) return;
       if (!ctx || muted || v <= 0.02) return;
       var c = helmetTake(take, self), sm = CONFIG.audio.sampleHits && CONFIG.audio.sampleHits.on && CONFIG.audio.sampleHits.mats.metal, t = ctx.currentTime + 0.003;
       if (sm && c.p.sample) SoundKit.playSample(ctx, cur || master, t, sm.s, helmetSample(sm, c, v));
       if (typeof Foley !== 'undefined') Foley.armourHit(ctx, cur || master, t, v * c.vol, c.p);
       return c.take;
     },
-    plateBreak: function (v) { fol('plateBreak', v == null ? 1 : v); },
+    plateBreak: function (v) { if (hushHits) return; fol('plateBreak', v == null ? 1 : v); },
     // 2026-11-18 (Laurent): the thrown Shiv striking metal or a Pirate's plate: his knife-throw recording (CONFIG.audio.sampleShiv);
     // the metal impact Foley while it decodes
     shivMetal: function (v) {

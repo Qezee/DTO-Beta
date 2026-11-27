@@ -24,6 +24,8 @@ var Weapons = (function () {
   var sprintK = 0, raiseBuf = null, lowered = false, bareHit = null, bareWhoosh = 0;
   // 2026-11-12: the off-hand Shiv strike (F with a gun and a Shiv in the other slot): its rig, elapsed s (-1 = none), length
   var offRig = null, offT = -1, offTime = 0;
+  // 2026-11-27 (Laurent): fists, empty hands' melee (src/anim/fists.js): the two rigs, elapsed s (-1 = none), length, which fist (0 right, 1 left)
+  var fistRigs = null, fistT = -1, fistTime = 0, fistSide = 1;
   // 2026-11-18 (R747, R748): the ammo check in progress (t < 0: none); label = the word on the weapon (Plasma and Fuel guns)
   var chk = { t: -1, id: '', told: false, word: '', onGun: false }, chkLabel = null;
   var mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
@@ -240,6 +242,7 @@ var Weapons = (function () {
   function init(cam, sc) {
     camera = cam; scene = sc;
     if (window.OffhandShiv && window.ShivModel) offRig = OffhandShiv.build(camera);
+    if (window.Fists && window.Hands) fistRigs = Fists.build(camera);
     if (window.Watch) Watch.build(camera); // 2026-11-18: the raised wrist watch (diegetic UI)
     flashLight = new THREE.PointLight(0xffc070, 0, 9); camera.add(flashLight); flashLight.position.set(0, 0, -0.6);
     makeFlareLights(); // 2026-11-26: the stuck flares' fixed light pool
@@ -1098,6 +1101,8 @@ var Weapons = (function () {
     if (preview) preview.mesh.visible = false;
     if (offT >= 0) { offT = -1; if (bareHit && bareHit.off) bareHit = null; } // the off-hand Shiv goes away at once
     if (offRig) OffhandShiv.place(offRig, -1);
+    if (fistT >= 0) { fistT = -1; if (bareHit && bareHit.fist) bareHit = null; } // a punch in progress goes away too
+    if (fistRigs) Fists.place(fistRigs, -1);
   }
   // chained: the attack comes from the input buffer or a held button (R76: a continuous sweep)
   function startAttack(s, slot, ctx, chained) {
@@ -1115,9 +1120,14 @@ var Weapons = (function () {
     if (def.type === 'charge') Sfx.chargeStart('hammer');
   }
   // R81: the swing whoosh at the start of a strike: a sound, and a slight noise for Astropod hearing
-  function whoosh(cfg, def, ctx) {
+  function fistMat(t, part) { // 2026-11-27: which punch a fist hit plays: metal on a Pirate's worn plate (body) or helmet (head)
+    var p = t && t.pirate; if (!p) return 'flesh';
+    if (part === 'head') return p.helmetId ? 'metal' : 'flesh';
+    return window.Pirates && Pirates.plated && Pirates.plated(p, part) ? 'metal' : 'flesh';
+  }
+  function whoosh(cfg, def, ctx, silent) { // silent (fists): only the noise Astropods hear; the whiff plays on a miss instead
     var w = MeleeRules.whoosh(cfg, def, CONFIG.melee);
-    Sfx.whoosh(w.sound);
+    if (!silent) Sfx.whoosh(w.sound);
     if (w.radius > 0) ctx.onNoise('whoosh', w.radius);
     lastWhoosh = { sound: w.sound, radius: w.radius, time: clock };
   }
@@ -1133,15 +1143,15 @@ var Weapons = (function () {
   function viewYaw(ctx) { return Math.atan2(-ctx.dir.x, -ctx.dir.z); }
   function viewPitch(ctx) { return Math.asin(Math.max(-1, Math.min(1, ctx.dir.y))); }
   // R83: the blade or head met an obstacle: its sound and a mark where it struck. d: the ray's direction
-  function struckObstacle(ob, ctx, d) {
-    Sfx.clang(ob.mat);
+  function struckObstacle(ob, ctx, d, fist) {
+    if (!(fist && Sfx.punch && Sfx.punch('metal'))) Sfx.clang(ob.mat); // 2026-11-27: a fist on a wall, door or prop: the metal punch
     var o = ctx.origin, t = ob.dist - 0.03;
     impact(o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, 0xc8c8c8);
   }
   // R83: forward attacks (stab, overhead, bare): an obstacle along the attack, or null (looked for only on a miss)
-  function forwardStrike(ctx, reach, ups) {
+  function forwardStrike(ctx, reach, ups, fist) {
     var ob = MeleeRules.forwardObstacle(ctx.origin, viewYaw(ctx), viewPitch(ctx), reach, ctx.boxes, ups || CONFIG.melee.obstacleRays);
-    if (ob) struckObstacle(ob, ctx, MeleeRules.dirOf(viewYaw(ctx), viewPitch(ctx) + ob.up * Math.PI / 180));
+    if (ob) struckObstacle(ob, ctx, MeleeRules.dirOf(viewYaw(ctx), viewPitch(ctx) + ob.up * Math.PI / 180), fist);
     return ob;
   }
 
@@ -1662,7 +1672,11 @@ var Weapons = (function () {
     var ready = switchT <= 0 && swing <= 0.3 && !(offU >= 0 && offU < OH.times.away); // the gun fires again once the Shiv is put away
     // 2026-11-16 (Laurent): holding a cigarette (weapon put away, a.leftOnly), F is only ever the left-hand Shiv stab
     var leftOnly = !!a.leftOnly && holstered;
-    var isMelee = mode === 'melee' && !leftOnly;
+    // 2026-11-27 (Laurent): empty hands (no weapon, or the Shiv thrown): F punches, with bare melee's numbers (Fists)
+    var fists = !!(s.thrown && !holstered && fistRigs && CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on);
+    if (fistT >= 0 && (fistT += dt) >= fistTime) fistT = -1;
+    var fistU = fistT >= 0 ? fistT / fistTime : -1;
+    var isMelee = mode === 'melee' && !leftOnly && !fists;
     // R80 for bare melee: an F press in the last bufferWindow s of the cooldown is kept and swings as soon as it's over
     if (!isMelee && a.melee && CONFIG.melee.buffer && meleeCd > 0 && meleeCd <= CONFIG.melee.bufferWindow + 1e-9) bareBuffered = true;
     var bareStart = !isMelee && (a.melee || bareBuffered) && meleeCd <= 0 && w.reloading <= 0 && switchT <= 0;
@@ -1684,25 +1698,41 @@ var Weapons = (function () {
       Stamina.spend(Stamina.cost('bare', null, 'primary'));
       meleeCd = swingTime = Stamina.meleeTime(mc.cooldown); swing = 1; charge = -1; burstLeft = 0;
       // 2026-11-12: a pistol is raised first and the hit lands as it comes down (bash.pistol.hitAt); otherwise at once
+      if (fists) { // a punch: the fist comes up, is drawn back and drives in; the hit lands at fists.hitAt
+        var FC = CONFIG.anim.viewmodel.fists;
+        fistTime = swingTime; fistT = 0; fistU = 0; swing = 0; fistSide = FC.alternate ? 1 - fistSide : 0;
+        bareHit = { t: FC.hitAt * swingTime, slot: cur, fist: true, side: fistSide };
+        bareWhoosh = FC.path[1].u * swingTime; // as the fist leaves the chin
+      } else {
       var BP = CONFIG.anim.viewmodel.bash, kindB = (CONFIG.anim.viewmodel.sprint.kind[s.id] || 'long') === 'pistol' ? BP.pistol : BP.long;
       bareHit = { t: (kindB.hitAt || 0) * swingTime, slot: cur };
       if (bareHit.t > 0) bareWhoosh = bareHit.t * 0.5; else whoosh(mc, null, ctx);
+      }
     }
-    if (bareWhoosh > 0 && (bareWhoosh -= dt) <= 0) whoosh(bareHit && bareHit.off ? bareHit.cfg : CONFIG.melee, null, ctx); // as the gun starts down (or the Shiv stabs)
+    if (bareWhoosh > 0 && (bareWhoosh -= dt) <= 0) whoosh(bareHit && bareHit.off ? bareHit.cfg : CONFIG.melee, null, ctx, !!(bareHit && bareHit.fist)); // as the gun starts down (or the Shiv stabs)
     if (bareHit && bareHit.slot !== cur) bareHit = null; // switched weapon before it landed
     if (bareHit && (bareHit.t -= dt) <= 1e-9) {
-      var offHit = bareHit.off, mc = offHit ? bareHit.cfg : CONFIG.melee; // the off-hand Shiv: its reach, damage, noise
+      var offHit = bareHit.off, fistHit = bareHit.fist ? bareHit : null, mc = offHit ? bareHit.cfg : CONFIG.melee; // the off-hand Shiv: its reach, damage, noise
       bareHit = null;
       var mh = CombatRules.cast(ctx.origin, ctx.dir, mc.reach, ctx.boxes, ctx.targets, CONFIG.melee.hitTolerance), bob = null;
       if (ctx.swing) ctx.swing(ctx.origin, viewYaw(ctx), mc.reach, CONFIG.moths.rules.game.stabArc); // Moth M3: the gun-butt / off-hand Shiv kills the Moths in front (R539)
-      if (mh.target) ctx.onHit(mh.target, mh.part, Stamina.meleeDamage(CombatRules.meleeDamage(mc, mh.part)), 'melee', mc);
-      else bob = forwardStrike(ctx, mc.reach, mc.obstacleRays || CONFIG.melee.obstacleRays);
-      if (offHit && (mh.target || bob)) OffhandShiv.jolt(offRig, mh.target ? 'flesh' : 'hard', offU);
+      // 2026-11-27 (Laurent): a fist plays its own punch (CONFIG.audio.samplePunch): flesh on a creature or a bare Pirate, metal on a
+      // Pirate's plate or helmet or on a wall, door or prop, the whiff on a miss; the usual hit sounds are skipped while it lands
+      var pmat = fistHit && mh.target ? fistMat(mh.target, mh.part) : null;
+      if (mh.target) {
+        if (pmat) Sfx.hushHits(true);
+        try { ctx.onHit(mh.target, mh.part, Stamina.meleeDamage(CombatRules.meleeDamage(mc, mh.part)), 'melee', mc); } finally { if (pmat) Sfx.hushHits(false); }
+        if (pmat && !Sfx.punch(pmat)) { if (mh.part === 'head') Sfx.hitHead('melee'); else Sfx.hitBody('melee'); } // not decoded yet: the old hit
+      }
+      else bob = forwardStrike(ctx, mc.reach, mc.obstacleRays || CONFIG.melee.obstacleRays, !!fistHit);
+      if (fistHit && !mh.target && !bob && !Sfx.punch('whiff')) Sfx.whoosh('bare');
+      if (fistHit && (mh.target || bob)) Fists.jolt(fistRigs, fistHit.side, mh.target ? 'flesh' : 'hard', fistU);
+      else if (offHit && (mh.target || bob)) OffhandShiv.jolt(offRig, mh.target ? 'flesh' : 'hard', offU);
       else if (s.view.userData.va && (mh.target || bob)) ViewAnim.jolt(s.view, mh.target ? 'flesh' : 'hard'); // weight on impact
       // R83: the impact noise only on a hit (an Astropod, a wall, a prop or a door), like the stab
       var bLoud = MeleeRules.impactNoise(null, mh.target ? 1 : 0, bob), bRadius = CONFIG.noise[mc.noise || 'melee'];
       if (bLoud) ctx.onNoise('melee', bRadius);
-      lastImpact = { attack: offHit ? 'offhand.shiv' : 'bare', part: mh.target ? mh.part : null, hits: mh.target ? [mh.target.id] : [], obstacle: bob ? bob.mat : null, noise: bLoud ? bRadius : 0, time: clock };
+      lastImpact = { attack: offHit ? 'offhand.shiv' : fistHit ? 'fist' : 'bare', part: mh.target ? mh.part : null, hits: mh.target ? [mh.target.id] : [], obstacle: bob ? bob.mat : null, noise: bLoud ? bRadius : 0, time: clock };
     }
     if (!isMelee && !bareStart && ready) {
       if (mode === 'auto' || mode === 'stream' || mode === 'cone') {
@@ -1785,6 +1815,8 @@ var Weapons = (function () {
     if (dip > 0) { var up = Math.min(dip, dip * 10 * dt + 0.0005); pitchKick += up; dip -= up; } // a heavy blow dips the view, then it comes back
     swing = Math.max(0, swing - dt / (swingTime || CONFIG.melee.cooldown));
     if (isMelee || offU < 0) OffhandShiv.place(offRig, -1);
+    if (fistRigs) { var fUp = Fists.place(fistRigs, fists ? fistU : -1, fistSide, dt); if (fUp) Hands.updateArms(fUp, camera, 1); }
+    if (fists) return { pitch: pitchKick, yaw: yawKick }; // empty hands: nothing else is drawn
     if (leftOnly && mode === 'melee') { // the Shiv itself is put away: only the left-hand stab is drawn
       if (offU >= 0) { OffhandShiv.place(offRig, offU, dt); Hands.updateArms(offRig.upper, camera, 1); }
       return { pitch: pitchKick, yaw: yawKick };
