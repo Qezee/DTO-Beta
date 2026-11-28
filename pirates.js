@@ -864,11 +864,22 @@ var Pirates = (function () {
     var r = PirateBrain.lowReadyStep(p.lrSt, dt, LG, { eligible: eligible, low: !!(ctx.playerLow && ctx.playerLow()),
       spots: !!(pc && pc.seen) && p.meter >= 1 && p.target === 'player', gaveUp: p.meter <= 0 && LR_BUSY.indexOf(p.mode) < 0 });
     p.lrSpared = r.spared; p.lrHold = r.hold;
+    // 2026-11-28 (Laurent): it shows it: the gun goes down (deep low ready) while it spares you and sees you, and ack.hold s after
+    var AK = LG.ack || {}, pl = ctx.player;
+    p.lrSees = r.spared && dist2(p.x, p.z, pl.x, pl.z) <= P().detect.sightRange && !!seePlayer(p, pl);
+    if (p.lrAckT > 0) p.lrAckT -= dt; if (p.lrStopT > 0) p.lrStopT -= dt;
+    if (p.lrSees) p.lrAckT = Math.max(p.lrAckT || 0, AK.hold || 0);
+    if (!r.spared) p.lrAckT = p.lrStopT = 0;
     if (r.warned) { p.lrWarn = true; var LS = stats.lowReady = stats.lowReady || {}; LS.warned = (LS.warned || 0) + 1; }
     if (r.stoodDown || (r.spared && !was && p.target === 'player')) { // it lets you be: forget you, back to its business
       if (r.stoodDown) { var LS2 = stats.lowReady = stats.lowReady || {}; LS2.stoodDown = (LS2.stoodDown || 0) + 1; }
       p.meter = 0; p.target = null; p.lastSeen = null; p.hunting = false; p.lrWarn = false; PirateBrain.setMode(p, 'wander'); PirateBrain.setGoal(p, null);
+      if (r.stoodDown) { // the acknowledgement: it stops, turns to you, nods, gun down
+        p.lrStopT = AK.stop || 0; p.lrAckT = Math.max(p.lrAckT || 0, AK.hold || 0);
+        p.spotT = 0; p.spotKind = 'nod'; p.spotAt = { x: pl.x, y: Player.eyeHeight(pl) - P().look.chest, z: pl.z };
+      }
     }
+    if (p.lrStopT > 0) { p.gait = 'stand'; p.yaw = faceTo(p, pl.x, pl.z, dt, 4); }
     if (p.lrSt.phase === 'aggro' && r.hold === false && !p.lrAggroCounted) { p.lrAggroCounted = true; var LS3 = stats.lowReady = stats.lowReady || {}; LS3.aggro = (LS3.aggro || 0) + 1; }
     if (p.lrSt.phase !== 'aggro') p.lrAggroCounted = false;
   }
@@ -1783,6 +1794,7 @@ var Pirates = (function () {
       p.spotKind = line.key === 'overThere' && p.leader ? 'point' : /^sup/.test(line.key) ? 'nod' : line.style === 'whisper' ? 'whisper' : 'gun';
     }
     Sfx.from(p, S.range).pirateVoice(line.file, S, p.voiceRate);
+    if (p.lrSpared && /^sup/.test(line.key)) p.lrAckT = Math.max(p.lrAckT || 0, ((CONFIG.trust.lowReady || {}).ack || {}).hold || 0); // 2026-11-28: its "Sup" to you in low ready, gun down
     if (line.style === 'yell' && !/^sup/.test(line.key) && VC.yellHold > 0) p.yellHoldT = Math.max(p.yellHoldT || 0, VC.yellHold); // 2026-11-21 (Laurent): a beat before it shoots
     // R947: a yell is a noise of this Pirate's: Astropods come for it, hostile Pirates hear it (a test copy has no id: no noise)
     if (S.noise > 0 && p.id != null && env.ctx && env.ctx.onNoise) env.ctx.onNoise('pirateYell', S.noise, { x: p.x, z: p.z, spaces: [p.space], pirate: p });
@@ -1882,7 +1894,10 @@ var Pirates = (function () {
       if (p.wantFire && !(p.yellHoldT > 0) && !(p.lrHold && tgt === ctx.player) && Math.abs(angleDiff(want, p.yaw)) < 0.25) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
     }
     // ---- footsteps
-    if (p.moving > 0.2 && !p.model.userData.anim) {
+    // 2026-11-28 (Laurent): the walk animation's plants give the steps; while it does not play (firing, flinching from a hit,
+    // opening a door on the move) the timer steps in, so a moving Pirate is never silent (p.animSteps: set by poseAll)
+    if (p.moving > 0.2 && p.animSteps) p.stepT = C.stepInterval.walk * 0.5; // the first timer step comes half a step after the walk stops
+    else if (p.moving > 0.2) {
       p.stepT -= dt;
       if (p.stepT <= 0) { var cls = T.crouched || p.gait === 'crouch' ? 'crouch' : p.gait === 'sprint' ? 'sprint' : 'walk'; p.stepT = C.stepInterval[cls]; footstep(p, ctx); }
     } else if (p.moving <= 0.2) p.stepT = Math.min(p.stepT, 0.15);
@@ -2157,6 +2172,7 @@ var Pirates = (function () {
     var L = P().look, pl = ctx.player;
     if (p.spotT != null && p.spotT < L.spot.time && p.spotAt) return p.spotAt;
     if (p.mode === 'dead' || p.act || p.smoke || p.climb) return null;
+    if (p.lrSpared && (p.lrStopT > 0 || p.lrSees)) return { x: pl.x, y: Player.eyeHeight(pl) - L.chest, z: pl.z }; // 2026-11-28: acknowledging your low ready
     if (p.target && (p.mode === 'alerted' || (p.meter > 0.05 && p.loseT < 1))) { // fighting it, or still noticing it (not a stale target)
       var a = actorByKey(p.target);
       if (a === pl) return p.loseT < 0.3 || !p.lastSeen ? { x: pl.x, y: Player.eyeHeight(pl) - L.chest, z: pl.z } : { x: p.lastSeen.x, y: Player.eyeHeight(pl) - L.chest, z: p.lastSeen.z };
@@ -2172,6 +2188,7 @@ var Pirates = (function () {
       var m = p.model; m.position.set(p.x, p.y || 0, p.z); m.rotation.y = p.yaw; // F3: p.y off the floor while climbing a shaft
       var T = C.types[p.type];
       var body = m.userData.body; if (body) body.scale.y = 1 - 0.38 * p.crouchAmt - ((C.tactics.coverCrouch || {}).extraSquash || 0) * (p.lowAmt || 0); // 2026-11-19: lower behind cover
+      p.animSteps = false;
       if (m.userData.anim && modelOn()) {
         var cw = T.crouched || p.erratic === 'cower' || coverLow(p), lowNow = coverLow(p); // 2026-11-19: crouched behind cover, not the aim pose
         // 2026-11-20 cover moves (R942, R943): drop into cover, a look only, stand up to fire over low cover
@@ -2195,7 +2212,10 @@ var Pirates = (function () {
           p.glowS = p.flareT != null && p.flareT < LK.glow.flareTime || p.glowS == null ? gl : PirateLook.ease(p.glowS, gl, LK.glow.rate, dt);
           PirateModel.setGlow(m, p.glowS);
         }
-        var ev = PirateAnim.animate(m, st, t, dt, { overLean: st === 'coverPeek' && p.coverLook === 'over' ? p.lookLean || 0 : 0, speed: p.moving, aimPitch: p.aimPitchS, lookYaw: p.lookYawS, spot: spotOn ? { t: p.spotT, kind: p.spotKind } : null, fireRate: C.shooting.fireRate[p.weaponId] || 0.3, progress: prog, cigLift: SmokeRules.pirateHand(p.smoke, CONFIG.smoking.candy && CONFIG.smoking.candy.pirateHand), peekEye: peekEye, lean: lean }) || [];
+        var AKr = ((CONFIG.trust.lowReady || {}).ack || {}).rate || 6; // 2026-11-28: the low-ready acknowledgement, eased
+        p.lrAckK = PirateLook.ease(p.lrAckK || 0, p.lrSpared && p.lrAckT > 0 ? 1 : 0, AKr, dt);
+        p.animSteps = st === 'walk' || st === 'crouchWalk' || st === 'sprint'; // 2026-11-28: else the timer gives its steps (updatePirate)
+        var ev = PirateAnim.animate(m, st, t, dt, { lowAck: p.lrAckK, overLean: st === 'coverPeek' && p.coverLook === 'over' ? p.lookLean || 0 : 0, speed: p.moving, aimPitch: p.aimPitchS, lookYaw: p.lookYawS, spot: spotOn ? { t: p.spotT, kind: p.spotKind } : null, fireRate: C.shooting.fireRate[p.weaponId] || 0.3, progress: prog, cigLift: SmokeRules.pirateHand(p.smoke, CONFIG.smoking.candy && CONFIG.smoking.candy.pirateHand), peekEye: peekEye, lean: lean }) || [];
         if (p.smoke || m.userData.cig) Smoking.pirateView(m, p.mode === 'dead' ? null : p.smoke, dt); // R430: the cigarette at its lips
         ev.forEach(function (e) {
           if (e.type === 'footstep') footstep(p, ctx);
@@ -2281,7 +2301,7 @@ var Pirates = (function () {
   }
   function state() {
     return list.map(function (p) {
-      return { id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, lowReady: p.lrSt ? p.lrSt.phase || 'watch' : null, rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
+      return { id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, lowReady: p.lrSt ? p.lrSt.phase || 'watch' : null, lowAck: +(p.lrAckK || 0).toFixed(2), rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
         target: p.target, goal: p.goal ? { x: +p.goal.x.toFixed(1), z: +p.goal.z.toFixed(1) } : null, squad: p.squad, leader: p.leader, weapon: p.weaponId, mag: p.w.mag, flashlight: p.flashlight,
         loot: InvRules.usedCells(p.inv) + '/' + p.inv.cols * p.inv.rows, items: carried(p).map(function (o) { return o.kind + ':' + (o.weapon || o.family || o.unique || o.item || o.cat); }), act: p.act, wantFire: p.wantFire, hunting: p.hunting, tactic: p.tactic, sub: p.sub, retreat: p.retreat,
         erratic: p.erratic || null, lock: p.lock ? { phase: p.lock.phase, t: +p.lock.t.toFixed(1), door: p.lock.door ? p.lock.door.id : null } : null, entryDoor: p.entryDoor || null, space: p.space,

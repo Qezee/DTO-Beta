@@ -48,7 +48,7 @@ var InvUI = (function () {
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
     // R1033 B, R1035 (2026-11-21): double-click any item on this screen (stash, grids, slots, an open case) opens its Dossier
-    // (dossier.js). The HUB shop's INVENTORY tab catches double-clicks first (it sells), so no Dossier there.
+    // (dossier.js). The HUB shop's INVENTORY tab catches clicks first (hub.js invGrab: same controls, Ctrl-click sells).
     // A press re-renders the grids (the item is picked up and put back), so the browser's own dblclick never reaches the item:
     // two left presses on the same item within CONFIG.inventory.dossier.dblTime s and a few px count instead. The second press
     // does not start a drag.

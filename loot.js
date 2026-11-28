@@ -3,6 +3,7 @@
 // amber = not fully searched yet, dim = searched.
 var Loot = (function () {
   var scene, boxes = [], lampOn, lampOff, drops = [], corpseN = 0;
+  var boosts = []; // 2026-11-28: the active quests' shelfBoost entries (set by game.js before reset, LootRules.shelfBoost)
   var sure = []; // 2026-11-28: placed loot keys never emptied this run (the active quests' raid.sureLoot, set by game.js before reset)
 
   function init(sc) {
@@ -45,7 +46,8 @@ var Loot = (function () {
       // 2026-11-23 (Laurent): Free loot holding a quest item ('quest:<id>', BluuPrints "Quest Item" + number) stays empty here; QuestRaid.start
       // puts the item on this spot only while its quest is active (Loot.placeFree). Its spot is kept for it (b.spot), so no loose loot lands there.
       if (b.floor && !b.rack && /^quest:/.test(b.def.loot || '')) { b.items = []; b.spot = ts ? { x: ts.x, z: ts.z, y: ts.y } : { x: b.def.x, z: b.def.z, y: sy == null ? 0 : sy }; b.revealed = 0; return; }
-      b.items = LootRules.roll(L, pool, b.def.sector || 'common', rand || Math.random, CONFIG.meds, CONFIG.weapons, b.def.loot); // def.loot: chosen in BluuPrints (2026-11-16)
+      var bo = b.def.loot ? null : LootRules.shelfBoost(L, boosts, pool, b.def.sector || 'common', rand || Math.random, CONFIG.meds, CONFIG.weapons); // 2026-11-28: a quest's shelf boost
+      b.items = bo ? [bo] : LootRules.roll(L, pool, b.def.sector || 'common', rand || Math.random, CONFIG.meds, CONFIG.weapons, b.def.loot); // def.loot: chosen in BluuPrints (2026-11-16)
       // 2026-11-23 (Laurent): every container but Safes, Stashes and Vaultboxes (CONFIG.loot.emptyExcept) is empty one run in three
       // (CONFIG.loot.emptyChance), Free loot included. Quest items (handled above) and keys, rolled or placed by hand, are never emptied
       if (L.emptyChance && (L.emptyExcept || []).indexOf(b.def.type || 'locker') < 0 && !b.corpse && !b.def.keyItem && !/^(key|quest)/.test(b.def.loot || '') && sure.indexOf(b.def.loot) < 0 && (rand || Math.random)() < L.emptyChance) b.items = [];
@@ -127,7 +129,8 @@ var Loot = (function () {
           var a = -len / 2 + S.inset + (i + 0.5) * (len - 2 * S.inset) / n, x = alongX ? cx + a : cx, z = alongX ? cz : cz + a;
           if (drops.some(function (d) { return Math.abs(d.y - y) < 0.05 && Math.hypot(d.x - x, d.z - z) < S.spacing * 0.6; })) continue;
           if (busy.some(function (q) { return Math.abs(q.y - y) < 0.05 && Math.hypot(q.x - x, q.z - z) < q.r; })) continue;
-          LootRules.roll(L, 'shelfLoot', sector, rand, CONFIG.meds, CONFIG.weapons).forEach(function (it) { drop(it, x, z, { y: y }); });
+          var bo = LootRules.shelfBoost(L, boosts, 'shelfLoot', sector, rand, CONFIG.meds, CONFIG.weapons); // 2026-11-28: a quest's shelf boost
+          (bo ? [bo] : LootRules.roll(L, 'shelfLoot', sector, rand, CONFIG.meds, CONFIG.weapons)).forEach(function (it) { drop(it, x, z, { y: y }); });
         }
       });
     });
@@ -311,7 +314,7 @@ var Loot = (function () {
   }
   function pick(d) { var i = drops.indexOf(d); if (i < 0) return false; drops.splice(i, 1); scene.remove(d.mesh); return true; }
 
-  return { setSure: function (l) { sure = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
+  return { setSure: function (l) { sure = l || []; }, setBoosts: function (l) { boosts = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
     init: init, reset: reset, addCorpse: addCorpse, glowObj: glowObj, removeBox: removeBox, removeItem: removeItem, markOpened: markOpened, target: target, update: update, take: take, put: put, info: info, searched: searched,
     all: function () { return boxes; }, byId: function (id) { return boxes.filter(function (b) { return b.def.id === id; })[0]; } };
 })();

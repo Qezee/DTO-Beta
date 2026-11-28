@@ -115,7 +115,12 @@ var PirateAnim = (function () {
     spot: { time: 0.6, in: 0.12, out: 0.25, torso: 0.6,
             sink: { thigh: -0.38, knee: 0.7, hips: 0.12, spine: 0.12 },
             point: { arm: -1.48, side: -0.05, turn: 0.45, fore: -0.06 },
-            nod: { amount: 0.28, time: 0.45 } }
+            nod: { amount: 0.28, time: 0.45 } },
+    // 2026-11-28 (Laurent): a Mercenary acknowledging your low ready (opts.lowAck 0..1, the low-ready standoff, CONFIG.trust.lowReady):
+    // its gun goes deeper than the usual carry, muzzle at the floor, so you see it worked. two: a long gun pulled in, muzzle down
+    // past the carry; one: a pistol held low in front, muzzle at the floor (spine space, rad). Played over idle and walk. [CLAUDE]
+    ackLow: { two: { hand: [-0.1, 0.05, 0.16], pitch: -1.05, yaw: 0.3, roll: 0.1 },
+              one: { hand: [-0.14, -0.02, 0.22], pole: [-0.6, -1, -0.2], pitch: -1.25, yaw: 0.15, roll: 0.15 } }
   };
   var SPOT_STATES = /^(idle|walk|crouchWalk|crouchIdle|sprint|aim|fire|coverDuck|coverPeek|coverRise)$/; // where a spot reaction may play
   var STATES = ['idle', 'walk', 'crouchWalk', 'crouchIdle', 'sprint', 'aim', 'fire', 'openDoor', 'cutDoor', 'pryDoor', 'loot', 'hit', 'dead', 'melee', 'coverDuck', 'coverPeek', 'coverRise'];
@@ -569,6 +574,20 @@ var PirateAnim = (function () {
     return out;
   }
 
+  // 2026-11-28 (Laurent): the low-ready acknowledgement on top of the shown pose (arms and gun only), k 0..1
+  var ACK_STATES = /^(idle|walk|crouchWalk|crouchIdle)$/;
+  function ackLayer(model, a, state, shown, o, k) {
+    if (!(k > 0.001) || !ACK_STATES.test(state)) return shown;
+    var u = model.userData, lampOn = !!u.lamp && u.lampMount === 'hand', K = DEFAULTS.ackLow, q = a.ackQ || (a.ackQ = zero());
+    KEYS.forEach(function (key) { q[key] = 0; });
+    stance(q); holdCarry(q, o, u, lampOn);
+    if (twoHanded(u)) { var T2 = K.two; reachR(q, 1, T2.hand, DEFAULTS.hold.lowReady.pole); q.gunPitch = T2.pitch; q.gunYaw = T2.yaw; q.gunRoll = T2.roll; }
+    else { var T1 = K.one; reachR(q, 1, T1.hand, T1.pole); q.gunPitch = T1.pitch; q.gunYaw = T1.yaw; q.gunRoll = T1.roll; }
+    var out = a.ackShow || (a.ackShow = zero());
+    KEYS.forEach(function (key) { out[key] = ARM_KEY.test(key) && !/^lamp/.test(key) ? shown[key] + (q[key] - shown[key]) * k : shown[key]; });
+    return out;
+  }
+
   function animate(model, state, t, dt, opts) {
     var D = DEFAULTS, u = model.userData;
     if (!u || !u.parts) return [];
@@ -625,7 +644,7 @@ var PirateAnim = (function () {
     var k = 1 - Math.exp(-rate * dt), cur = a.pose;
     if (a.fresh !== false) { a.fresh = false; KEYS.forEach(function (key) { cur[key] = p[key]; }); }
     else KEYS.forEach(function (key) { cur[key] += (p[key] - cur[key]) * k; });
-    var shown = spotLayer(model, a, state, cur, p, o, opts.spot, t);
+    var shown = ackLayer(model, a, state, spotLayer(model, a, state, cur, p, o, opts.spot, t), o, opts.lowAck); // 2026-11-28: the low-ready acknowledgement
     apply(model, a, shown, o);
     if (state === 'dead') {
       if (a.deadLift !== null) { u.parts.hips.position.y += a.deadLift; model.updateMatrixWorld(true); }

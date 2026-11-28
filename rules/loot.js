@@ -254,6 +254,18 @@ var LootRules = (function () {
     return foundCount(L, pickItem(L, (d.cat || r.cat) + ':' + d.id, null, rand), rand);
   }
 
+  // 2026-11-28 (Laurent: "While the A Poor Sick Child quest is active, increase the chances to find the Antibiotic Pill Bottle to 5% on
+  // medical sector's shelves"): the active quests' shelfBoost entries [{ item, sector, chance }]. Each Shelf loot roll in that Sector is
+  // that item at chance, else the usual roll (which can still give it). Returns the item, or null.
+  function shelfBoost(L, boosts, pool, sector, rand, M, W) {
+    if (pool !== 'shelfLoot') return null;
+    for (var i = 0; i < (boosts || []).length; i++) {
+      var b = boosts[i]; if (b.sector && b.sector !== sector) continue;
+      if (rand() < b.chance) { var it = entryItem(L, b.item, rand, M, W); if (it) return foundCount(L, it, rand); }
+    }
+    return null;
+  }
+
   // Pirate Stash spawns (2026-11-12): of the stash spots a level places, only a share between stashKeep[0] and [1] exists each time the level
   // loads, chosen at random; at least one when any is placed. Returns the spots kept.
   function keepStashes(L, spots, rand) {
@@ -348,6 +360,6 @@ var LootRules = (function () {
   function medKinds(M, rarity) { var m = (M || {})[rarity] || {}; return Object.keys(m).filter(function (k) { return m[k] && typeof m[k] === 'object' && !Array.isArray(m[k]); }); }
   function medItem(M, rarity, which) { var m = M[rarity]; return { uid: ++uid, cat: 'med', kind: 'med', rarity: rarity, med: which, w: m.grid[0], h: m.grid[1], rot: false, x: -1, y: -1 }; }
 
-  return { lucky: lucky, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, cellPct: cellPct, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
+  return { lucky: lucky, shelfBoost: shelfBoost, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, cellPct: cellPct, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
     newUid: function () { return ++uid; } }; // HUB H3: a fresh uid for items loaded from a save (SaveRules.relabel)
 })();

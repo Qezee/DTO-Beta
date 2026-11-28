@@ -279,7 +279,7 @@
     });
     document.addEventListener('pointerlockchange', function () {
       if (!document.pointerLockElement && state === 'playing' && !debugOpen && !noLock && !invOpen) pause();
-      if (!document.pointerLockElement && state === 'walk' && !debugOpen && !noLock && !invOpen && !walkNoMenu) walkPause(); // walkable HUB: Esc = the settings (pause) screen (2026-11-26, Laurent; was the HUB menu)
+      if (!document.pointerLockElement && state === 'walk' && !debugOpen && !noLock && !invOpen && !walkNoMenu && performance.now() - walkStartAt > 600) walkPause(); // walkable HUB: Esc = the settings (pause) screen (2026-11-26, Laurent; was the HUB menu)
     });
     renderer.domElement.addEventListener('click', function () {
       if ((state === 'playing' || state === 'walk') && !document.pointerLockElement && !noLock && !invOpen) lock();
@@ -540,6 +540,8 @@
     // 2026-11-28 (Laurent: "Make the Jar of Soil spawn 100% of the time while the An Important Document quest is active"): an active
     // quest's raid.sureLoot keys are never emptied on their placed Free loot spots (CONFIG.loot.emptyChance)
     Loot.setSure(hubSave && window.QuestRules ? QuestRules.activeOn(CONFIG.hub.quests.list, hubSave).reduce(function (a, d) { return a.concat((d.raid && d.raid.sureLoot) || []); }, []) : []);
+    // 2026-11-28 (Laurent): an active quest's shelfBoost entries raise one item's chance on a Sector's shelves (A Poor Sick Child)
+    Loot.setBoosts(hubSave && window.QuestRules ? QuestRules.activeOn(CONFIG.hub.quests.list, hubSave).reduce(function (a, d) { return a.concat(d.shelfBoost || []); }, []) : []);
     Loot.reset(opts && opts.rand ? opts.rand : Math.random);
     Pickups.reset(); // 2026-11-19: the map's ammo spots as loose ammo items on the floor (after Loot.reset, which clears the floor)
     held = null; HeldView.hide(); Weapons.holster(false); // a held item is lost with the run
@@ -1845,7 +1847,7 @@
   // ---- 2026-11-22 walkable HUB (hub-walk-plan.md, R1176 to R1187): the ship you walk between raids ----
   // state 'walk': walk, sprint, jump, no weapons, no threats (R962, R966); F talks to a trader, opens the stash locker or the Raid
   // terminal (R1182); Tab the HUB menu's Stash tab (2026-11-26), Tab again back; Esc (or Start) the HUB menu, whose BACK TO THE SHIP button comes back here.
-  var walkNoMenu = false, walkBack = false, walkPromptEl = null; // walkBack: left for the menu, so coming back keeps your spot
+  var walkNoMenu = false, walkBack = false, walkPromptEl = null, walkStartAt = 0; // walkBack: left for the menu, so coming back keeps your spot
   function walkPrompt(text) {
     if (!walkPromptEl) { walkPromptEl = document.createElement('div'); walkPromptEl.id = 'walkPrompt'; document.body.appendChild(walkPromptEl); }
     walkPromptEl.textContent = text || ''; walkPromptEl.classList.toggle('on', !!text && state === 'walk' && !invOpen && document.getElementById('hub').classList.contains('hidden')); // 2026-11-26: never over the HUB menu
@@ -1865,7 +1867,7 @@
     if (state === 'hub') closeStash();
     closeInv(true); InvUI.hide();
     Save.setLive(true); Save.view('walk');
-    state = 'walk'; hubStash = null; walkNoMenu = false; walkBack = false;
+    state = 'walk'; hubStash = null; walkNoMenu = false; walkBack = false; walkStartAt = performance.now(); // 2026-11-28 (Laurent): the Esc that closed a HUB menu also drops the new mouse lock; that is not a call for the settings screen
     HealthRules.reset(player); player.using = null; held = null; HeldView.hide();
     armour = null; setArmour(applyLoadout(sv.loadout, false));
     sv.loadout = stripMarks(snapshotLoadout()); Save.write();
