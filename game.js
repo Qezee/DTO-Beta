@@ -2145,9 +2145,11 @@
     if (!v.portal) { Look.setPortal(null); return; }
     var other = LevelGraph.floorOf(LEVEL, v.x + v.portal.dx);
     if (!clipPlane) clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-    // keep 'above': only what is over the upper floor (y > -2 cm); 'below': only what is under it (y < H + 2 cm)
+    // keep 'above': only what is over the upper floor (y > -2 cm); 'below': only what is under it (y < H - 2 cm)
+    // 2026-11-27 (Laurent: "textures on catwalks on Asclepius are broken"): was H + 2 cm, which kept the lower room's ceiling top
+    // (at H, the upper floor's own height): it fought the upper floor and its lamp panels showed on the Server Mezzanine's floor
     if (v.portal.keep === 'above') clipPlane.set(new THREE.Vector3(0, 1, 0), 0.02 - v.portal.at);
-    else clipPlane.set(new THREE.Vector3(0, -1, 0), v.portal.at + 0.02);
+    else clipPlane.set(new THREE.Vector3(0, -1, 0), v.portal.at - 0.02);
     Look.setPortal({ dx: v.portal.dx, dy: v.portal.dy, plane: clipPlane, show: floorGroups[other], hide: floorGroups[mine] });
   }
   // 2026-11-18 (Laurent: frame dips in the Ring Station's bottom-floor corridors): the other floor seen through a hole is a second
