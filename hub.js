@@ -299,7 +299,7 @@ var Hub = (function () {
     if (it.kind === 'key') return it.unique || 'Level ' + (it.level || 1) + ' key';
     return it.name || '???';
   }
-  function countOf(it) { return (it.kind === 'ammo' || it.stack) && it.count > 1 ? it.count : 0; }
+  function countOf(it) { return LootRules.cellPct(CONFIG.loot, it) !== null ? 0 : (it.kind === 'ammo' || it.stack) && it.count > 1 ? it.count : 0; } // 2026-11-28: a Fuel Cell or Plasma Charge shows its percentage on the tile, no xN
   function make(key) { return LootRules.pickItem(CONFIG.loot, key, null, Math.random, CONFIG.meds, CONFIG.weapons); }
   // STOCK (STOCKroom S2, 2026-11-20): the trader's shelf in the save (HubRules.shelf), one tile per row, packed shop.cols wide.
   // A rolled row shows one sample item (kept per key so tiles don't change between draws) with its copies in the corner (x2,

@@ -76,9 +76,11 @@ var InvUI = (function () {
     });
   }
 
+  function cellPct(it) { return LootRules.cellPct(CONFIG.loot, it, CONFIG.look.flashlight.battery.item); }
   function medCfg(it) { return CONFIG.meds[it.rarity][it.med]; }
   // 2026-11-22 (Laurent): no names or item types on the tiles (inventory, loot, stash): only a stack or ammo count. The name is in the Dossier.
   function label(it) {
+    var pc = cellPct(it); if (pc !== null) return '<b class="stk">' + pc + '%</b>'; // 2026-11-28 (Laurent): Fuel Cells, Plasma Charges, Batteries as a percentage
     if ((it.kind === 'ammo' || (it.kind === 'loot' && it.stack)) && it.count > 1) return '<b class="stk">' + it.count + '</b>'; // 2026-11-27 (Laurent): a badge, bigger (style.css .item b.stk)
     if (typeof KeycardRules !== 'undefined' && KeycardRules.wears(it, CONFIG.loot.containers.stash.needsKey)) return '<b class="stk">' + KeycardRules.usesLeft(CONFIG.keycards, it, CONFIG.loot.containers.stash.needsKey) + '</b>'; // 2026-11-28: a keycard's uses left
     return '';
@@ -114,6 +116,7 @@ var InvUI = (function () {
   function overHead(e) { for (var z in HEADZ) if (headZ(z) && (z !== 'mask' || maskShown()) && overEl($(HEADZ[z].el), e)) return z; return null; }
   function title(it) {
     var r = ((CONFIG.loot.rarityLabel || {})[it.rarity] || it.rarity).toUpperCase(); // R1252: keys read "KEY"
+    if (it.kind === 'ammo' && cellPct(it) !== null) return LootRules.ammoName(CONFIG.loot, it) + ', ' + cellPct(it) + '% full (' + it.count + ' units, does not stack)'; // 2026-11-28
     if (it.kind === 'ammo') return it.count + ' ' + LootRules.ammoName(CONFIG.loot, it) + ' (' + (it.single ? 'does not stack' : 'stack up to ' + CONFIG.loot.stackLimit[it.family]) + ')';
     if (it.kind === 'med') {
       var m = medCfg(it);

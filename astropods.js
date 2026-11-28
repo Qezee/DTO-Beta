@@ -1040,7 +1040,7 @@ var Astropods = (function () {
   function animPod(p, state, dt) {
     var NM = newModel();
     if (!NM) { Astropod.animate(p.model, p.t, (CONFIG.anim.astropod.states || {})[state] || 'still', dt); return; }
-    var opts = { feel: NM.feel, size: p.body, floorY: CONFIG.astropods.model.floorY }; // R182: feet never go under the ship's floor
+    var opts = { feel: NM.feel, size: p.body, floorY: CONFIG.astropods.model.floorY + LevelGraph.floorAt(LEVEL, p.x, p.z) }; // R182: feet never go under the ship's floor; 2026-11-28 (Laurent: legs missing on lowered floors): a sunk room's floor, not 0 m
     if (p.transT > 0 && p.surf !== 'air') opts.transition = { progress: 1 - p.transT / p.transDur, kind: 'concave' };
     if (state === 'drop') opts.airborne = { progress: p.fallFrom > p.fallTo ? clamp((p.fallFrom - p.y) / (p.fallFrom - p.fallTo), 0, 1) : 1 };
     if (p.snapNext) { AstropodAnim.trigger(p.model, 'click'); p.snapNext = false; }

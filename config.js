@@ -2876,7 +2876,7 @@ var CONFIG = {
       upgrade: [
         { id: 'bolts',         name: 'Bolts',                rarity: 'common',   grid: [1, 1], stack: 10, found: [1, 4] }, // Laurent: held one by one, one stack of up to 10 per cell; 2026-11-23 (Laurent): found in containers as a random stack of 1 to 4 (LootRules.foundCount); also: also the currency, kept at 10 (Laurent: prices stay very low, revisit if it is a problem; CONFIG.hub.currency.stack)
         { id: 'metalPlates',   name: 'Metal Plates',         rarity: 'common',   grid: [2, 2] },
-        { id: 'batteries',     name: 'Batteries',            rarity: 'common',   grid: [1, 1] }, // Laurent: found one at a time; 2026-11-22 (Laurent): they never stack (each keeps its own charge, it.charge, told only inside a light)
+        { id: 'batteries',     name: 'Batteries',            rarity: 'common',   grid: [1, 1] }, // Laurent: found one at a time; 2026-11-22 (Laurent): they never stack (each keeps its own charge, it.charge; 2026-11-28: shown as a percentage on its tile)
         { id: 'wires',         name: 'Wires',                rarity: 'uncommon', grid: [1, 1] },
         { id: 'pipe',          name: 'Pipe',                 rarity: 'uncommon', grid: [3, 1] },
         { id: 'electricPanel', name: 'Small Electric Panel', rarity: 'rare',     grid: [1, 1] },
@@ -7297,6 +7297,7 @@ var CONFIG = {
     }
   },
   containerModels: {
+    lazyModel: true, // 2026-11-28 memory (Asclepius stutter) [CLAUDE]: a shut container lets its jointed model go once its still copy is made and builds it again (a copy of its shape's model) the first time it moves; false = every container keeps its model (models/container-look.js)
     share: true, // 2026-11-26 load time [CLAUDE]: containers of one type, look and size copy one model built once (models/container-look.js, ModelCopy; each keeps its own material copies, lights and still). false = each built part by part, as before
     // Laurent's picks (2026-11-13, R340, R341): Crew cabinet, Slate locker, Overflowing bin, Keypad strongbox, Terminal, Scrap footlocker,
     // Footlocker, Transit case, Armoured cargo box. '0' = the old look (grey box for the new types, textured box for locker, crate, bigBox).

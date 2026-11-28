@@ -903,7 +903,7 @@ var ContainerLook = (function () {
     }
     var parts = model.userData.parts;
     group.add(model);
-    var more = spec.extra ? spec.extra(parts, model) || {} : {};
+    var more = spec.extra ? spec.extra(parts, model) || {} : {}, extraDarks = more.dark ? [more.dark] : [];
     // each container gets its own copies of the materials (the textures stay shared) so one can go dark alone. 2026-11-19: one
     // copy per material of the model, not per part (parts that shared a material still do), so the still copy below can merge them
     var mats = [], copies = {};
@@ -920,7 +920,7 @@ var ContainerLook = (function () {
     function dark(on) {
       isDark = !!on;
       mats.forEach(function (o) { o.m.color.copy(o.c); if (on) o.m.color.multiplyScalar(dk); });
-      if (more.dark) more.dark(on);
+      extraDarks.forEach(function (f) { f(on); }); // the first build's extras (in the still copies) and a rebuilt model's own
     }
     var openMax = CM().openMax == null ? 1 : CM().openMax;
     // 2026-11-19 (Laurent R887 A: "merge containers"): a container drawn part by part cost a draw call per part and material (a
@@ -946,12 +946,34 @@ var ContainerLook = (function () {
       return (stills[key] = st);
     }
     function set(a) {
+      if (!model) { if (a <= 0) { setStill('shut'); return; } materialise(); }
       spec.set(parts, a * openMax); // fully opened stops at openMax of the motion (Laurent, 2026-11-13)
       if (!useStill) return;
       var key = a <= 0 ? 'shut' : a >= 1 ? 'open' : null;
       if (key) stillFor(key);
       curKey = key; model.visible = !key;
       Object.keys(stills).forEach(function (k) { stills[k].visible = k === key && !(held && k === 'shut'); });
+    }
+    function setStill(key) { curKey = key; Object.keys(stills).forEach(function (k) { stills[k].visible = k === key && !(held && k === 'shut'); }); }
+    // 2026-11-28 memory (Asclepius stutter, Laurent: "Containers on demand"): a shut container is drawn by its still copy or its
+    // room's batch, never by its jointed model, so the model is let go once the shut copy is made and built again (a copy of the
+    // shape's model, this container's own material copies swapped in, its extras made again) the first time it moves. About
+    // 1,900 models on Asclepius, roughly 2.5 million fewer live objects for the garbage collector. CONFIG.containerModels.lazyModel.
+    function materialise() {
+      var tpl = ck ? built.get(ck) : null;
+      model = ModelCopy.clone(tpl.model); parts = model.userData.parts; group.add(model);
+      var m2 = spec.extra ? spec.extra(parts, model) || {} : {};
+      model.traverse(function (m) {
+        if (!m.isMesh) return;
+        m.castShadow = true; m.receiveShadow = true;
+        if (m.material.isMeshBasicMaterial) return;
+        var src = m.material, cp = copies[src.uuid];
+        if (!cp) { cp = copies[src.uuid] = src.clone(); cp.userData.batchKey = src.uuid; mats.push({ m: cp, c: cp.color.clone() }); if (isDark) cp.color.multiplyScalar(dk); }
+        m.material = cp;
+      });
+      if (m2.dark) { extraDarks.push(m2.dark); if (isDark) m2.dark(true); }
+      model.visible = false;
+      if (window.AimGlow && AimGlow.refresh && AimGlow.target() === group) AimGlow.refresh(); // the glow's shells go on the new parts too
     }
     set(0);
     // The search lamp's spot (in the group's space; 2026-11-13: never on a part that moves). A lid model gives spec.lamp = [x, y]:
@@ -964,7 +986,8 @@ var ContainerLook = (function () {
     // ContainerBatch (container-batch.js, 2026-11-19): a shut, still, unsearched container can be drawn in its room's batch;
     // hold(true) then hides its own shut copy (it shows again on hold(false), or as soon as it opens: the parts move)
     function hold(on) { held = !!on; if (stills.shut) stills.shut.visible = curKey === 'shut' && !held; }
-    return { group: group, set: set, dark: dark, model: model, option: opt, lamp: lamp, hold: hold,
+    if (useStill && CM().lazyModel !== false && ck && built.get(ck) && stills.shut) { group.remove(model); model = null; parts = null; }
+    return { group: group, set: set, dark: dark, get model() { return model; }, option: opt, lamp: lamp, hold: hold,
       stillShut: function () { return useStill && curKey === 'shut' ? stills.shut || null : null; }, isDark: function () { return isDark; } };
   }
   // The look type ContainerLook draws for a container type in the game, or null when world.js draws it (the original three, until picked)

@@ -305,6 +305,15 @@ var LootRules = (function () {
   function ammoKinds(family) { var K = typeof CONFIG !== 'undefined' && CONFIG.ammoKinds; return K && K[family] || null; }
   // 2026-11-21 (Plasma Charge kinds): the units one cell of this kind holds (CONFIG.ammoKinds[type][kind].cell); 0 = the type's own size
   function kindCell(L, family, variant) { var ks = ammoKinds(family), k = variant && ks && ks[variant]; return L.cellSize && L.cellSize[family] && k && k.cell ? k.cell : 0; }
+  // 2026-11-28 (Laurent): Fuel Cells, Plasma Charges and Batteries show what is in them as a percentage. A cell: its units over what one
+  // cell of its kind holds (cellSize, or the kind's own cell); a Batteries item (id batId): its charge (undefined = full). null: not one of those
+  function cellPct(L, it, batId) {
+    if (!it) return null;
+    if (batId && it.item === batId) return Math.round(Math.max(0, Math.min(1, it.charge === undefined ? 1 : it.charge)) * 100);
+    if (it.kind !== 'ammo' || !(L.cellSize && L.cellSize[it.family])) return null;
+    var cap = kindCell(L, it.family, it.variant) || L.cellSize[it.family];
+    return Math.round(Math.max(0, it.count || 0) / cap * 100);
+  }
   function ammoItem(L, family, count, variant) {
     var it = { uid: ++uid, cat: 'ammo', kind: 'ammo', rarity: 'common', family: family, count: count, w: 1, h: 1, rot: false, x: -1, y: -1, single: !!(L.cellSize && L.cellSize[family]) }; // single: never stacks
     var ks = ammoKinds(family);
@@ -339,6 +348,6 @@ var LootRules = (function () {
   function medKinds(M, rarity) { var m = (M || {})[rarity] || {}; return Object.keys(m).filter(function (k) { return m[k] && typeof m[k] === 'object' && !Array.isArray(m[k]); }); }
   function medItem(M, rarity, which) { var m = M[rarity]; return { uid: ++uid, cat: 'med', kind: 'med', rarity: rarity, med: which, w: m.grid[0], h: m.grid[1], rot: false, x: -1, y: -1 }; }
 
-  return { lucky: lucky, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
+  return { lucky: lucky, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, cellPct: cellPct, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
     newUid: function () { return ++uid; } }; // HUB H3: a fresh uid for items loaded from a save (SaveRules.relabel)
 })();

@@ -86,5 +86,7 @@ var AimGlow = (function () {
     return stand;
   }
 
-  return { set: set, box: box, target: function () { return current; }, shells: function () { return shells.length; } };
+  // 2026-11-28: the glowing object gained meshes (a container's model built on its first move): shells over them all again
+  function refresh() { var c = current; if (!c) return; clear(); wrap(c); current = c; }
+  return { set: set, box: box, refresh: refresh, target: function () { return current; }, shells: function () { return shells.length; } };
 })();

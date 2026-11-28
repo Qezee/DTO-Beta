@@ -1176,7 +1176,7 @@
   // ---- 2026-11-22 (Laurent): batteries sit in lights. A light's charge: 0..1 a battery with that much left, -1 no battery.
   // at (where the light lives): { gear: true } the FLASHLIGHT slot (Look runs it), { slot: i } the gun in hand i (attach.lightCharge),
   // { weapon: item } a gun in a grid, { item: light } a light item anywhere. A Batteries item carries its own charge (it.charge,
-  // undefined = full); it is told only in the Dossier of the light it sits in. Batteries never stack (Laurent).
+  // undefined = full); its charge shows on its tile and in its Dossier (2026-11-28). Batteries never stack (Laurent).
   function lightCharge(at) {
     if (!at) return null;
     if (at.gear) return gear ? (gear.charge < 0 ? -1 : Look.charge().charge) : null;

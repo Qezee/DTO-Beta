@@ -10,6 +10,10 @@
 // face()) merge when every setting that changes the look is the same (same texture, colour, emissive, flags).
 var StaticBatch = (function () {
   var canon = {};
+  // 2026-11-28 memory (Asclepius stutter, garbage-collector pauses): the upload callback that drops the page's copy is one shared
+  // function. Made inside join / joinParts it kept their whole scope alive for as long as the merged mesh lived (three.js keeps
+  // the attribute in its vertex-array cache): every source geometry, its matrix and the part list, about 150 MB on Asclepius.
+  function dropArray() { this.array = null; }
   function matKey(m) {
     if (m.hasOwnProperty('onBeforeCompile') || !(m.isMeshBasicMaterial || m.isMeshLambertMaterial)) return m.uuid;
     return [m.type, m.map ? m.map.uuid : '-', m.color.getHexString(), m.emissive ? m.emissive.getHexString() : '-',
@@ -46,7 +50,7 @@ var StaticBatch = (function () {
       var attr = new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized);
       // 2026-11-23 (Asclepius crash): the browser tab ran out of memory. The merged arrays stayed in the page after going
       // to the graphics card (about 775 MB on Asclepius). Drop the page's copy once uploaded; bounds are already computed below.
-      if (free) attr.onUpload(function () { this.array = null; }); // only map-wide batches: container-batch and still groups clone theirs again later
+      if (free) attr.onUpload(dropArray); // only map-wide batches: container-batch and still groups clone theirs again later
       out.setAttribute(n, attr);
     });
     out.computeBoundingSphere(); out.computeBoundingBox();
@@ -98,7 +102,7 @@ var StaticBatch = (function () {
       }
       for (i = 0; i < parts.length; i++) if (parts[i].g) parts[i].g.dispose();
       var attr = new THREE.BufferAttribute(arr, S, a0.normalized);
-      attr.onUpload(function () { this.array = null; }); // as join(geos, true): the page's copy dropped once on the graphics card (2026-11-23 Asclepius memory)
+      attr.onUpload(dropArray); // as join(geos, true): the page's copy dropped once on the graphics card (2026-11-23 Asclepius memory)
       out.setAttribute(n, attr);
     });
     out.computeBoundingSphere(); out.computeBoundingBox();

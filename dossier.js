@@ -40,10 +40,11 @@ var Dossier = (function () {
   // ---- stats: [label, value text, bar 0..1 or null] ----
   function stats(it, cx) {
     var s = [], L = CONFIG.loot;
-    if (isBattery(it)) { // 2026-11-22 (Laurent): a battery's charge is told only inside a light
+    if (isBattery(it)) { // 2026-11-22 (Laurent): a battery's charge inside a light; 2026-11-28: a loose one shows its own
       var bc = cx && cx.inLight ? chargeOf(cx.inLight) : null;
       if (bc != null && bc >= 0) s.push(['Charge', Math.round(bc * 100) + '%', bc]);
       else if (cx && cx.inLight) s.push(['Charge', 'taken out', null]);
+      else if (!(cx && cx.inLight)) { var bp = LootRules.cellPct(L, it, it.item); s.push(['Charge', bp + '%', bp / 100]); } // 2026-11-28 (Laurent): a loose battery shows its own charge
     }
     if (it.kind === 'med') {
       var m = CONFIG.meds[it.rarity][it.med] || {};
@@ -71,7 +72,7 @@ var Dossier = (function () {
       if (kd && kd.pen === 0) s.push(['Penetration', 'none', 0]);
       if (kd && kd.pellets) s.push(['Pellets', kd.pellets, null]);
       if (it._loaded) s.push(['Loaded', it._loaded, null]); // a part of a weapon's Dossier: what is in the magazine
-      else if (it.single) s.push(['Units', it.count, null]);
+      else if (it.single) { var cp = LootRules.cellPct(L, it); s.push(['Charge', cp + '% (' + it.count + ' units)', cp / 100]); } // 2026-11-28 (Laurent): a percentage
       else s.push(['In stack', it.count + ' / ' + L.stackLimit[it.family], it.count / L.stackLimit[it.family]]);
     } else if (it.kind === 'key') {
       if (it.unique && it.unique === L.containers.stash.needsKey) { s.push(['Opens', L.containers.stash.name, null]); s.push(['Open time', L.containers.stash.openTime + ' s', null]); }
