@@ -133,8 +133,9 @@ var Astropods = (function () {
     });
     var marker = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), markerMats.wander);
     marker.visible = showStates; scene.add(marker);
+    var mgHp = MG && C.mangler && C.mangler.hpMul ? C.mangler.hpMul : 1;
     var p = {
-      id: nextId++, x: x, z: z, heading: heading, hp: PodSize.maxHp(C.maxHp, size, S), maxHp: PodSize.maxHp(C.maxHp, size, S),
+      id: nextId++, x: x, z: z, heading: heading, hp: PodSize.maxHp(C.maxHp, size, S) * mgHp, maxHp: PodSize.maxHp(C.maxHp, size, S) * mgHp, // mgHp: CONFIG.astropods.mangler.hpMul (2026-11-27)
       size: size, body: body, speedMul: PodSize.speedMul(S, size), armourBody: PodSize.armourLevel(S, size), armourHead: PodSize.headArmourLevel(S, size, C.armour.head),
       mode: opts.emerge ? 'emerge' : 'wander', modeT: 0,
       target: null, victim: null, memory: 0, pending: null, clickT: -1, clicked: false,
