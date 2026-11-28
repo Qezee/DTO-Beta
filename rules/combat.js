@@ -23,7 +23,8 @@ var CombatRules = (function () {
     if (!('dropClip' in w)) out.dropClip = out.family === 'fuel' || out.family === 'plasma';
     // R386 (2026-11-16): the spare ammo a weapon loads (a key of CONFIG.loot.ammoFound). Defaults to its family;
     // the Bulkhead and Mulcher set ammo: 'shells' and stay 'ballistic' for everything else.
-    if (!('ammo' in w)) out.ammo = out.family;
+    // 2026-11-28 (Laurent): ballistic ammo is Light or Heavy Rounds; a ballistic gun that names none loads Heavy.
+    if (!('ammo' in w)) out.ammo = out.family === 'ballistic' ? 'heavy' : out.family;
     out.id = id;
     return out;
   }

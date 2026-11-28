@@ -2676,7 +2676,7 @@
    },
    {
     "id": "hw3-scAmmo",
-    "item": "ammo:ballistic",
+    "item": "ammo:heavy",
     "x": -5.75,
     "z": -7.2,
     "yaw": 0.2

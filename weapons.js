@@ -35,7 +35,7 @@ var Weapons = (function () {
   var chk = { t: -1, id: '', told: false, word: '', onGun: false }, chkLabel = null;
   var mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
   var vmBase = new THREE.Vector3(0.16, -0.15, -0.46), vmAim = new THREE.Vector3(0, -0.085, -0.4);
-  var FAMILY_LABEL = { ballistic: 'ROUNDS', shells: 'SHELLS', fuel: 'FUEL', plasma: 'CHARGES', flare: 'FLARES' }; // by ammo type (cfg.ammo)
+  var FAMILY_LABEL = { light: 'LIGHT', heavy: 'HEAVY', shells: 'SHELLS', fuel: 'FUEL', plasma: 'CHARGES', flare: 'FLARES' }; // by ammo type (cfg.ammo)
 
   // ---- Viewmodels: placeholder boxes, one per weapon (no hands; plan: "weapons as simple boxes") ----
   // Each part: [w, h, d, x, y, z, colour]. z is forward (negative = away from you). Colours below.

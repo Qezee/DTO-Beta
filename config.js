@@ -600,7 +600,7 @@ var CONFIG = {
     // shell, like the Bulkhead), 60 body damage, head x3, much more kick. Name kept (R372e). The old P-9 numbers live
     // on as CONFIG.weaponDefaults (every weapon's missing fields) and in the Mulcher, which keeps the old P-9 body.
     p9: {
-      name: 'P-9 SERVICE PISTOL', family: 'ballistic',
+      name: 'P-9 SERVICE PISTOL', family: 'ballistic', ammo: 'heavy', // 2026-11-28 (Laurent): Heavy Rounds (Heavy: P-9, Military Carbine, Ironwood; Light: Slate-1, Whisper, Kestrel, Gremlin)
       magSize: 6,              // R372b
       startSpareMags: 2,       // R372d: 12 spare rounds (2 x 6)
       reloadTime: 1.4,         // unused: shell by shell below
@@ -627,7 +627,7 @@ var CONFIG = {
     // ---- Weapon test (after M3): Laurent's 10 picks from agents/A3-weapons-r2 (working names).
     // Numbers are A3 round 2's, copied as proposed. Fields not listed default to the P-9's (see Weapons.def).
     whisper: {
-      name: 'WHISPER .22', family: 'ballistic', fireMode: 'semi', penetration: 0, // R45
+      name: 'WHISPER', family: 'ballistic', ammo: 'light', fireMode: 'semi', penetration: 0, // R45
       magSize: 10, reloadTime: 1.6,
       fireInterval: 0.4,                            // R371 Weapon Overhaul: slower, was 0.3 [CLAUDE number]
       bodyDamage: 22, headMultiplier: 2.5,          // R371: less damage and a lower head multiplier, were 28 and x3.5 [CLAUDE numbers]:
@@ -657,7 +657,7 @@ var CONFIG = {
       name: 'MILITARY CARBINE', // R148 (was MARINE CARBINE, A3's working name)
       // R373 Weapon Overhaul (2026-11-16): AK style. A fire selector (B / D-pad down) switches single shot and full auto;
       // a single shot kicks hard, sustained fire climbs and wanders wildly (CONFIG.gunFeel.climb). Was a 3-round burst.
-      family: 'ballistic', fireMode: 'select', penetration: 2, // R45
+      family: 'ballistic', ammo: 'heavy', fireMode: 'select', penetration: 2, // R45
       magSize: 24, reloadTime: 2.2,                 // R373b: magazine kept at 24
       fireInterval: 0.1,                            // s between rounds on full auto (600 a minute) [CLAUDE]
       semiInterval: 0.16,                           // s between single shots (as fast as you click, up to this) [CLAUDE]
@@ -800,7 +800,7 @@ var CONFIG = {
     },
     // Kestrel (Laurent: "highest rate of fire, lots of recoil, 20 bullet mag. Uses Mag model for its own Mag")
     smg: {
-      name: 'KESTREL', family: 'ballistic', anim: 'carbine', fireMode: 'select', penetration: 1, // fireMode was 'auto'
+      name: 'KESTREL', family: 'ballistic', ammo: 'light', anim: 'carbine', fireMode: 'select', penetration: 1, // fireMode was 'auto'
       // 2026-11-28 (Laurent: "Add a Select fire 4-round burst to the Kestrel"): the fire selector (B / D-pad down, as the Carbine)
       // switches full auto and a 4-round burst (one burst per click). Starts on full auto, as it was [CLAUDE]. The burst's rounds
       // come at the gun's own rate; burstDelay: s after a burst before the next can start [CLAUDE]
@@ -817,7 +817,7 @@ var CONFIG = {
     // after the shot, time s for the cycle; fireInterval covers both, so the next shot waits for the bolt. The bolt stays open while
     // rounds are loaded. [CLAUDE numbers]
     rifle: {
-      name: 'IRONWOOD', family: 'ballistic', anim: 'bulkhead', fireMode: 'semi', penetration: 2,
+      name: 'IRONWOOD', family: 'ballistic', ammo: 'heavy', anim: 'bulkhead', fireMode: 'semi', penetration: 2,
       bolt: { delay: 0.1, time: 0.82, lift: 1.05, back: 0.065, // s after the shot, s for the cycle, rad the handle turns up, m it slides back
         // the right hand works it: shares of the cycle to reach the knob and to let go (the bolt moves between them); knob: its
         // centre in the bolt pivot's space; off: palm centre from the knob; fingers / palm: the hand's directions (gun space)
@@ -831,7 +831,7 @@ var CONFIG = {
     },
     // Gremlin (Laurent: "between Kestrel and Military Carbine. Uses Mag model for its own Mag")
     bullpup: {
-      name: 'GREMLIN', family: 'ballistic', anim: 'carbine', fireMode: 'auto', penetration: 2,
+      name: 'GREMLIN', family: 'ballistic', ammo: 'light', anim: 'carbine', fireMode: 'auto', penetration: 2,
       magSize: 24, reloadTime: 2.0, fireInterval: 0.075, // 800 a minute
       bodyDamage: 30, headMultiplier: 4,
       falloffStart: 25, falloffEnd: 55, falloffMin: 0.7, range: 90,
@@ -841,7 +841,7 @@ var CONFIG = {
     // Simple pistol (Laurent: "more damage than Whisper but less than P-9, make as moddable as possible. Uses Clip model for its
     // own Clip"): every sight, muzzle and Mag / Grip attachment a pistol can take (no stock: no stocks on pistols, Laurent).
     simplePistol: {
-      name: 'SLATE-1', family: 'ballistic', anim: 'whisper', fireMode: 'semi', penetration: 1,
+      name: 'SLATE-1', family: 'ballistic', ammo: 'light', anim: 'whisper', fireMode: 'semi', penetration: 1,
       magSize: 12, reloadTime: 1.5, fireInterval: 0.3,
       bodyDamage: 40, headMultiplier: 3, // Whisper 22, P-9 60
       falloffStart: 20, falloffEnd: 40, falloffMin: 0.8, range: 70,
@@ -879,7 +879,8 @@ var CONFIG = {
       // plasma roundTicks: one Charge unit lasts 2 shots (Laurent: "Plasma Charge should hold at least 20 shots in the Hydra"):
       // a regular cell 20 shots, Powered 30, Ionized and Quantum 40 (the Plasma Welder's rule, CombatRules.fire).
       modes: {
-        ballistic: { as: 'bullpup', glow: 0xffb040, kick: 0.35 },                      // full auto rounds
+        light:     { as: 'bullpup', glow: 0xffb040, kick: 0.35 },                      // full auto rounds (2026-11-28 (Laurent): Light Rounds fire as the Gremlin)
+        heavy:     { as: 'rifle', glow: 0xffa030, kick: 0.45 },                        // 2026-11-28 (Laurent): Heavy Rounds fire as the Ironwood (Light fire as the Gremlin); glow and kick [CLAUDE placeholder]
         shells:    { as: 'bulkhead', reloadMode: 'mag', glow: 0xff4a2a, kick: 1 },     // pellets (the Bulkhead's 6 shells, loaded at once)
         fuel:      { as: 'furnace', glow: 0xff7a1a, kick: 0.03 },                      // flame cone, barely a kick
         plasma:    { as: 'pulse', glow: 0, kick: 0.3, roundTicks: 2 },                 // bolts, full auto, 2 shots a unit
@@ -1396,7 +1397,7 @@ var CONFIG = {
           giftItems: { 'valuable:soilJar': { flag: 'hub.soilJarGiven', say: 'RING STATION IS ON THE RAID MAP.' } },
           sells: {
             'weapon:p9': { chance: 100, rolls: 1, always: true, price: 2 }, // P-9 SERVICE PISTOL
-            'weapon:whisper': { chance: 100, rolls: 2, always: false, price: 4 }, // WHISPER .22
+            'weapon:whisper': { chance: 100, rolls: 2, always: false, price: 4 }, // WHISPER
             'weapon:torch': { chance: 100, rolls: 1, always: true, price: 4 }, // CUTTING TORCH
             'weapon:shiv': { chance: 100, rolls: 1, always: true, price: 2 }, // SHIV
             'weapon:crowbar': { chance: 100, rolls: 1, always: true, price: 3 }, // CROWBAR
@@ -1408,10 +1409,11 @@ var CONFIG = {
             'weapon:welder': { chance: 100, rolls: 1, always: false, price: 8 }, // PLASMA WELDER
             'weapon:bullpup': { chance: 100, rolls: 1, always: false, price: 12 }, // GREMLIN
             'weapon:rifle': { chance: 100, rolls: 1, always: false, price: 14 }, // IRONWOOD
-            'ammo:ballistic': { chance: 100, rolls: 1, always: true, price: 1 }, // BALLISTICS ROUNDS
+            'ammo:light': { chance: 100, rolls: 1, always: true, price: 1 }, // LIGHT ROUNDS
+            'ammo:heavy': { chance: 100, rolls: 1, always: true, price: 1 }, // HEAVY ROUNDS
             'ammo:shells': { chance: 100, rolls: 1, always: true, price: 1 }, // SCRAP SHELLS
             'ammo:fuel': { chance: 100, rolls: 1, always: true, price: 1 }, // FUEL CELLS
-            'ammo:ballistic:frag': { chance: 100, rolls: 2, always: false, price: 6 }, // FRAG ROUNDS
+            'ammo:heavy:frag': { chance: 100, rolls: 2, always: false, price: 6 }, // HEAVY FRAG ROUNDS
             'ammo:shells:slug': { chance: 100, rolls: 2, always: false, price: 4 }, // SCRAP SLUGS
             'ammo:plasma': { chance: 100, rolls: 1, always: false, price: 10 }, // PLASMA CHARGES
             'ammo:flare': { chance: 100, rolls: 2, always: false, price: 3 }, // RED FLARES
@@ -1419,8 +1421,9 @@ var CONFIG = {
             'ammo:flare:blue': { chance: 100, rolls: 1, always: false, price: 3 }, // BLUE FLARES
             'ammo:flare:yellow': { chance: 100, rolls: 1, always: false, price: 3 }, // YELLOW FLARES
             'ammo:flare:white': { chance: 100, rolls: 1, always: false, price: 3 }, // WHITE FLARES
-            'ammo:ballistic:ap': { chance: 100, rolls: 1, always: false, price: 15 }, // AP ROUNDS
-            'ammo:ballistic:shock': { chance: 100, rolls: 1, always: false, price: 15 }, // SHOCK ROUNDS
+            'ammo:light:ap': { chance: 100, rolls: 1, always: false, price: 15 }, // LIGHT AP ROUNDS
+            'ammo:heavy:ap': { chance: 100, rolls: 1, always: false, price: 15 }, // HEAVY AP ROUNDS
+            'ammo:light:shock': { chance: 100, rolls: 1, always: false, price: 15 }, // LIGHT SHOCK ROUNDS
             'ammo:shells:razor': { chance: 100, rolls: 1, always: false, price: 15 }, // RAZOR SHELLS
             'ammo:shells:dragonspit': { chance: 100, rolls: 1, always: false, price: 15 }, // DRAGONSPIT SHELLS
             'med:common:instant': { chance: 100, rolls: 1, always: true, price: 3 }, // Painkiller Injector
@@ -1435,7 +1438,7 @@ var CONFIG = {
           },
           buys: {
             'weapon:p9': { price: 1 }, // P-9 SERVICE PISTOL
-            'weapon:whisper': { price: 2 }, // WHISPER .22
+            'weapon:whisper': { price: 2 }, // WHISPER
             'weapon:torch': { price: 2 }, // CUTTING TORCH
             'weapon:shiv': { price: 1 }, // SHIV
             'weapon:muncher': { price: 2 }, // MULCHER
@@ -1677,7 +1680,7 @@ var CONFIG = {
       quest: 'prologue',                 // the quest it walks through
       find: 'Find the Old Man',          // [FIXED] Laurent's words
       raidMap: 'test-map',               // the space map dot START RAID is forced onto (The RIG)
-      equip: { weapon: 'p9', ammo: 'ballistic' }, // the equip goal: this weapon in a weapon slot, rounds of this family in the loadout (grid, quick slots, bag, or loaded), and any flashlight worn (light slot, or mounted on a gun)
+      equip: { weapon: 'p9', ammo: 'heavy' }, // the equip goal: this weapon in a weapon slot, rounds of this family in the loadout (grid, quick slots, bag, or loaded), and any flashlight worn (light slot, or mounted on a gun)
       lightTip: { text: 'Flashlights and similar devices need a new battery every 15 minutes, or they run out.', button: 'CONTINUE' }, // [CLAUDE wording] from Laurent's line; the button label is his
       // 2026-11-28 (Laurent): the reload reminder, once, in the Prologue's raid (the first raid) when the player is fully in (the
       // loading screen gone, the mouse taken, `delay` s more); stays `secs` s. {key} = the Reload key as bound. On Hardcore it is the
@@ -1705,21 +1708,24 @@ var CONFIG = {
         { id: 'prologue', trader: 'oldMan', name: 'Prologue', location: 'The RIG',
           text: 'TODO_TASK_TEXT',
           dialogue: 'Alright boy, now we need to get you some supplies. I know a place, its hidden in the asteroid belt so Pirates don’t know about it. Watch out for those pesky bugs though right? These buggers are everywhere.\n\nUse this lighter to find your way if you ever get lost (V key to use).', // the lighter line moved here from An Important Document (R1814); 2026-11-28 (Laurent, R1873): the first paragraph moved here from An Important Document
-          start: { lighter: true, items: [{ item: 'weapon:p9', count: 2 }, { item: 'ammo:ballistic', count: 30 }, { item: 'light:scavLight', count: 2 }, { item: 'upgrade:batteries', count: 2 }] },
+          start: { lighter: true, items: [{ item: 'weapon:p9', count: 2 }, { item: 'ammo:heavy', count: 30 }, { item: 'light:scavLight', count: 2 }, { item: 'upgrade:batteries', count: 2 }] },
           goals: [{ kind: 'step', step: 'stash', text: 'Access Stash' },
                   { kind: 'step', step: 'equip', text: 'Equip a P-9, Bullets, and a Flashlight' },
                   { kind: 'step', step: 'raid', text: 'Start a Raid' },
                   { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Extract' }],
-          rewards: { items: [{ item: 'ammo:ballistic', count: 30 }] } }, // 2026-11-28 (Laurent, R1878): 30 Ballistic Rounds on completion (was none, R1813)
+          rewards: { items: [{ item: 'ammo:heavy', count: 30 }] } }, // 2026-11-28 (Laurent, R1878): 30 Ballistic Rounds on completion (was none, R1813)
         { id: 'importantDocument', trader: 'oldMan', name: 'An Important Document', location: 'The RIG', after: ['prologue'],
           text: "Find the key to the office room, where you'll find important documents.\nThen bring back the documents to the Old Man.", // 2026-11-24 (Laurent, Bounty export 2): task and dialogue split
           dialogue: "While you're there, would you mind rummaging about for some important supply documents? We could use those to locate other work outposts such as this one. We'll need all the stuff we can find.\n\nThe Supply Documents should be in the big office, but it's probably under lock and key.", // 2026-11-27 (R1815): the lighter line moved to the Prologue; 2026-11-28 (R1873): the first paragraph too
           gaveLighter: true, // 2026-11-27 (R1815): no longer gives the lighter (the Prologue does); a save that took it before keeps it (QuestRules.hasLighter) // 2026-11-24 (Laurent, Bounty export): "big Office", was "Admin's office"
           // 2026-11-28 (Laurent, R1873, R1879): the keys of the map's chain as subtasks, in order; all shown at once [CLAUDE, R1880]
-          goals: [{ kind: 'own', item: 'key:Guard Room Key', text: 'Find the Guard Room Key' },
-                  { kind: 'own', item: 'key:Admin Key', text: 'Find the Admin Key' },
-                  { kind: 'own', item: 'key:Office Key', text: 'Find the Office Key' },
-                  { kind: 'fetch', item: 'quest:importantDocument', count: 1, map: 'test-map', rooms: ['s1'] }],
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): a Reach goal for the Office before the documents (layout 2; was = the old index, rules/quests.js migrate)
+          layout: 2,
+          goals: [{ kind: 'own', item: 'key:Guard Room Key', text: 'Find the Guard Room Key', was: 0 },
+                  { kind: 'own', item: 'key:Admin Key', text: 'Find the Admin Key', was: 1 },
+                  { kind: 'own', item: 'key:Office Key', text: 'Find the Office Key', was: 2 },
+                  { kind: 'reach', map: 'test-map', rooms: ['s1'], or: { item: 'quest:importantDocument' }, text: 'Get into the Office' },
+                  { kind: 'fetch', item: 'quest:importantDocument', count: 1, map: 'test-map', rooms: ['s1'], was: 3 }],
           // Unique keys everywhere (Laurent's pick): while active, the Supervisor Area, Admin and Office doors take named keys; each key
           // is a guaranteed spawn (in a container of that room [CLAUDE]) unless you own it already. (2026-11-22: the map's own locks are named too, R1246: Guard Room Key, Admin Key, Office Key.)
           // 2026-11-23 (Laurent, R1410 "drop it"): no Supervisor Key lock any more (it locked the Guard Room Key in). The chain is the map's own
@@ -1737,8 +1743,12 @@ var CONFIG = {
           dialogue: 'So, I figure, if we mean to use this here RIG as a source of supplies, we might as well fix the damn water problem before it compromises the entire Habitat. My bet is, the damn water tank in the kitchen broke and is spilling all over the crew quarters. Here, use this Multitool to fix the water tank.\n\nWatch out for the murky water: sometimes things swim in there.',
           start: { items: [{ item: 'upgrade:multitool', count: 1 }] }, // the quest start bonus item
           // 2026-11-23 (R1397): the tanks, tool, hold time and name come from The RIG's map objective 'waterTank' (BluuPrints: props p29, p30)
-          goals: [{ kind: 'repair', map: 'test-map', objective: 'waterTank', text: 'Fix the two Water Tanks in the Pantry' },
-                  { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Then extract from The RIG' }],
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): the Pantry, then each tank its own goal (nth: the objective's 1st and 2nd prop, p29 and p30)
+          layout: 2,
+          goals: [{ kind: 'reach', map: 'test-map', rooms: ['s25'], or: { props: ['p29', 'p30'] }, text: 'Get to the Pantry' },
+                  { kind: 'repair', map: 'test-map', objective: 'waterTank', nth: 0, text: 'Fix Water Tank 1 in the Pantry' },
+                  { kind: 'repair', map: 'test-map', objective: 'waterTank', nth: 1, text: 'Fix Water Tank 2 in the Pantry' },
+                  { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Then extract from The RIG', was: 1 }],
           // the RIG loses its water on the next load (R958). 2026-11-23 (Laurent, Bounty export): text and rewards.
           rewards: { xp: 25, credits: 10, items: [{item: "storage:rookBag", count: 1}, {item: "valuable:dietEpsis", count: 1}], flags: ["rig.waterTank"], complete: "Great job. I new you were the real deal the moment I set my eyes on ya.\nHere. Have a nice cold one, on me." } },
         { id: 'pestControl', trader: 'oldMan', name: 'Pest Control', location: 'Any location', oneRaid: true, after: ['prologue'],
@@ -1747,7 +1757,7 @@ var CONFIG = {
           dialogue: 'These space bugs are everywhere! Let\'s try to control these pests before we lose population control. Have one of these, and one of these.', // 2026-11-27 (Laurent, R1815)
           start: { items: [{ item: 'weapon:torch', count: 1 }, { item: 'ammo:fuel', count: 60 }] }, // 2026-11-27 (Laurent, R1815): a Cutting Torch and one Fuel Cell (60 units, CONFIG.loot.cellSize.fuel); its P-9s, rounds, lights and batteries moved to the Prologue
           goals: [{ kind: 'kill', who: 'astropod', count: 10 }, { kind: 'kill', who: 'roach', count: 3 }], // 2026-11-26 (Laurent): 3 Roaches, was 5
-          rewards: { xp: 25, credits: 10, items: [{item: "weapon:carbine", count: 1}, {item: "ammo:ballistic", count: 30}], complete: "Good riddance! I hate those space bugs, I never thought I'd miss the ones back home.\nNow that you know how to pull a trigger, let's get you something more... efficient." } }, // 2026-11-24 (Laurent, Bounty export 2): rewards and lines,
+          rewards: { xp: 25, credits: 10, items: [{item: "weapon:carbine", count: 1}, {item: "ammo:heavy", count: 30}], complete: "Good riddance! I hate those space bugs, I never thought I'd miss the ones back home.\nNow that you know how to pull a trigger, let's get you something more... efficient." } }, // 2026-11-24 (Laurent, Bounty export 2): rewards and lines,
         // ---- 2026-11-26 (Laurent's quest list, DTO2026 - Feuille 4.csv; R1538 to R1558). Names, trader, map and goals are his; the
         // text is a placeholder that says the goal (R1540), the dialogue and the real rewards come later in Bounty. Every one gives
         // 50 XP and 20 Bolts for now (Laurent). Quest lines: 2-x the Old Man, 3-x and 4-x the Doctor, 5-x the Matron, 6-1 the
@@ -1756,13 +1766,26 @@ var CONFIG = {
         // 2-1: all four Electrical boxes on The RIG are the panels (R1541: p55, p56 and the two Laurent added, p70, p71)
         { id: 'improvisedElectrician', trader: 'oldMan', name: 'Improvised Electrician', location: 'The RIG', after: ['improvisedPlumber'],
           text: "Repair all 4 Electrical Panels on The RIG.\nYou'll need the Multitool.",
-          goals: [{ kind: 'repair', map: 'test-map', props: ['p55', 'p56', 'p70', 'p71'], tool: 'upgrade:multitool', time: 5, label: 'Electrical Panel', text: 'Repair the 4 Electrical Panels on The RIG' }],
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): one goal per panel with its room (rooms from test-map.json); p55 is inside the Guard Room, behind the map's
+          // Guard Room Key doors (d19, d20), so the key is a goal before it (met too once p55 is repaired)
+          layout: 2,
+          goals: [{ kind: 'repair', map: 'test-map', props: ['p70'], tool: 'upgrade:multitool', time: 5, label: 'Electrical Panel', text: 'Repair the Electrical Panel in the Main Hall' },
+                  { kind: 'repair', map: 'test-map', props: ['p71'], tool: 'upgrade:multitool', time: 5, label: 'Electrical Panel', text: 'Repair the Electrical Panel in the Work Bay' },
+                  { kind: 'repair', map: 'test-map', props: ['p56'], tool: 'upgrade:multitool', time: 5, label: 'Electrical Panel', text: 'Repair the Electrical Panel in the Pantry' },
+                  { kind: 'own', item: 'key:Guard Room Key', or: { props: ['p55'] }, text: 'Find the Guard Room Key' },
+                  { kind: 'repair', map: 'test-map', props: ['p55'], tool: 'upgrade:multitool', time: 5, label: 'Electrical Panel', text: 'Repair the Electrical Panel in the Guard Room' }],
           rewards: { xp: 50, credits: 10 } },
         // 2-2: the 5 most accessible of Laurent's 8 cameras (R1542) [CLAUDE pick]: the Main Corridor's three (p72, p73, p74), the Main
         // Hall's (p75) and the CQ Corridor's by the Locker Room (p77); none behind a locked door. Done, it opens the Old Man's Rare stock (R1557).
         { id: 'improvisedTechnician', trader: 'oldMan', name: 'Improvised Technician', location: 'The RIG', after: ['improvisedElectrician'],
           text: "Repair 5 Security Cameras on The RIG.\nYou'll need the Multitool.",
-          goals: [{ kind: 'repair', map: 'test-map', props: ['p72', 'p73', 'p74', 'p75', 'p77'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair 5 Security Cameras on The RIG' }],
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): one goal per camera with its room (from test-map.json: p72 hangs in the Floor Entrance, p73 and p74 in the Main Corridor)
+          layout: 2,
+          goals: [{ kind: 'repair', map: 'test-map', props: ['p72'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair the Security Camera in the Floor Entrance' },
+                  { kind: 'repair', map: 'test-map', props: ['p73'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair Security Camera 1 in the Main Corridor' },
+                  { kind: 'repair', map: 'test-map', props: ['p74'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair Security Camera 2 in the Main Corridor' },
+                  { kind: 'repair', map: 'test-map', props: ['p75'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair the Security Camera in the Main Hall' },
+                  { kind: 'repair', map: 'test-map', props: ['p77'], tool: 'upgrade:multitool', time: 5, label: 'Security Camera', text: 'Repair the Security Camera in the CQ Corridor' }],
           rewards: { xp: 50, credits: 10 } },
         // 2-3: kills by a Fire weapon (fireWeapons below, R1543). Done: Pirates spawn on The RIG (world flag rig.pirates, CONFIG.level.flagRules,
         // R1550 the normal mix) and the Prisoner opens; she trades at once, her quests come after Pick Your Poison (R1549).
@@ -1783,7 +1806,11 @@ var CONFIG = {
         // Fetch goals on normal loot (R1547): any one you own counts; while the quest is on, one spawns in these rooms of Asclepius [CLAUDE rooms]
         { id: 'surpriseBloodTests', trader: 'doctor', name: 'Surprise Blood Tests', location: 'Asclepius', after: ['trailblazer'],
           text: 'Bring back a Blood Sample and Test Tubes.\nYou should find them in the labs of Asclepius.',
-          goals: [{ kind: 'fetch', item: 'med:bloodSample', count: 1, map: 'asclepius', rooms: ['f-inner-r2', 'f-inner-r7'] },   // Blood Labs 105B, 105G
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): a Reach goal for each item's rooms (met too once you own the item, found anywhere)
+          layout: 2,
+          goals: [{ kind: 'reach', map: 'asclepius', rooms: ['f-inner-r2', 'f-inner-r7'], or: { item: 'med:bloodSample' }, text: 'Get to a Blood Lab (105B or 105G)' },
+                  { kind: 'fetch', item: 'med:bloodSample', count: 1, map: 'asclepius', rooms: ['f-inner-r2', 'f-inner-r7'] },   // Blood Labs 105B, 105G
+                  { kind: 'reach', map: 'asclepius', rooms: ['g-nc-r13', 'g-nc-2-r8'], or: { item: 'med:testTubes' }, text: 'Get to a Lab (214K or 217G)' },
                   { kind: 'fetch', item: 'med:testTubes', count: 1, map: 'asclepius', rooms: ['g-nc-r13', 'g-nc-2-r8'] }],      // Labs 214K, 217G
           rewards: { xp: 50, credits: 10 } },
         // R1553: room 230C (the Doctor's Room) is always locked; its keycard is given on accept, made as an Asclepius card (map). The note
@@ -1791,12 +1818,19 @@ var CONFIG = {
         { id: 'doctorsNote', trader: 'doctor', name: "Doctor's Note", location: 'Asclepius', after: ['surpriseBloodTests'],
           text: "Find the Doctor's Note in Room 230C on Asclepius.\nHere is the room's keycard.",
           start: { items: [{ item: 'key:230C', count: 1, map: 'asclepius' }] },
-          goals: [{ kind: 'fetch', item: 'quest:doctorsNote', count: 1, map: 'asclepius', rooms: ['g-er3-r3'] }],
+          layout: 2, // 2026-11-28 (Laurent: "add as many subtasks as possible"): the room (its keycard is given on accept, so no key goal)
+          goals: [{ kind: 'reach', map: 'asclepius', rooms: ['g-er3-r3'], or: { item: 'quest:doctorsNote' }, text: "Get into the Doctor's Room (230C)" },
+                  { kind: 'fetch', item: 'quest:doctorsNote', count: 1, map: 'asclepius', rooms: ['g-er3-r3'] }],
           rewards: { xp: 50, credits: 10 } },
         // R1554: "the apple", a round red container with a biohazard symbol, in the Medical Waste room (032, behind its Medical Waste Key)
         { id: 'doctorsApple', trader: 'doctor', name: "The Doctor's Apple", location: 'Asclepius', after: ['doctorsNote'],
           text: 'Fetch "the apple" from the Medical Waste room on Asclepius.',
-          goals: [{ kind: 'fetch', item: 'quest:doctorsApple', count: 1, map: 'asclepius', rooms: ['b-selong'] }],
+          // 2026-11-28 (Laurent: "add as many subtasks as possible"): the room first (met too once the apple is in hand). R1932 (Laurent:
+          // "have the subtask be Get into Medical Waste"): no Medical Waste Key subtask (Water Treatment's door into the room has no lock).
+          // layout 3 (layout 2 had the key goal first; was = its index there)
+          layout: 3,
+          goals: [{ kind: 'reach', map: 'asclepius', rooms: ['b-selong'], or: { item: 'quest:doctorsApple' }, text: 'Get into Medical Waste', was: 1 },
+                  { kind: 'fetch', item: 'quest:doctorsApple', count: 1, map: 'asclepius', rooms: ['b-selong'], was: 2 }],
           rewards: { xp: 50, credits: 10, items: [{ item: 'storage:medCase', count: 1 }] } }, // 2026-11-28 (Laurent): Doctor 3-4 gives the Med Case
         { id: 'dubiousEpiphany', trader: 'doctor', name: 'Dubious Epiphany', location: 'Any location', after: ['doctorsApple'],
           text: 'Bring back 2 Brood Glands.',
@@ -1819,7 +1853,9 @@ var CONFIG = {
         // 5-1 to 5-3: the Matron
         { id: 'aPoorSickChild', trader: 'matron', name: 'A Poor Sick Child', location: 'Asclepius', after: ['importantDocument'],
           text: 'Bring back an Antibiotic Pill Bottle.\nThe pharmacy on Asclepius should have some.',
-          goals: [{ kind: 'fetch', item: 'med:antibiotics', count: 1, map: 'asclepius', rooms: ['f-whall-r2', 'f-whall-r6'] }], // Pharmacy Stores 110A, 110E
+          layout: 2, // 2026-11-28 (Laurent: "add as many subtasks as possible"): the Pharmacy Stores first (met too once you own a bottle, found anywhere)
+          goals: [{ kind: 'reach', map: 'asclepius', rooms: ['f-whall-r2', 'f-whall-r6'], or: { item: 'med:antibiotics' }, text: 'Get to a Pharmacy Store (110A or 110E)' },
+                  { kind: 'fetch', item: 'med:antibiotics', count: 1, map: 'asclepius', rooms: ['f-whall-r2', 'f-whall-r6'] }], // Pharmacy Stores 110A, 110E
           // 2026-11-28 (Laurent): while active, each Shelf loot roll in a Medical Sector is the Antibiotic Pill Bottle 5% of the time (any map; LootRules.shelfBoost)
           shelfBoost: [{ item: 'med:antibiotics', sector: 'medical', chance: 0.05 }],
           rewards: { xp: 50, credits: 10 } },
@@ -1839,7 +1875,10 @@ var CONFIG = {
         // the old plain Book's model (look B, the oxblood cover). Each spawns in a container of its room while the quest is on.
         { id: 'recipesForLostSouls', trader: 'matron', name: 'Recipes for Lost Souls', location: 'Multiple Maps', after: ['pickYourPoison'],
           text: "Fetch the Recipe Books from the kitchens of The RIG (Pantry) and Asclepius (Kitchen Office).",
-          goals: [{ kind: 'fetch', item: 'quest:recipeBookRig', count: 1, map: 'test-map', rooms: ['s25'], text: 'Fetch the Recipe Book from the Pantry on The RIG' },
+          layout: 2, // 2026-11-28 (Laurent: "add as many subtasks as possible"): each kitchen room first
+          goals: [{ kind: 'reach', map: 'test-map', rooms: ['s25'], or: { item: 'quest:recipeBookRig' }, text: 'Get to the Pantry on The RIG' },
+                  { kind: 'fetch', item: 'quest:recipeBookRig', count: 1, map: 'test-map', rooms: ['s25'], text: 'Fetch the Recipe Book from the Pantry on The RIG' },
+                  { kind: 'reach', map: 'asclepius', rooms: ['g-kit-r4'], or: { item: 'quest:recipeBookAsclepius' }, text: 'Get to the Kitchen Office (206D) on Asclepius' },
                   { kind: 'fetch', item: 'quest:recipeBookAsclepius', count: 1, map: 'asclepius', rooms: ['g-kit-r4'], text: 'Fetch the Recipe Book from the Kitchen Office on Asclepius' }],
           rewards: { xp: 50, credits: 10, items: [{ item: 'storage:portableWardrobe', count: 1 }] } }, // 2026-11-28 (Laurent): Matron 5-4 gives the Portable Wardrobe
         // 6-1: the Scrapper (2026-11-26, Laurent, row 8; was Weapon Specialist). Kills by either carbine count, any map: Military
@@ -1880,7 +1919,9 @@ var CONFIG = {
         // Prisoner's shelf after every restock for the rest of the game (flag prisoner.freeCigarette, CONFIG.hub.freeRestock).
         { id: 'sabotage', trader: 'prisoner', name: 'Sabotage', location: 'Asclepius', after: ['recipesForLostSouls', 'raiderPledge'], choice: 'tomatoesOrSabotage',
           text: 'Burn all the planters in Hydroponics on Asclepius.\nThe Matron wants their Tomatoes instead: this quest or A Craving for Tomatoes, not both.',
-          goals: [{ kind: 'flags', flags: ['planterBurnt:asclepius:fxp-g-hyd-1', 'planterBurnt:asclepius:fxp-g-hyd-2', 'planterBurnt:asclepius:fxp-g-hyd-4', 'planterBurnt:asclepius:fxp-g-hyd-5', 'planterBurnt:asclepius:fxp-g-hyd-6', 'planterBurnt:asclepius:fxp-g-hyd-7', 'planterBurnt:asclepius:fxp-g-hyd-9', 'planterBurnt:asclepius:fxp-g-hyd-10', 'planterBurnt:asclepius:fxp-g-hyd-11', 'planterBurnt:asclepius:fxp-g-hyd-13', 'planterBurnt:asclepius:fxp-g-hyd-14', 'planterBurnt:asclepius:fxp-g-hyd-15', 'planterBurnt:asclepius:fxp-g-hyd-16', 'planterBurnt:asclepius:fxp-g-hyd-18', 'planterBurnt:asclepius:fxp-g-hyd-19', 'planterBurnt:asclepius:fxp-g-hyd-20', 'planterBurnt:asclepius:fxp-g-hyd-21'], text: 'Burn all 17 planters in Hydroponics on Asclepius' }],
+          layout: 2, // 2026-11-28 (Laurent: "add as many subtasks as possible"): Hydroponics first (met too once a planter there is burnt)
+          goals: [{ kind: 'reach', map: 'asclepius', rooms: ['g-hyd'], or: { flags: ['planterBurnt:asclepius:fxp-g-hyd-1', 'planterBurnt:asclepius:fxp-g-hyd-2', 'planterBurnt:asclepius:fxp-g-hyd-4', 'planterBurnt:asclepius:fxp-g-hyd-5', 'planterBurnt:asclepius:fxp-g-hyd-6', 'planterBurnt:asclepius:fxp-g-hyd-7', 'planterBurnt:asclepius:fxp-g-hyd-9', 'planterBurnt:asclepius:fxp-g-hyd-10', 'planterBurnt:asclepius:fxp-g-hyd-11', 'planterBurnt:asclepius:fxp-g-hyd-13', 'planterBurnt:asclepius:fxp-g-hyd-14', 'planterBurnt:asclepius:fxp-g-hyd-15', 'planterBurnt:asclepius:fxp-g-hyd-16', 'planterBurnt:asclepius:fxp-g-hyd-18', 'planterBurnt:asclepius:fxp-g-hyd-19', 'planterBurnt:asclepius:fxp-g-hyd-20', 'planterBurnt:asclepius:fxp-g-hyd-21'] }, text: 'Get to Hydroponics' },
+                  { kind: 'flags', flags: ['planterBurnt:asclepius:fxp-g-hyd-1', 'planterBurnt:asclepius:fxp-g-hyd-2', 'planterBurnt:asclepius:fxp-g-hyd-4', 'planterBurnt:asclepius:fxp-g-hyd-5', 'planterBurnt:asclepius:fxp-g-hyd-6', 'planterBurnt:asclepius:fxp-g-hyd-7', 'planterBurnt:asclepius:fxp-g-hyd-9', 'planterBurnt:asclepius:fxp-g-hyd-10', 'planterBurnt:asclepius:fxp-g-hyd-11', 'planterBurnt:asclepius:fxp-g-hyd-13', 'planterBurnt:asclepius:fxp-g-hyd-14', 'planterBurnt:asclepius:fxp-g-hyd-15', 'planterBurnt:asclepius:fxp-g-hyd-16', 'planterBurnt:asclepius:fxp-g-hyd-18', 'planterBurnt:asclepius:fxp-g-hyd-19', 'planterBurnt:asclepius:fxp-g-hyd-20', 'planterBurnt:asclepius:fxp-g-hyd-21'], text: 'Burn all 17 planters in Hydroponics on Asclepius' }],
           rewards: { xp: 50, credits: 10, flags: ['lighter.allColours', 'prisoner.freeCigarette'] } },
         // ---- 2026-11-27 (Laurent's quest list, rows 26 to 30). Names, traders, maps, goals and the Darksights are his; ids, texts
         // (they say the goal) and the rest are [CLAUDE] (decisions.md). 50 XP and 20 Bolts each for now, as the rest.
@@ -1900,7 +1941,9 @@ var CONFIG = {
         // on a Free loot spot of the Dining Room, Bedroom, Dressing Room, Study or Bathroom (226A, 226B, 226D, 226C, 226E).
         { id: 'forCaptainEyesOnly', trader: 'oldMan', name: 'For Captain Eyes Only', location: 'Asclepius', after: ['improvisedSecurity'],
           text: "Find the Captain's Keycard: it could be in any container on Asclepius.\nThen fetch the Captain's Journal from the Captain's rooms.",
-          goals: [{ kind: 'own', item: "key:Captain's Keycard", text: "Find the Captain's Keycard on Asclepius" },
+          layout: 2, // 2026-11-28 (Laurent: "add as many subtasks as possible"): the suite (226) between the keycard and the Journal
+          goals: [{ kind: 'own', item: "key:Captain's Keycard", text: "Find the Captain's Keycard on Asclepius", was: 0 },
+                  { kind: 'reach', map: 'asclepius', rooms: ['g-capt', 'g-capt-r1', 'g-capt-r2', 'g-capt-r3', 'g-capt-r4', 'g-capt-r5'], or: { item: 'quest:captainsJournal' }, text: "Get into the Captain's suite (226)" },
                   { kind: 'fetch', item: 'quest:captainsJournal', count: 1, map: 'asclepius', free: true,
                     rooms: ['g-capt-r1', 'g-capt-r2', 'g-capt-r4', 'g-capt-r3', 'g-capt-r5'], text: "Fetch the Captain's Journal from the Captain's rooms" }],
           raid: { map: 'asclepius', spawns: [{ item: "key:Captain's Keycard", chance: 0.001 }] },
@@ -1925,13 +1968,23 @@ var CONFIG = {
           start: { items: [{ item: 'upgrade:lightstick', count: 7 }] },
           after: ['forCaptainEyesOnly', 'dubiousEpiphany', 'guiltVenture', 'tasteTest', 'fearFactor', 'secretMeeting'],
           text: 'Ring Station is on the raid map now.\nIn a single raid, mark the Research Room, both Engine Rooms, Life Support, the Deep Space Radio Room, Communication Control and the Command Center with Light Sticks.',
-          goals: [{ kind: 'mark', map: 'ring-station', rooms: ['research'], text: 'Mark the Research Room' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['engA'], text: 'Mark the Primary Engine Room' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['engB'], text: 'Mark the Secondary Engine Room' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['lifeSup'], text: 'Mark Life Support' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['radio'], text: 'Mark the Deep Space Radio Room' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['ccc'], text: 'Mark the Communication Control Centre' },
-                  { kind: 'mark', map: 'ring-station', rooms: ['cc'], text: 'Mark the Command Center' }],
+          // 2026-11-28 (Laurent, R1933: "as long as each one triggers a subtask toast"): a Get to subtask before each mark, each with its
+          // own quest nod; in this one-raid quest they start again with the marks when a raid falls short (QuestRules.raidStart). layout 2.
+          layout: 2,
+          goals: [{ kind: 'reach', map: 'ring-station', rooms: ['research'], or: { marks: ['research'] }, text: 'Get to the Research Room' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['research'], text: 'Mark the Research Room', was: 0 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['engA'], or: { marks: ['engA'] }, text: 'Get to the Primary Engine Room' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['engA'], text: 'Mark the Primary Engine Room', was: 1 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['engB'], or: { marks: ['engB'] }, text: 'Get to the Secondary Engine Room' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['engB'], text: 'Mark the Secondary Engine Room', was: 2 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['lifeSup'], or: { marks: ['lifeSup'] }, text: 'Get to Life Support' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['lifeSup'], text: 'Mark Life Support', was: 3 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['radio'], or: { marks: ['radio'] }, text: 'Get to the Deep Space Radio Room' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['radio'], text: 'Mark the Deep Space Radio Room', was: 4 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['ccc'], or: { marks: ['ccc'] }, text: 'Get to the Communication Control Centre' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['ccc'], text: 'Mark the Communication Control Centre', was: 5 },
+                  { kind: 'reach', map: 'ring-station', rooms: ['cc'], or: { marks: ['cc'] }, text: 'Get to the Command Center' },
+                  { kind: 'mark', map: 'ring-station', rooms: ['cc'], text: 'Mark the Command Center', was: 6 }],
           rewards: { xp: 50, credits: 10 } }
       ],
       // 2026-11-27 (Fear Factor): nightVision true = Night Vision (the Darksights) counts as a flashlight too (R1577, Laurent: "yes"); toast: the
@@ -2035,7 +2088,7 @@ var CONFIG = {
   },
 
   ammo: {
-    pickupRounds: { ballistic: 20, shells: 10, fuel: 60, plasma: 10, flare: 2 } // 2026-11-21: Flares 2 (as a find) // R386: Shells 10 // A3: 20 Cases; fuel and plasma sizes are A3 r2 proposals
+    pickupRounds: { light: 20, heavy: 20, shells: 10, fuel: 60, plasma: 10, flare: 2 } // 2026-11-21: Flares 2 (as a find) // R386: Shells 10 // A3: 20 Cases; fuel and plasma sizes are A3 r2 proposals
     // 2026-11-19: the map's ammo spots are loose ammo items (their model, picked up with F), none in corridors: weapons.js Pickups
     // (pickupRadius, the old walk-over distance, is gone)
   },
@@ -2055,19 +2108,29 @@ var CONFIG = {
   // Looks (when shot): tracer colour (missing = the family's), tracerWidth x, burst: impact particles x count, speed and size.
   // Item model pick: CONFIG.itemModels.pick.ammo['<type>:<kind>'].
   ammoKinds: {
-    ballistic: {
-      '':   { name: 'BALLISTICS ROUNDS', rarity: 'common' },
-      ap:   { name: 'AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, pierceSoft: 3, tracer: 0x60ff70, tracerWidth: 1.5,          // green tracer [CLAUDE shade]
+    // 2026-11-28 (Laurent): Ballistics Rounds split in two ammo types. Light (Slate-1, Whisper, Kestrel, Gremlin) keeps the
+    // round model it had; Heavy (P-9, Military Carbine, Ironwood) is bigger, individual rounds, still one cell. Light kinds:
+    // regular, AP, Shock. Heavy kinds: regular, AP, Frag. The two AP kinds differ in name, colours and tracer (Laurent) [CLAUDE shades].
+    light: {
+      '':   { name: 'LIGHT ROUNDS', rarity: 'common' },
+      ap:   { name: 'LIGHT AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, pierceSoft: 3, tracer: 0x60ff70, tracerWidth: 1.5,   // green tracer [CLAUDE shade]
               colour: 0x3f8a3a,    // item model paint (band on looks A / B) [CLAUDE placeholder, matches the tracer]
               caseCol: 0x1c1c1c, tipCol: 0x3f8a3a }, // clip look C (Laurent 2026-11-16): black cases, green tips [CLAUDE shades]
-      frag: { name: 'FRAG ROUNDS', short: 'FRAG', rarity: 'uncommon', damage: 1.2, recoil: 1.2, burst: { count: 2.2, speed: 1.5, size: 1.6 }, // bigger hits [CLAUDE sizes]
-              colour: 0xc8551e,    // safety orange [CLAUDE placeholder] (band on looks A / B)
-              caseCol: 0x8e1f18, tipCol: 0xe8e4da }, // clip look C (Laurent 2026-11-16): red cases, white tips [CLAUDE shades]
       // 2026-11-17 (Laurent): x0.75 damage; a hit freezes the target in place (no moving, no attacking) for stun s
       shock: { name: 'SHOCK ROUNDS', short: 'SHOCK', rarity: 'rare', damage: 0.75, tracer: 0x30f4ff, tracerWidth: 1.5, // bright cyan tracer (Laurent) [CLAUDE shade]
                stun: 1.0,           // s frozen per hit; a new hit restarts it, never adds up [CLAUDE placeholder]. Rarity [CLAUDE placeholder]
                colour: 0x22c8e0,    // item model paint (band on looks A / B), cyan
                caseCol: 0x22c8e0, tipCol: 0xf2d02a } // clip look C (Laurent 2026-11-17): cyan rounds, yellow tips [CLAUDE shades]
+    },
+    heavy: {
+      '':   { name: 'HEAVY ROUNDS', rarity: 'common' },
+      // Same numbers as Light AP (pen +1, soft surfaces); its own look: grey steel case, black tip, violet band and tracer [CLAUDE shades]
+      ap:   { name: 'HEAVY AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, pierceSoft: 3, tracer: 0xb070ff, tracerWidth: 1.8, // violet tracer
+              colour: 0x7a4ac8,    // violet band (item model looks A / B)
+              caseCol: 0x7c8086, tipCol: 0x141414 }, // clip look C: grey steel cases, black tips
+      frag: { name: 'FRAG ROUNDS', short: 'FRAG', rarity: 'uncommon', damage: 1.2, recoil: 1.2, burst: { count: 2.2, speed: 1.5, size: 1.6 }, // bigger hits [CLAUDE sizes]
+              colour: 0xc8551e,    // safety orange [CLAUDE placeholder] (band on looks A / B)
+              caseCol: 0x8e1f18, tipCol: 0xe8e4da } // clip look C (Laurent 2026-11-16): red cases, white tips [CLAUDE shades]
     },
     shells: {
       '':    { name: 'SCRAP SHELLS', rarity: 'common', colour: 0x4b5233 }, // colour: the carrier strip (Laurent 2026-11-16: same look as Slugs and Razor) [CLAUDE: olive webbing]
@@ -2819,10 +2882,10 @@ var CONFIG = {
     // Tourniquet by the Combat Kit, Hemoband by the First Aid Kit, Coagulant by the Injury Kit) [CLAUDE]; none by the Premium Kit.
     pools: {
       lockers: {'master': ['valuable:flask', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:crowbar', 'storage:leatherPouch', 'valuable:rationCrackers', 'weapon:shiv', 'helmet:workerHelmet', 'light:scavLight', 'light:xls5Narrow', 'light:blueTint', 'light:xls5Wide', 'light:hdWorklite', 'storage:keyWallet', 'helmet:weldingMask', 'storage:blackBag', 'valuable:foodPaste', 'valuable:rags'], 'add': {'residential': ['valuable:plushie', 'valuable:coffee', 'valuable:dietEpsis', 'valuable:waterBottle', 'valuable:liquor', 'valuable:ledPicture', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:redEpsis', 'valuable:utensil', 'valuable:liteEpsis', 'valuable:foodPaste'], 'engineering': ['helmet:evaHelmet']}},
-      locker: {'master': ['ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:flashHider', 'ammo:ballistic:ap']}},
+      locker: {'master': ['ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:flashHider', 'ammo:light:ap', 'ammo:heavy:ap']}},
       crate: {'add': {'engineering': ['upgrade:lightstick', 'upgrade:pipe', 'upgrade:wires', 'upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'common': ['upgrade:pipe', 'upgrade:wires'], 'storage': ['storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'grenade:nailGrenade']}, 'master': ['upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'upgrade:metalPlates', 'upgrade:fuelCanister'], 'remove': {'common': ['upgrade:metalPlates']}},
       drawer: {'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:testTubes', 'med:antibiotics'], 'residential': ['valuable:blueEpsis', 'valuable:drinkingGlass']}, 'master': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:flask', 'storage:keyWallet', 'valuable:cigarette', 'valuable:rags', 'valuable:utensil', 'valuable:foodPaste', 'valuable:mre', 'valuable:liquor', 'valuable:pillBottle']},
-      trash: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'ammo:shells', 'weapon:shiv', 'ammo:fuel', 'valuable:foodPaste', 'valuable:pillBottle', 'valuable:rags', 'valuable:utensil'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      trash: {'master': ['valuable:flask', 'ammo:light', 'ammo:heavy', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'ammo:shells', 'weapon:shiv', 'ammo:fuel', 'valuable:foodPaste', 'valuable:pillBottle', 'valuable:rags', 'valuable:utensil'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
       filing: {'master': ['valuable:flask', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'valuable:drinkingGlass', 'valuable:ledPicture', 'valuable:liquor', 'upgrade:batteries', 'upgrade:brokenHolo', 'storage:leatherPouch', 'grenade:noiseGrenade'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet'], 'admin': ['valuable:book']}},
       vending: {'master': ['valuable:cigarette', 'valuable:liteEpsis', 'valuable:per4m', 'valuable:rationCrackers', 'valuable:springStick', 'valuable:blueEpsis', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:waterBottle', 'valuable:superEpsis']},
       wallCab: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'upgrade:batteries', 'storage:leatherPouch', 'light:scavLight', 'valuable:drinkingGlass', 'storage:keyWallet', 'valuable:pillBottle'], 'add': {'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:instant', 'med:testTubes']}},
@@ -2831,17 +2894,17 @@ var CONFIG = {
       stash: {'master': ['valuable:contraband', 'weapon:torchPirate', 'grenade:flameGrenade', 'ammo:fuel', 'ammo:shells', 'weapon:muncher', 'weapon:flare', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow', 'ammo:shells:slug', 'storage:metalCase', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock']},
       fridge: {'master': ['valuable:flask', 'valuable:rationCrackers', 'valuable:blueEpsis', 'valuable:liteEpsis', 'valuable:mre', 'valuable:redEpsis', 'valuable:waterBottle', 'valuable:foodPaste', 'valuable:utensil'], 'add': {'medical': ['med:bloodSample']}},
       weaponRack: {'master': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:smg', 'weapon:rifle', 'weapon:bullpup']}, // 2026-11-28 (Laurent): the Marine Carbine left the Security rack pool; it comes only from the Ex-Marine's drop
-      floorLoot: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet']}},
-      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:ballistic', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'upgrade:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
-      deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
-      tableLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
-      pileLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:rags'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
-      counterLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:bloodSample', 'med:antibiotics', 'med:surgeryTools']}},
+      floorLoot: {'master': ['valuable:flask', 'ammo:light', 'ammo:heavy', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet']}},
+      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:light', 'ammo:heavy', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'upgrade:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
+      deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
+      tableLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      pileLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:rags'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      counterLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:bloodSample', 'med:antibiotics', 'med:surgeryTools']}},
       panel: {'master': ['upgrade:fiberOptic', 'upgrade:holoChip', 'upgrade:holoScreen', 'upgrade:electricPanel', 'upgrade:wires', 'upgrade:bolts', 'upgrade:metalPlates'], 'add': {'engineering': ['upgrade:motherboard']}},
-      desk: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo']},
+      desk: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo']},
       firstAid: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:antibiotics'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
-      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'upgrade:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:ballistic:frag', 'ammo:shells:slug', 'ammo:ballistic:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:ballistic:shock']},
-      bigBox: {'master': ['ammo:ballistic', 'ammo:shells', 'ammo:fuel', 'med:common:instant', 'med:uncommon:instant', 'upgrade:metalPlates', 'upgrade:wires', 'upgrade:pipe', 'upgrade:toolbox', 'storage:metalCase', 'storage:blackBag', 'grenade:nailGrenade', 'armour:armourCommon', 'armour:armourUncommon', 'helmet:workerHelmet', 'weapon:pocketShotgun', 'valuable:liquor']}
+      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'upgrade:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:heavy:frag', 'ammo:shells:slug', 'ammo:light:ap', 'ammo:heavy:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:light:shock']},
+      bigBox: {'master': ['ammo:light', 'ammo:heavy', 'ammo:shells', 'ammo:fuel', 'med:common:instant', 'med:uncommon:instant', 'upgrade:metalPlates', 'upgrade:wires', 'upgrade:pipe', 'upgrade:toolbox', 'storage:metalCase', 'storage:blackBag', 'grenade:nailGrenade', 'armour:armourCommon', 'armour:armourUncommon', 'helmet:workerHelmet', 'weapon:pocketShotgun', 'valuable:liquor']}
     },
     // A5 table 3: rarity per item. 'normal' = Medical, Security, Residential, Engineering
     rarityTables: {
@@ -3129,12 +3192,12 @@ var CONFIG = {
     // A5 table 5: ammo is always Common, 1x1, found in these stacks
     // R386/R387 (2026-11-16): Shells (Bulkhead, Mulcher) stack like Ballistics Rounds: 10 a find, 30 a cell; ammo finds split evenly
     // between the types listed here (the order is the order everywhere: loot rolls, Loot Board, BluuPrints, item viewer)
-    ammoFound: { ballistic: 20, shells: 10, fuel: 60, plasma: 10, flare: 2 }, // flare: Flares a find (2026-11-21) [CLAUDE]
+    ammoFound: { light: 20, heavy: 20, shells: 10, fuel: 60, plasma: 10, flare: 2 }, // flare: Flares a find (2026-11-21) [CLAUDE]
     keyLevel: { uncommon: 1, rare: 2, epic: 3 }, // R208: a found key's level follows its rarity (Level 1 Uncommon, 2 Rare, 3 Epic)
                              // 2026-11-22 (R1246): key levels are gone; kept only so old saves load. No level key is made any more
     rarityLabel: { unique: 'Key' }, // 2026-11-22 (R1252): every key has the rarity "Key" (id 'unique', its green); shown in place of the id
-    ammoName: { ballistic: 'BALLISTICS ROUNDS', shells: 'SCRAP SHELLS', fuel: 'FUEL CELLS', plasma: 'PLASMA CHARGES', flare: 'FLARES' },
-    stackLimit: { ballistic: 60, shells: 30, fuel: 200, plasma: 20, flare: 6 }, // flare: Flares of one colour in one cell [CLAUDE] // most of one family in one cell (D6 "up to a limit"; Claude default); not used by cellSize families
+    ammoName: { light: 'LIGHT ROUNDS', heavy: 'HEAVY ROUNDS', shells: 'SCRAP SHELLS', fuel: 'FUEL CELLS', plasma: 'PLASMA CHARGES', flare: 'FLARES' },
+    stackLimit: { light: 60, heavy: 60, shells: 30, fuel: 200, plasma: 20, flare: 6 }, // flare: Flares of one colour in one cell [CLAUDE] // most of one family in one cell (D6 "up to a limit"; Claude default); not used by cellSize families
     // 2026-11-13 (Laurent): Fuel Cells and Plasma Charges do not stack. Each is its own item in its own cell holding this many units
     // (a pickup is one item of its ammoFound size; a loadout or refill is split into items of this size). Reloading a Fuel or Plasma
     // weapon loads the fullest item and throws away what was left in the magazine (CONFIG.weapons dropClip, Tarkov style).
@@ -6045,7 +6108,8 @@ var CONFIG = {
         pocketShotgun: { kind: 'star', colour: 0xff9a3a, core: 0xffe2a0, size: 0.13, len: 0.14, life: 0.07, light: [0xffa050, 2.4] },
         // 2026-11-21 the Hydra: one flash per ammo type loaded (its 'as' gun's kind, sized for the big muzzle) [CLAUDE sizes]
         hydra: { kind: 'plasma', colour: 0x5ab8ff, core: 0xe0f4ff, size: 0.12, len: 0.12, life: 0.06, light: [0x6ac0ff, 2.0] },
-        'hydra:ballistic': { kind: 'star', colour: 0xffbe5a, core: 0xfff0c0, size: 0.12, len: 0.18, life: 0.05, light: [0xffc070, 2.2] },
+        'hydra:light': { kind: 'star', colour: 0xffbe5a, core: 0xfff0c0, size: 0.12, len: 0.18, life: 0.05, light: [0xffc070, 2.2] },
+        'hydra:heavy': { kind: 'star', colour: 0xffbe5a, core: 0xfff0c0, size: 0.12, len: 0.18, life: 0.05, light: [0xffc070, 2.2] },
         'hydra:shells': { kind: 'star', colour: 0xff9a3a, core: 0xffe2a0, size: 0.17, len: 0.22, life: 0.07, light: [0xffa050, 2.8] },
         'hydra:fuel': { kind: 'fireball', colour: 0xff7a20, core: 0xffd070, size: 0.11, len: 0.16, light: [0xff8a30, 1.8] },
         'hydra:plasma': { kind: 'plasma', colour: 0x4fe8d8, core: 0xd8fff8, size: 0.09, len: 0.09, life: 0.05, light: [0x60f0e0, 1.5] },
@@ -6676,6 +6740,9 @@ var CONFIG = {
   // How Mercenaries treat you: PirateBrain.mercMood. Shots and kills: game.js (onHit, blasts, thrown Shivs); the bonus: extract().
   trust: {
     start: 5,                // a new save starts here; death does not reset it (R561)
+    // 2026-11-28 (Laurent): every faction's Trust Factor (Mercenaries, Pirates, Rogues) stays within min..max [FIXED: Laurent]; a save
+    // loaded from outside it is put back at min (below) or max (above). A bribe at max is refused and costs nothing [CLAUDE].
+    min: -10, max: 10,
     shot: -1,                // each shot (or blow, blast, thrown Shiv) that hurts a Mercenary [FIXED: Laurent]
     kill: -5,                // killing a Mercenary; the killing shot counts -5 in all, not -6 [FIXED: Laurent; the "in all" is CLAUDE]
     extractBonus: 2,         // extracting from a raid of extractMinMinutes or more without hurting a Mercenary [FIXED: Laurent]
@@ -6784,17 +6851,17 @@ var CONFIG = {
     // where Laurent named it (Scrap Shells, Frag Rounds); the rest [CLAUDE], mostly from the item they come from.
     colours: { base: 'gray', allFlag: 'lighter.allColours' /* 2026-11-26 (Sabotage): this save flag unlocks every colour */, old: { darkRed: 'red', lightRed: 'red', pink: 'redEpsis', grayBlue: 'liteEpsis' }, list: [ // old: Pink became the Red Epsis lighter, Gray-Blue the Epsis Lite one (2026-11-24)
       { id: 'gray',       name: 'GRAY',          body: 0x7c8084 },                                                       // base [CLAUDE shade]
-      { id: 'red',        name: 'RED',           body: 0x8e1f18, gifts: ['ammo:shells', 'ammo:ballistic:frag', 'ammo:flare'] }, // 2026-11-24 (Laurent): Dark Red and Light Red joined; Frag Rounds' case red [CLAUDE pick]; Red Flare kept
+      { id: 'red',        name: 'RED',           body: 0x8e1f18, gifts: ['ammo:shells', 'ammo:heavy:frag', 'ammo:flare'] }, // 2026-11-24 (Laurent): Dark Red and Light Red joined; Frag Rounds' case red [CLAUDE pick]; Red Flare kept
       { id: 'blue',       name: 'BLUE',          body: 0x2c5aa0, gifts: ['ammo:shells:slug', 'ammo:flare:blue'] },       // Slugs' shells
       { id: 'black',      name: 'BLACK',         body: 0x1c1c1c, gifts: ['valuable:contraband'] },
-      { id: 'blackGreen', name: 'BLACK & GREEN', body: 0x1c1c1c, tip: 0x3f8a3a, gifts: ['ammo:ballistic:ap'] },        // 2026-11-24: laid out like an AP Round: black case, green tip (the top)
+      { id: 'blackGreen', name: 'BLACK & GREEN', body: 0x1c1c1c, tip: 0x3f8a3a, gifts: ['ammo:light:ap', 'ammo:heavy:ap'] },        // 2026-11-24: laid out like an AP Round: black case, green tip (the top)
       { id: 'white',      name: 'WHITE',         body: 0xe8e4da, gifts: ['valuable:cigarette', 'ammo:flare:white'] },
       { id: 'blackWhite', name: 'BLACK & WHITE', body: 0x1c1c1c, cross: 0xe8e4da, gifts: ['ammo:shells:razor'] },      // 2026-11-24: like a Razor Shell: black, a white X (its blade star) on each face
       { id: 'green',      name: 'GREEN',         body: 0x2f8a34, gifts: ['valuable:springStick', 'ammo:flare:green'] }, // Green Flare added (Laurent: the "Orange Flare" was it)
       { id: 'purple',     name: 'PURPLE',        body: 0x6a3a9a, gifts: ['valuable:per4m'] },
       { id: 'orange',     name: 'ORANGE',        body: 0xe0701e, gifts: ['ammo:shells:dragonspit'] },                   // Dragonspit shells
       { id: 'yellow',     name: 'YELLOW',        body: 0xd0a020, gifts: ['ammo:flare:yellow'] },
-      { id: 'teal',       name: 'TEAL',          body: 0x22c8e0, gifts: ['ammo:ballistic:shock'] },                     // Shock Rounds' cyan
+      { id: 'teal',       name: 'TEAL',          body: 0x22c8e0, gifts: ['ammo:light:shock'] },                     // Shock Rounds' cyan
       // 2026-11-24 (Laurent): one lighter per Epsis can, each only from gifting that can (the cans unlock nothing else). body: the label's
       // background (sampled from the label; Diet and Super a touch off pure white and black); epsis: the can whose label (COLA_LABELS, Laurent's images) gives the logo, its background cut away, the ink kept, running
       // up both faces (look A, Laurent's pick on the Lite one)
@@ -7541,7 +7608,7 @@ var CONFIG = {
     shareLoose: true, // 2026-11-26 load time [CLAUDE]: loose loot on floors and racks of one look copies one model built once (item-look.js looseModel; shared geometry and materials, same picture). false = every item builds its own, as before
     // The options Laurent picked (Round 51): per item type. med.bigDressing: Rare, Epic and Prime dressings as version D, E or F (R213: E, trauma pouch)
     pick: { med: { instant: "A", overTime: "B", bigDressing: "E", testTubes: "C", bloodSample: "A", surgeryTools: "B", antibiotics: "A", bandage: "B", tourniquet: "A", hemoband: "B", coagulant: "C" /* 2026-11-28 Bleed meds, Laurent's picks (R1928): A Field issue, B Sealed packs, C Salvage tech */ }, // 2026-11-17: the unusable Medical items; Laurent's picks
-      ammo: { ballistic: "D", shells: "D", fuel: "B", plasma: "A", flare: "A", "ballistic:ap": "C", "ballistic:frag": "C", "shells:slug": "C", "shells:razor": "C", "ballistic:shock": "C", "shells:dragonspit": "C" }, // R402: ammo kinds all C (clips and carriers)
+      ammo: { light: "D", heavy: "D", shells: "D", fuel: "B", plasma: "A", flare: "A", "light:ap": "C", "heavy:ap": "C", "heavy:frag": "C", "shells:slug": "C", "shells:razor": "C", "light:shock": "C", "shells:dragonspit": "C" }, // R402: ammo kinds all C (clips and carriers)
       key: "A",
       quest: { importantDocument: "A", doctorsNote: "A", doctorsApple: "A", recipeBookRig: "A", recipeBookAsclepius: "A", captainsJournal: "B" /* 2026-11-27 (Laurent, R1580): the Field Log; */ /* 2026-11-26: the old plain Book (valuable look B) */ }, // 2026-11-23: the Supply Document, one look (a clipboard); 2026-11-26: the Doctor's Note and The Apple, one look each
       upgrade: { bolts: "D" /* 2026-11-26 (Laurent, R1524): D Machined, the currency look (models/bolt-money.js); was B, Salvaged */, metalPlates: "B", batteries: "C" /* 2026-11-22 (Laurent): the LysCo-branded cell (was B, slim teal) */, wires: "B", pipe: "B",

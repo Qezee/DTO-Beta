@@ -88,6 +88,22 @@ var SaveRules = (function () {
     Object.keys(base).forEach(function (k) { if (save[k] === undefined) { save[k] = base[k]; } });
     ProgressRules.STATS.forEach(function (k) { if (typeof save.stats[k] !== 'number') save.stats[k] = 0; });
     upgrade(H, save, warnings);
+    // 2026-11-28 (Laurent): Ballistics Rounds split into Light and Heavy. Every old round becomes Heavy; old Shock Rounds (Light only)
+    // become Light Shock. A loaded gun drops a kind its ammo type does not have (Heavy has no Shock, Light has no Frag) and loads the regular kind.
+    var W0 = typeof CONFIG !== 'undefined' ? CONFIG.weapons : null, HEAVYKINDS = { '': 1, ap: 1, frag: 1 }, LIGHTKINDS = { '': 1, ap: 1, shock: 1 };
+    function reammo(it) {
+      if (!it) return;
+      if (it.kind === 'ammo' && it.family === 'ballistic') it.family = it.variant === 'shock' ? 'light' : 'heavy';
+      if (it.kind === 'weapon' && it.weapon) {
+        var wc = W0 && W0[it.weapon], ok = wc && wc.ammo === 'heavy' ? HEAVYKINDS : wc && wc.ammo === 'light' ? LIGHTKINDS : null;
+        if (ok && Array.isArray(it.rounds)) it.rounds = it.rounds.map(function (k) { return ok[k || ''] ? k : ''; });
+        if (ok && it.favour && !ok[it.favour]) it.favour = '';
+        if (it.rounds && it.rounds.hydra && it.rounds.sets) it.rounds.sets.forEach(function (st) { if (st && st.type === 'ballistic') { st.type = 'heavy'; if (Array.isArray(st.rounds)) st.rounds = st.rounds.map(function (k) { return HEAVYKINDS[k || ''] ? k : ''; }); } if (st && st.want && st.want.type === 'ballistic') st.want.type = 'heavy'; });
+      }
+    }
+    eachList(save, function (list) { list.forEach(reammo); });
+    var lo1 = save.loadout; [lo1.armour, lo1.light, lo1.helmet, lo1.face, lo1.inv.worn, lo1.inv.wallet].concat(lo1.inv.quick || []).forEach(reammo);
+    Object.keys(save.shelves || {}).forEach(function (id) { var sh = save.shelves[id]; if (Array.isArray(sh)) sh.forEach(function (e) { if (e) reammo(e.item); }); });
     // 2026-11-23 (Laurent): the BPHS and the Light Stick moved from Valuables to Hardware (cat 'upgrade'); old saves follow
     var MOVED = { 'valuable:brokenHolo': 'upgrade', 'valuable:lightstick': 'upgrade' };
     function recat(it) { if (it && it.kind === 'loot' && MOVED[it.cat + ':' + it.item]) it.cat = MOVED[it.cat + ':' + it.item]; }
@@ -116,6 +132,13 @@ var SaveRules = (function () {
       }
     }
     delete save.credits;
+    // 2026-11-28 (Laurent): every Trust Factor within CONFIG.trust min..max (-10..+10): below goes to min, above to max
+    var TR = typeof CONFIG !== 'undefined' && CONFIG.trust;
+    if (TR && typeof TR.min === 'number' && typeof TR.max === 'number') {
+      var fit = function (v, what) { var c = Math.max(TR.min, Math.min(TR.max, v)); if (c !== v) warnings.push(what + ' Trust Factor ' + v + ' put back at ' + c); return c; };
+      if (typeof save.trust === 'number') save.trust = fit(save.trust, 'Mercenary');
+      var ft = save.factionTrust; if (ft && typeof ft === 'object') Object.keys(ft).forEach(function (k) { if (typeof ft[k] === 'number') ft[k] = fit(ft[k], k); });
+    }
     if (sizeFn) resize(save, sizeFn, warnings);
     return { save: save, warnings: warnings };
   }

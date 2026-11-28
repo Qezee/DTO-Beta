@@ -1334,11 +1334,11 @@
   // Mercenaries read it (Pirates ctx.trust). Changes: a shot that hurts a Mercenary, a kill, the extraction bonus (CONFIG.trust).
   var trustMem = null, mercShots = {};
   function trust() {
-    if (Save.live()) { var sv = Save.current(); if (typeof sv.trust !== 'number') sv.trust = CONFIG.trust.start; return sv.trust; } // R988: the save's own
-    if (trustMem === null) { trustMem = CONFIG.trust.start; try { var v = parseFloat(localStorage.getItem(CONFIG.trust.storageKey)); if (isFinite(v)) trustMem = v; } catch (e) {} }
+    if (Save.live()) { var sv = Save.current(); if (typeof sv.trust !== 'number') sv.trust = CONFIG.trust.start; sv.trust = PirateBrain.clampTrust(CONFIG.trust, sv.trust); return sv.trust; } // R988: the save's own
+    if (trustMem === null) { trustMem = CONFIG.trust.start; try { var v = parseFloat(localStorage.getItem(CONFIG.trust.storageKey)); if (isFinite(v)) trustMem = PirateBrain.clampTrust(CONFIG.trust, v); } catch (e) {} }
     return trustMem;
   }
-  function setTrust(v) { if (Save.live()) { Save.current().trust = v; Save.write(); return; } trustMem = v; try { localStorage.setItem(CONFIG.trust.storageKey, String(v)); } catch (e) {} }
+  function setTrust(v) { v = PirateBrain.clampTrust(CONFIG.trust, v); if (Save.live()) { Save.current().trust = v; Save.write(); return; } trustMem = v; try { localStorage.setItem(CONFIG.trust.storageKey, String(v)); } catch (e) {} }
   // One shot (shotKey) that hurt Mercenary m: -1 once per shot; a kill makes that shot -5 in all
   function mercHit(m, shotKey, killed) {
     if (!m || !PirateBrain.isMerc(CONFIG.pirates, m.type)) return; // 2026-11-22: the Mercenary faction (Ex-Marines too)
@@ -3166,7 +3166,7 @@
     if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = false; if (!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on)) a.melee = false; } // bare hands: the Shiv is on the floor (2026-11-27: F punches, Fists)
     var before = ammoTotals();
     Weapons.setPools(before); // spare ammo = the stacks in the grid
-    Weapons.setCells({ fuel: InvRules.bestCell(inv, 'fuel'), plasma: InvRules.bestCell(inv, 'plasma'), ballistic: 0, shells: 0 }); // a Fuel or Plasma reload loads the fullest cell
+    Weapons.setCells({ fuel: InvRules.bestCell(inv, 'fuel'), plasma: InvRules.bestCell(inv, 'plasma'), light: 0, heavy: 0, shells: 0 }); // a Fuel or Plasma reload loads the fullest cell
     // 2026-11-18 (R741 to R745): the wrist watch. Firing, aiming, reloading, melee, the ammo check, sprinting and the lighter
     // drop it; it can't come up while the left hand is busy; version B keeps it up while the inventory is open
     if (window.Watch) {
@@ -3369,6 +3369,7 @@
       failLamp: function (minDist, share) { return Look.failLamp(player.x, player.z, minDist, share, seen); }, alarm: falseAlarm }); // D6: lamps fail out of sight, far-off sounds
     var rl = Weapons.state().reloading > 0; if (rl && !wasReloading) onNoise('reload', CONFIG.noise.reload); wasReloading = rl; // R356: reloading is heard at 4 m
     clearedMark(sp); // 2026-11-28 (Laurent): rooms you walked into are cleared, no Pirate batch spawns there (CONFIG.director.cleared)
+    if (run.hub && window.QuestRaid && QuestRaid.reach) QuestRaid.reach(sp); // 2026-11-28: quest subtasks "get to the room" (Reach goals)
     // Pirates (2026-11-13): sense, move, loot, fight; spawn at 7:00 then every 7 to 10 minutes (CONFIG.pirates)
     Pirates.update(dt, { t: run.time, player: player, boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), sightNear: CONFIG.pirates.fastLookups === false ? null : pirateSightNear, shotNear: CONFIG.pirates.fastLookups === false ? null : pirateShotNear, solids: blocking, passable: Doors.passable, seen: seen, blockers: Astropods.blockers(),
       onNoise: onNoise, hurtPlayer: hurtByPirate, playerArmour: armourLevel, playerHead: playerHeadLevel, lamps: Look.lamps(), flashLevel: Look.beam().level, flashShape: Look.beam(), flares: Weapons.flares(), sticks: LightSticks.points(), fires: Weapons.fireZones(),

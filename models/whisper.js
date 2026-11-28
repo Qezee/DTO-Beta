@@ -1,4 +1,4 @@
-// Whisper .22 (working name): three look options for Laurent to pick from (3D Assets, 2026-11-10). Code models.
+// Whisper (working name): three look options for Laurent to pick from (3D Assets, 2026-11-10). Code models.
 // Laurent: "standard issue military weapon", and it shares a motif with the Military Carbine (built later).
 // Each option proposes a different motif; the one picked carries over to the Carbine.
 // All three share the military colours (olive drab frame, black painted steel, buff stencil) from

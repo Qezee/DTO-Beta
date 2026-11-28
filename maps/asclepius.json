@@ -238459,21 +238459,21 @@
  ],
  "ammo": [
   {
-   "family": "ballistic",
+   "family": "heavy",
    "x": 92.356,
    "z": 29.195,
    "floor": 2,
    "id": "ammo1"
   },
   {
-   "family": "ballistic",
+   "family": "light",
    "x": 92.256,
    "z": 29.295,
    "floor": 2,
    "id": "ammo2"
   },
   {
-   "family": "ballistic",
+   "family": "heavy",
    "x": 93.056,
    "z": 30.295,
    "floor": 2,

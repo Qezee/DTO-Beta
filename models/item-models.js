@@ -4,7 +4,7 @@
 //
 // ItemModels.make(spec, option) -> THREE.Group, real size (1 unit = 1 m), resting on the floor: origin at the bottom
 // centre, y up, the long side along x, the front (labels) toward +z.
-//   spec: { kind: 'med', rarity, med: 'instant' | 'overTime' } | { kind: 'ammo', fam: 'ballistic' | 'shells' | 'fuel' | 'plasma' }
+//   spec: { kind: 'med', rarity, med: 'instant' | 'overTime' } | { kind: 'ammo', fam: 'light' | 'heavy' | 'shells' | 'fuel' | 'plasma' }
 //       | { kind: 'key', level: 1 | 2 | 3 } | { kind: 'key', unique: 'CLOSET KEY' }
 //   option: 'A' | 'B' | 'C' (per group, ItemModels.options[group])
 // ItemModels.list() -> every spec there is (10 meds, 3 ammo, 3 level keys, 1 unique key example)
@@ -318,7 +318,7 @@ var ItemModels = (function () {
 
   // ================= AMMO (military look) =================
   function stencil(L, text, h, pos, rot) { L.push(label(text, h, pos, rot, 'stencil', null)); }
-  function famWord(f) { return f === 'ballistic' ? 'ROUNDS' : f === 'shells' ? 'SHELLS' : f === 'fuel' ? 'FUEL' : f === 'flare' ? 'FLARE' : 'PLASMA'; }
+  function famWord(f) { return f === 'light' ? 'LIGHT' : f === 'heavy' ? 'HEAVY' : f === 'shells' ? 'SHELLS' : f === 'fuel' ? 'FUEL' : f === 'flare' ? 'FLARE' : 'PLASMA'; }
   // 2026-11-21 (Laurent: Flares, the Flare Pistol's own ammo, five colours): two flare cartridges lying side by side, the one the
   // Flare Pistol loads (models/flare.js: brass rim, plastic case), the case in the Flare's colour (CONFIG.ammoKinds.flare[kind].colour),
   // a pale cap on the front end and a buff label band. One look for every option [CLAUDE].
@@ -346,7 +346,7 @@ var ItemModels = (function () {
       b.add('root', 'steel', 'brass', K.cyl(RB, BASE, 8), [x0 + dx * off, o.y, o.z + dz * off], [0, o.a, 0]);
     });
   }
-  // ---- R401: special ammo kinds (group 'ammoKind'), spec { kind: 'ammo', fam: 'ballistic' | 'shells', variant } ----
+  // ---- R401: special ammo kinds (group 'ammoKind'), spec { kind: 'ammo', fam: 'light' | 'heavy' | 'shells', variant } ----
   function kindDef(sp) { return CONFIG.ammoKinds[sp.fam][sp.variant] || {}; }
   function kindCol(sp) { return kindDef(sp).colour || 0x888888; }
   // One rifle round standing on its base at (x, 0, z): brass case, copper bullet, the tip painted the kind colour
@@ -381,7 +381,23 @@ var ItemModels = (function () {
       if (loads) shellLoad(b, sp, [x0 - dx * HULL / 2, o.y, o.z - dz * HULL / 2], o.a, o.s, R);
     });
   }
+  // 2026-11-28 (Laurent: Light and Heavy Rounds): Heavy Rounds are individual, bigger rounds, still one cell. Three loose rounds lying
+  // side by side, about twice the Light round's size: a case with a rim, a long tapered bullet. caseCol: a painted case (none = brass);
+  // tipCol: the bullet (copper when none); band: a painted ring at the neck. Every ammo look shows this for fam 'heavy' [CLAUDE].
+  function heavyRounds(b, sp) {
+    var d = sp.variant ? kindDef(sp) : {}, R = 0.0085, LEN = 0.042, tip = d.tipCol, cc = d.caseCol, band = sp.variant ? d.colour : undefined;
+    [{ z: -0.021, x: -0.004, a: 0.05 }, { z: 0, x: 0.006, a: -0.03 }, { z: 0.021, x: -0.002, a: 0.04 }].forEach(function (o) {
+      var c = Math.cos(o.a), sn = Math.sin(o.a), at = function (dx) { return [o.x + dx * c, R, o.z - dx * sn]; };
+      if (cc !== undefined) b.add('root', 'paint', cc, K.cyl(R, LEN, 7), at(0), [0, PI / 2 + o.a, 0]);
+      else b.add('root', 'steel', 'brassCase', K.cyl(R, LEN, 7), at(0), [0, PI / 2 + o.a, 0]);
+      b.add('root', 'steel', 'steel', K.cyl(R * 1.12, 0.004, 7), at(-LEN / 2 - 0.002), [0, PI / 2 + o.a, 0]); // the rim
+      if (band !== undefined) b.add('root', 'paint', band, K.cyl(R * 1.04, 0.006, 7), at(LEN / 2 - 0.006), [0, PI / 2 + o.a, 0], { noWear: true });
+      if (tip !== undefined) b.add('root', 'paint', tip, K.cyl(0.0022, 0.026, 7, R * 0.92), at(LEN / 2 + 0.013), [0, PI / 2 + o.a, 0], { noWear: true });
+      else b.add('root', 'steel', 'copper', K.cyl(0.0022, 0.026, 7, R * 0.92), at(LEN / 2 + 0.013), [0, PI / 2 + o.a, 0]);
+    });
+  }
   function kindA(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'plasma') return plasmaKind(b, L, sp);
     var col = kindCol(sp);
     if (sp.fam === 'shells') return shellPile(b, sp, col, false, null);
@@ -395,6 +411,7 @@ var ItemModels = (function () {
     stencil(L, kindDef(sp).short || '', 0.016, [0, h * 0.45, d / 2 + 0.0016]);
   }
   function kindB(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'plasma') return plasmaKind(b, L, sp);
     var col = kindCol(sp);
     if (sp.fam === 'shells') return shellPile(b, sp, 'oxblood', true, col, 4);
@@ -405,6 +422,7 @@ var ItemModels = (function () {
     stencil(L, kindDef(sp).short || '', 0.007, [0, h * 0.5, d / 2 + 0.0016]);
   }
   function kindC(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'plasma') return plasmaKind(b, L, sp);
     var col = kindCol(sp);
     var d = kindDef(sp);
@@ -430,14 +448,16 @@ var ItemModels = (function () {
   }
   // Ammo D: regular Ballistics Rounds in the AP / Frag clips, copper tips (the other ammo types use their B look)
   function ammoD(b, L, sp) {
-    if (sp.fam === 'ballistic') return clips(b, 'copper');
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
+    if (sp.fam === 'light') return clips(b, 'copper');
     if (sp.fam === 'shells') return carrier(b, { fam: 'shells', variant: '' }, 'oxblood', (CONFIG.ammoKinds.shells[''] || {}).colour || 'od'); // Laurent 2026-11-16: like Slugs and Razor
     return ammoB(b, L, sp);
   }
 
   function ammoA(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'shells') return shellsA(b);
-    if (sp.fam === 'ballistic') { // steel ammo can
+    if (sp.fam === 'light') { // steel ammo can
       var w = 0.2, h = 0.1, d = 0.09;
       b.add('root', 'paint', 'od', K.box(w, h, d, 0.004), [0, h / 2, 0]);
       b.pivot('lid', 'root', [0, h, -d / 2]);
@@ -468,8 +488,9 @@ var ItemModels = (function () {
   // and marks painted in the kind colour (green, orange, magenta) and the kind stencilled. The same in every ammoKind look.
   function plasmaKind(b, L, sp) { var c = kindCol(sp); cellA(b, L, c, c, kindDef(sp).short || ''); }
   function ammoB(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'shells') return shellsA(b);
-    if (sp.fam === 'ballistic') { // open card box showing brass case heads
+    if (sp.fam === 'light') { // open card box showing brass case heads
       var w = 0.15, h = 0.07, d = 0.1;
       b.add('root', 'paint', 'cardboard', K.box(w, h, d, 0.002), [0, h / 2, 0]);
       b.pivot('lid', 'root', [0, h, -d / 2]);
@@ -499,8 +520,9 @@ var ItemModels = (function () {
     }
   }
   function ammoC(b, L, sp) {
+    if (sp.fam === 'heavy') return heavyRounds(b, sp);
     if (sp.fam === 'shells') return shellsA(b);
-    if (sp.fam === 'ballistic') { // canvas pouch, case tops peeking out
+    if (sp.fam === 'light') { // canvas pouch, case tops peeking out
       var w = 0.13, h = 0.085, d = 0.05;
       b.add('root', 'cloth', 'od', K.box(w, h, d, 0.008), [0, h / 2, 0]);
       for (var i = 0; i < 5; i++) b.add('root', 'steel', 'brassCase', K.cyl(0.0065, 0.016, 6), [-0.04 + i * 0.02, h + 0.004, -0.008], UP);

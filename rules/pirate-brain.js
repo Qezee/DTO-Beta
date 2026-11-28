@@ -452,10 +452,12 @@ var PirateBrain = (function () {
   // grudge (you hurt it or a Mercenary it saw, this raid, R562), else 'neutral'.
   function mercMood(TC, trust, grudge) { return trust >= TC.helpAt ? 'help' : trust <= TC.hostileAt || grudge ? 'hostile' : 'neutral'; }
   // One shot that hurt a Mercenary: shot; that shot killed it: kill (counted once per shot: a kill after the shot's own -1 tops it up to kill)
-  function trustShot(TC, t) { return t + TC.shot; }
-  function trustKill(TC, t, shotCounted) { return t + TC.kill - (shotCounted ? TC.shot : 0); }
+  // 2026-11-28 (Laurent): the Trust Factor stays within TC.min..TC.max (every change below is clamped)
+  function clampTrust(TC, t) { var lo = typeof TC.min === 'number' ? TC.min : -Infinity, hi = typeof TC.max === 'number' ? TC.max : Infinity; return Math.max(lo, Math.min(hi, t)); }
+  function trustShot(TC, t) { return clampTrust(TC, t + TC.shot); }
+  function trustKill(TC, t, shotCounted) { return clampTrust(TC, t + TC.kill - (shotCounted ? TC.shot : 0)); }
   // At the Extract: +extractBonus when the raid lasted at least extractMinMinutes and you hurt no Mercenary in it (R569: even when none spawned)
-  function trustExtract(TC, t, runTime, hurtMerc) { return !hurtMerc && runTime >= TC.extractMinMinutes * 60 ? t + TC.extractBonus : t; }
+  function trustExtract(TC, t, runTime, hurtMerc) { return clampTrust(TC, !hurtMerc && runTime >= TC.extractMinMinutes * 60 ? t + TC.extractBonus : t); }
 
   // 2026-11-28 (Laurent): the low-ready standoff. A Mercenary-faction Pirate that is hostile to you (the Trust Factor) leaves you alone
   // while your gun is in low ready, unless you attacked a Mercenary this raid. When it spots you out of low ready it calls its line
@@ -519,5 +521,5 @@ var PirateBrain = (function () {
   }
 
   return { hostile: hostile, isMerc: isMerc, isRogue: isRogue, create: create, step: step, setMode: setMode, setGoal: setGoal, erraticKind: erraticKind, rollErratic: rollErratic, reach: reach, lockedIn: lockedIn,
-    mercMood: mercMood, lowReadyStep: lowReadyStep, trustShot: trustShot, trustKill: trustKill, trustExtract: trustExtract };
+    mercMood: mercMood, lowReadyStep: lowReadyStep, clampTrust: clampTrust, trustShot: trustShot, trustKill: trustKill, trustExtract: trustExtract };
 })();

@@ -68,6 +68,10 @@ var QuestRules = (function () {
   //                  one, home in the stash or grid); never taken. For Captain's Keycard in For Captain Eyes Only.
   //     Step         { kind: 'step', step: id, text }                          2026-11-27 (Prologue): ticked by the game (step() below: 'stash',
   //                  'equip', 'raid'), only once every goal before it is met, so the goals come one after the other
+  //     Reach        { kind: 'reach', map, rooms: [space ids], text, or? }      2026-11-28 (Laurent's subtasks): walk into one of the rooms
+  //                  (QuestRaid.reach); saved at once, kept if you die. or: { item, props, flags } (orMet) also meets it, as on Own goals.
+  //   Repair goals (2026-11-28) count the props in q.fixed, one goal per machine; with an objective, nth: i takes its i-th prop only.
+  //   layout: n and goals' was: old index (2026-11-28): a changed goal list; older saves have their counts moved (migrate).
   //   Extract may carry noLight: true (2026-11-27, Fear Factor): the raid counts only if no flashlight was lit in it (r.lit, game.js).
   //   A goal may carry ifFailed: { quest: id, count: n } (2026-11-27, Taste Test, Secret Meeting): its count is n once that quest failed.
   //   afterEnded: [quest ids] (2026-11-27): like after, but a failed quest (a lost choice) counts as ended too.
@@ -137,6 +141,7 @@ var QuestRules = (function () {
       if (ctx.fits && !ctx.fits(made)) { if (!ctx.hold) return false; held = true; } // no room: the trader holds the gift in a Gift Box (2026-11-23)
     }
     (save.quests = save.quests || {})[id] = { state: 'active', progress: 0, got: (d.goals || []).map(function () { return 0; }), fixed: {}, at: now || 0 };
+    if (d.layout) save.quests[id].layout = d.layout; // 2026-11-28: taken on the current goal list (migrate)
     if (d.start && d.start.lighter) save.lighter = true; // 2026-11-24 (Laurent): the Old Man's lighter, gear for good (never an item, never lost)
     if (held) ctx.hold(made, 0); else made.forEach(function (it) { ctx.add(it); });
     return true;
@@ -194,15 +199,51 @@ var QuestRules = (function () {
     var lo = save.loadout; if (!hs && lo && lo.quick) walk(lo.quick, 0);
     return seen > 0;
   }
+  // 2026-11-28 (Laurent: "add as many subtasks as possible"): how many a goal needs (goals() and live() read it)
+  function needOf(g) {
+    return g.kind === 'flag' || g.kind === 'own' || g.kind === 'reach' ? 1 : g.kind === 'flags' ? Math.max(1, (g.flags || []).length) : g.kind === 'repair' ? Math.max(1, (g.props || []).length) : g.kind === 'mark' ? Math.max(1, (g.rooms || []).length) : Math.max(1, g.count || 1);
+  }
+  // 2026-11-28: a Repair goal counts its props saved as fixed (q.fixed, by prop id), so a goal split into one per machine keeps
+  // the repairs a save made before the split
+  function fixedOf(g, q) { return (g.props || []).filter(function (p) { return !!(q && q.fixed && q.fixed[p]); }).length; }
+  // 2026-11-28: or: { item, props, flags, marks: [rooms] } on an Own or Reach goal: met too once you own the item, any of the props is fixed or any
+  // of the flags is set, things you can only do after it (the Doctor's Apple in hand: you were in Medical Waste). So a quest
+  // already under way, or a room entered another way, is never held back by a subtask added later [CLAUDE].
+  function orMet(g, save, q, keyOf, hs) {
+    var o = g.or; if (!o) return false;
+    if (o.item && keyOf && (have(save, o.item, keyOf, false, hs) > 0 || ownDeep(save, o.item, keyOf, hs))) return true;
+    if (o.props && o.props.some(function (p) { return !!(q && q.fixed && q.fixed[p]); })) return true;
+    if (o.marks && Object.keys((q && q.marked) || {}).some(function (k) { return o.marks.indexOf(k.split(':').slice(2).join(':')) >= 0; })) return true; // a room marked (R1933)
+    return !!(o.flags && o.flags.some(function (f) { return !!(save.flags && save.flags[f]); }));
+  }
+  // 2026-11-28: a quest whose goals were changed carries layout: n (2 and up); each goal kept from the old list carries was: its
+  // old index. A save's record from an older layout has its counts (got) and Light Stick marks moved to the new places once;
+  // a new goal starts at 0. Repairs are kept by prop (q.fixed) and need no move.
+  function migrate(d, q) {
+    var L = (d && d.layout) || 1; if (!q || (q.layout || 1) >= L) return false;
+    var old = q.got || [], got = [], to = {}, mk = {};
+    (d.goals || []).forEach(function (g, i) { got[i] = g.was != null ? old[g.was] || 0 : 0; if (g.was != null) to[g.was] = i; });
+    Object.keys(q.marked || {}).forEach(function (k) { var p = k.split(':'); if (to[p[1]] != null) mk[p[0] + ':' + to[p[1]] + ':' + p.slice(2).join(':')] = true; });
+    q.got = got; if (q.marked) q.marked = mk; q.layout = L;
+    return true;
+  }
+  function migrateAll(defs, save) {
+    var n = 0;
+    Object.keys((save && save.quests) || {}).forEach(function (id) { var d = find(defs, id); if (d && migrate(d, save.quests[id])) n++; });
+    return n;
+  }
   // How far each goal is: [{ goal, now, need, ok }]
   function goals(d, save, keyOf) {
     d = resolve(d, save);
-    var q = (save.quests || {})[d.id] || {}, got = q.got || [];
+    var q = (save.quests || {})[d.id] || {}, got;
+    migrate(d, (save.quests || {})[d.id]); got = q.got || [];
     var out = (d.goals || []).map(function (g, i) {
-      var need = g.kind === 'flag' || g.kind === 'own' ? 1 : g.kind === 'flags' ? Math.max(1, (g.flags || []).length) : g.kind === 'repair' ? Math.max(1, (g.props || []).length) : g.kind === 'mark' ? Math.max(1, (g.rooms || []).length) : Math.max(1, g.count || 1), now;
+      var need = needOf(g), now;
       if (q.state === 'done' || q.forced) now = need; // forced: 2026-11-26 the debug console's FINISH QUESTS (demo-console.js, forceAll)
       else if (g.kind === 'handIn' || g.kind === 'fetch') now = have(save, g.item, keyOf, g.distinct);
-      else if (g.kind === 'own') now = got[i] || ownDeep(save, g.item, keyOf) ? 1 : 0;
+      else if (g.kind === 'own') now = got[i] || ownDeep(save, g.item, keyOf) || orMet(g, save, q, keyOf) ? 1 : 0;
+      else if (g.kind === 'reach') now = got[i] || orMet(g, save, q, keyOf) ? 1 : 0; // 2026-11-28
+      else if (g.kind === 'repair') now = fixedOf(g, q); // 2026-11-28: by prop
       else if (g.kind === 'flag') now = save.flags && save.flags[g.flag] ? 1 : 0;
       else if (g.kind === 'flags') now = (g.flags || []).filter(function (f) { return !!(save.flags && save.flags[f]); }).length;
       else now = got[i] || 0;
@@ -248,15 +289,19 @@ var QuestRules = (function () {
   }
   function rivals(defs, d) { return d && d.choice ? (defs || []).filter(function (x) { return x !== d && x.choice === d.choice; }) : []; }
   function refresh(defs, save, keyOf) {
+    migrateAll(defs, save);
     settle(defs, save, keyOf);
     Object.keys(save.quests || {}).forEach(function (id) {
       var q = save.quests[id], d = find(defs, id); if (!d || q.state !== 'active') return;
-      (d.goals || []).forEach(function (g, i) { if (g.kind === 'own' && keyOf && ownDeep(save, g.item, keyOf)) { q.got = q.got || []; q.got[i] = 1; } }); // found once: kept (2026-11-27)
+      (d.goals || []).forEach(function (g, i) {
+        if ((g.kind === 'own' && keyOf && ownDeep(save, g.item, keyOf)) || ((g.kind === 'own' || g.kind === 'reach') && orMet(g, save, q, keyOf))) { q.got = q.got || []; q.got[i] = 1; } // found once: kept (2026-11-27); or met: kept (2026-11-28)
+      });
       q.progress = progressOf(d, save, keyOf);
     });
   }
   // A raid ended: kills (kind -> n) and an extract on map count toward active quests' kill and extract goals
   function raidEnded(defs, save, r) {
+    migrateAll(defs, save);
     settle(defs, save, r.keyOf); // what the raid did in the world (planters burnt) is settled before what it carried out
     Object.keys(save.quests || {}).forEach(function (id) {
       var q = save.quests[id], d = resolve(find(defs, id), save); if (!d || q.state !== 'active') return;
@@ -284,12 +329,15 @@ var QuestRules = (function () {
   // raid's start in case the last one never ended, closed page). Returns the ids cleared.
   function raidStart(defs, save) {
     var out = [];
+    migrateAll(defs, save); // 2026-11-28: before the raid reads goal indices (repair spots, marks, reach rooms)
     Object.keys(save.quests || {}).forEach(function (id) {
       var q = save.quests[id], d = find(defs, id); if (!d || !d.oneRaid || q.state !== 'active' || q.forced) return;
       var ms = (d.goals || []).map(function (g, i) { return g.kind === 'mark' ? i : -1; }).filter(function (i) { return i >= 0; });
       if (!ms.length) return;
       if (ms.every(function (i) { return (q.got && q.got[i] || 0) >= Math.max(1, (d.goals[i].rooms || []).length); })) return;
-      if (!ms.some(function (i) { return q.got && q.got[i]; })) return;
+      var rs = (d.goals || []).map(function (g, i) { return g.kind === 'reach' ? i : -1; }).filter(function (i) { return i >= 0; }); // 2026-11-28 (R1933): the Get to subtasks start again with the marks
+      if (!ms.concat(rs).some(function (i) { return q.got && q.got[i]; })) return;
+      rs.forEach(function (i) { q.got[i] = 0; });
       ms.forEach(function (i) {
         q.got[i] = 0;
         Object.keys(q.marked || {}).forEach(function (k) { if (k.indexOf(id + ':' + i + ':') === 0) delete q.marked[k]; });
@@ -343,6 +391,7 @@ var QuestRules = (function () {
   // unmet Step goal of that id whose goals before it are all met. Returns [{ quest, goal }] ticked.
   function step(defs, save, id, keyOf) {
     var out = [];
+    migrateAll(defs, save);
     Object.keys(save.quests || {}).forEach(function (qid) {
       var q = save.quests[qid], d = find(defs, qid); if (!d || q.state !== 'active') return;
       var gs = goals(d, save, keyOf || function () { return ''; });
@@ -422,6 +471,21 @@ var QuestRules = (function () {
     q.marked[k] = true; q.got = q.got || []; q.got[goalIndex] = (q.got[goalIndex] || 0) + 1;
     return true;
   }
+  // 2026-11-28 (Laurent: "a subtask for getting in the right room"): Reach goals still to do on this map: [{ quest, goal (index),
+  // rooms: [space ids], text }]. Ticked the moment you walk into one of the rooms (QuestRaid.reach), saved at once like a repair.
+  function reaches(defs, save, map) {
+    var out = [];
+    activeOn(defs, save, map).forEach(function (d) {
+      var q = save.quests[d.id];
+      (d.goals || []).forEach(function (g, i) { if (g.kind === 'reach' && g.map === map && !(q.got && q.got[i])) out.push({ quest: d.id, goal: i, rooms: g.rooms || [], text: g.text || '' }); });
+    });
+    return out;
+  }
+  function reached(save, questId, goalIndex) {
+    var q = save.quests && save.quests[questId]; if (!q || q.state !== 'active') return false;
+    q.got = q.got || []; if (q.got[goalIndex]) return false;
+    q.got[goalIndex] = 1; return true;
+  }
 
   // ---- 2026-11-26 quest nod (Laurent: "a small visual indicator when a player succeeds a task or subtask in a quest, as well as a
   // sound effect ... very minimal"). CONFIG.hub.quests.nod; QuestRaid.watch calls these during the raid.
@@ -431,14 +495,17 @@ var QuestRules = (function () {
   // live grids; Repair, Mark and Flag goals are saved the moment they happen; Extract goals only move when the raid ends.
   function live(defs, save, keyOf, o) {
     o = o || {}; var out = [];
+    migrateAll(defs, save);
     activeOn(defs, save).forEach(function (d) {
       var q = save.quests[d.id], got = q.got || [];
       if (q.forced) return;
       d = resolve(d, save);
       (d.goals || []).forEach(function (g, i) {
-        var need = g.kind === 'flag' || g.kind === 'own' ? 1 : g.kind === 'flags' ? Math.max(1, (g.flags || []).length) : g.kind === 'repair' ? Math.max(1, (g.props || []).length) : g.kind === 'mark' ? Math.max(1, (g.rooms || []).length) : Math.max(1, g.count || 1), now;
+        var need = needOf(g), now;
         if (g.kind === 'handIn' || g.kind === 'fetch') now = have(save, g.item, keyOf, g.distinct, o.holders);
-        else if (g.kind === 'own') now = got[i] || ownDeep(save, g.item, keyOf, o.holders) ? 1 : 0;
+        else if (g.kind === 'own') now = got[i] || ownDeep(save, g.item, keyOf, o.holders) || orMet(g, save, q, keyOf, o.holders) ? 1 : 0;
+        else if (g.kind === 'reach') now = got[i] || orMet(g, save, q, keyOf, o.holders) ? 1 : 0; // 2026-11-28
+        else if (g.kind === 'repair') now = fixedOf(g, q); // 2026-11-28: by prop
         else if (g.kind === 'flags') now = (g.flags || []).filter(function (f) { return !!(save.flags && save.flags[f]); }).length;
         else if (g.kind === 'flag') now = save.flags && save.flags[g.flag] ? 1 : 0;
         else if (g.kind === 'kill') {
@@ -479,6 +546,7 @@ var QuestRules = (function () {
   // (the Multitool). Defs should be resolved (ObjectiveRules.resolveDefs) so map objectives carry their tool.
   function needed(defs, save) {
     var out = [];
+    migrateAll(defs, save);
     (defs || []).forEach(function (d) {
       var q = save && save.quests && save.quests[d.id]; if (!q || q.state !== 'active') return;
       (resolve(d, save).goals || []).forEach(function (g, i) {
@@ -491,13 +559,14 @@ var QuestRules = (function () {
   }
   function needs(list, key) { return !!key && (list || []).some(function (item) { return matches(item, key); }); }
   function noLight(defs, save, map) {
+    migrateAll(defs, save);
     return activeOn(defs, save, map).filter(function (d) {
       var q = save.quests[d.id] || {}; if (q.forced) return false;
       return (d.goals || []).some(function (g, i) { return g.kind === 'extract' && g.noLight && g.map === map && ((q.got || [])[i] || 0) < Math.max(1, g.count || 1); });
     }).map(function (d) { return d.name || d.id; });
   }
 
-  return { needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
+  return { needOf: needOf, migrate: migrate, migrateAll: migrateAll, reaches: reaches, reached: reached, needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
     rows: rows, view: view, options: options, BUCKETS: BUCKETS,
     find: find, blocked: blocked, offered: offered, accept: accept, hasLighter: hasLighter, goals: goals, progressOf: progressOf, refresh: refresh,
     raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, take: take, settle: settle, rivals: rivals };

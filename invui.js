@@ -17,7 +17,7 @@ var InvUI = (function () {
   // Gamepad: cur = highlight ({zone: 'grid', x, y} or {zone: 'box', i}); carry = item being moved; lastA = last A tap
   var cur = { zone: 'grid', x: 0, y: 0 }, carry = null, lastA = null, bFired = false, clock = 0, boxCur = false, bPend = null, bWas = false, bSwallow = false, bHad = false; // clock: game time, for double taps
   var hover = null, lastB = null; // Round 49 step 3: the item under the mouse (G holds it); 
-  var FAM = { ballistic: 'ROUNDS', shells: 'SHELLS', fuel: 'FUEL', plasma: 'PLASMA', flare: 'FLARES' };
+  var FAM = { light: 'LIGHT', heavy: 'HEAVY', shells: 'SHELLS', fuel: 'FUEL', plasma: 'PLASMA', flare: 'FLARES' };
   // 2026-11-16 (Laurent, R403 to R405): Storage items. cs = the Storage item open in the case panel (in your grid, or inside a
   // Storage item there); its grid is cs.inner, drawn at ccell px a cell (smaller for big insides). Drag source / zone name: 'case'.
   var cs = null, ccell = 58;

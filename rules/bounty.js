@@ -44,7 +44,8 @@ var BountyRules = (function () {
       needs: { quests: arr(n.quests), level: Math.max(0, Math.floor(+n.level || 0)), flags: arr(n.flags) },
       map: { mode: m.mode === 'multiple' ? 'multiple' : 'one', file: String(m.file || '') },
       task: String(d.task || d.text || ''), dialogue: String(d.dialogue || ''),
-      objectives: (Array.isArray(d.objectives) ? d.objectives : []).concat((d.goals || []).filter(function (g) { return g && g.objective; }).map(function (g) { return { map: g.map, id: g.objective }; })) // game quests: from their goals
+      objectives: (Array.isArray(d.objectives) ? d.objectives : []).concat((d.goals || []).filter(function (g) { return g && g.objective; }).map(function (g) { return { map: g.map, id: g.objective }; }))
+        .filter(function (o, i, all) { return all.findIndex(function (x) { return x && o && x.map === o.map && x.id === o.id; }) === i; }) // game quests: from their goals; 2026-11-28: once each (Improvised Plumber's two tanks share one)
         .filter(function (o, i, all) { return o && o.map && o.id && all.findIndex(function (x) { return x && x.map === o.map && x.id === o.id; }) === i; }).map(function (o) { return { map: String(o.map), id: String(o.id) }; }),
       reward: { xp: Math.max(0, +r.xp || 0), credits: creditsOf(r.credits), items: {}, flags: arr(r.flags), complete: String(r.complete || ''), other: String(r.other || '') }
     };

@@ -135,8 +135,8 @@ var LEVEL = {
 
   // Ammo pickups (family + where). Amount per family is in CONFIG.ammo.pickupRounds.
   ammo: [
-    { family: 'ballistic', x: 42.5, z: -25 },  // Room B, by the console
-    { family: 'ballistic', x: 12.6, z: -22.4 } // Storage D
+    { family: 'heavy', x: 42.5, z: -25 },  // Room B, by the console
+    { family: 'light', x: 12.6, z: -22.4 } // Storage D
   ],
 
   playerStart: { x: 2.2, z: 3, yaw: -Math.PI / 2 } // facing east, toward the inner airlock door

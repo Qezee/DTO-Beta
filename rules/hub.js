@@ -429,13 +429,17 @@ var HubRules = (function () {
   // 2026-11-28 (Laurent): the Prisoner's FACTIONS tab (CONFIG.hub.factions). TR = CONFIG.trust. The Mercenaries' Trust Factor is
   // save.trust (the one their mood reads); the others are kept in save.factionTrust.
   function faction(H, id) { return ((H.factions && H.factions.list) || []).filter(function (f) { return f.id === id; })[0] || null; }
+  // 2026-11-28 (Laurent): every Trust Factor stays within TR.min..TR.max (-10..+10)
+  function clampTrust(TR, v) { return Math.max(typeof TR.min === 'number' ? TR.min : -Infinity, Math.min(typeof TR.max === 'number' ? TR.max : Infinity, v)); }
   function factionTrust(H, TR, save, id) {
     var f = faction(H, id); if (!f) return null;
-    if (id === 'mercenary') return typeof save.trust === 'number' ? save.trust : TR.start;
-    var ft = save.factionTrust || {}; return typeof ft[id] === 'number' ? ft[id] : (f.start || 0);
+    if (id === 'mercenary') return clampTrust(TR, typeof save.trust === 'number' ? save.trust : TR.start);
+    var ft = save.factionTrust || {}; return clampTrust(TR, typeof ft[id] === 'number' ? ft[id] : (f.start || 0));
   }
-  function bribe(H, TR, save, id) { // { ok, trust } or { ok: false, reason: 'faction' | 'bolts', bolts }
+  function atMaxTrust(H, TR, save, id) { return typeof TR.max === 'number' && factionTrust(H, TR, save, id) >= TR.max; }
+  function bribe(H, TR, save, id) { // { ok, trust } or { ok: false, reason: 'faction' | 'max' | 'bolts', bolts }
     var f = faction(H, id); if (!f) return { ok: false, reason: 'faction' };
+    if (atMaxTrust(H, TR, save, id)) return { ok: false, reason: 'max', trust: TR.max }; // [CLAUDE] no Bolts taken at the top
     if (!spend(H, save, f.bribe)) return { ok: false, reason: 'bolts', bolts: f.bribe };
     var v = factionTrust(H, TR, save, id) + 1;
     if (id === 'mercenary') save.trust = v; else (save.factionTrust = save.factionTrust || {})[id] = v;
@@ -444,5 +448,5 @@ var HubRules = (function () {
 
   return { giftItem: giftItem, isMachine: isMachine, never: never, hot: hot, scrapPrice: scrapPrice, trader: trader, isOpen: isOpen, keyOf: keyOf, stock: stock, price: price, buy: buy, buyable: buyable, buyMany: buyMany, sell: sell,
     units: units, sellCredits: sellCredits, isBolts: isBolts, balance: balance, earn: earn, canEarn: canEarn, spend: spend, bank: bank, holdGift: holdGift, boltStacks: boltStacks, rowId: rowId, shelf: shelf, shelfRow: shelfRow, rowPrice: rowPrice, restock: restock, keyRarity: keyRarity, equipped: equipped, takeEquipped: takeEquipped,
-    canUpgradeStash: canUpgradeStash, upgradeStash: upgradeStash, stashUpgradePrice: stashUpgradePrice, stashWorth: stashWorth, goingPrice: goingPrice, resaleOf: resaleOf, unlock: unlock, orderPrice: orderPrice, acceptOrder: acceptOrder, declineOrder: declineOrder, deliverOrder: deliverOrder, hasAddon: hasAddon, canBuildAddon: canBuildAddon, buildAddon: buildAddon, faction: faction, factionTrust: factionTrust, bribe: bribe };
+    canUpgradeStash: canUpgradeStash, upgradeStash: upgradeStash, stashUpgradePrice: stashUpgradePrice, stashWorth: stashWorth, goingPrice: goingPrice, resaleOf: resaleOf, unlock: unlock, orderPrice: orderPrice, acceptOrder: acceptOrder, declineOrder: declineOrder, deliverOrder: deliverOrder, hasAddon: hasAddon, canBuildAddon: canBuildAddon, buildAddon: buildAddon, faction: faction, factionTrust: factionTrust, atMaxTrust: atMaxTrust, clampTrust: clampTrust, bribe: bribe };
 })();

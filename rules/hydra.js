@@ -7,7 +7,7 @@
 // type it sets (1st drop set 1, 2nd drop set 2, ...); R fills both sets with their own types, or only the empty one when
 // exactly one is empty. The set in hand stays in hand; the other one is loaded in the background.
 var HydraRules = (function () {
-  var TYPES = ['ballistic', 'shells', 'plasma', 'fuel', 'flare']; // an empty set with no type picked takes the first one you carry [CLAUDE order]
+  var TYPES = ['heavy', 'light', 'shells', 'plasma', 'fuel', 'flare']; // an empty set with no type picked takes the first one you carry [CLAUDE order]
 
   function isHydra(cfg) { return !!(cfg && cfg.multiAmmo); }
 

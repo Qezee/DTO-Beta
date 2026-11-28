@@ -45,7 +45,7 @@ var ObjectiveRules = (function () {
     var o = objs && objs[g.objective], c = {};
     Object.keys(g).forEach(function (k) { c[k] = g[k]; });
     if (!o) { c.missing = true; if (c.kind === 'repair') c.props = []; else c.rooms = []; return c; }
-    if (o.kind === 'repair') { c.props = o.props.slice(); c.tool = o.tool; c.time = o.time; c.label = o.label; }
+    if (o.kind === 'repair') { c.props = g.nth != null ? o.props.slice(g.nth, g.nth + 1) : o.props.slice(); c.tool = o.tool; c.time = o.time; c.label = o.label; } // nth (2026-11-28): one machine of the objective, a subtask each
     else c.rooms = o.rooms.slice();
     return c;
   }

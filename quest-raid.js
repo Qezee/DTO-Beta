@@ -5,10 +5,11 @@
 //   QuestRaid.target(px, pz, yaw) the repair spot in front of you within reach, or null: { spot, dist }
 //   QuestRaid.hasTool(inv, key)   the tool anywhere in your inventory (grid, bag, quick slots)
 //   QuestRaid.done(spot)          a spot repaired: written to the save at once
+//   QuestRaid.reach(sp)           the room you stand in: Reach goals of its room ticked (2026-11-28)
 //   QuestRaid.watch(dt, inv, kills) the quest nod: goals met or moved on since the last look (2026-11-26)
 // Door locks of active quests are set when the map is read (MapLoader, QuestRules.mapPatch).
 var QuestRaid = (function () {
-  var spots = [], placed = [], nodSt = null, nodT = 0; // nodSt, nodT: the quest nod's memory this raid and its look timer (watch, below)
+  var spots = [], placed = [], nodSt = null, nodT = 0, lastSp = null; // lastSp: the room you were in at the last reach() look // nodSt, nodT: the quest nod's memory this raid and its look timer (watch, below)
   function defs() { // 2026-11-23 (R1394): objective goals filled from the map file
     var d = (CONFIG.hub.quests && CONFIG.hub.quests.list) || [];
     return typeof ObjectiveRules !== 'undefined' && MapLoader.objectivesOf ? ObjectiveRules.resolveDefs(d, MapLoader.objectivesOf) : d;
@@ -37,7 +38,7 @@ var QuestRaid = (function () {
   }
 
   function start(save, rand) {
-    spots = []; placed = []; nodSt = null; nodT = 0;
+    spots = []; placed = []; nodSt = null; nodT = 0; lastSp = null;
     Loot.all().forEach(function (b) { delete b.used; });
     if (!save) return;
     rand = rand || Math.random;
@@ -130,6 +131,23 @@ var QuestRaid = (function () {
     return out;
   }
 
+  // 2026-11-28 (Laurent: "a subtask for getting in the right room for a room-specific quest"): sp = the room you stand in (game.js,
+  // every frame). When it changes, each pending Reach goal whose rooms hold it is ticked and saved at once; the quest nod shows it.
+  // A piece of a split room (splitOf, 's25.w2') counts for its room only when it carries the room's name: The RIG's Public
+  // Bathroom is a piece of the Office (s1.w3) opening on the corridor, and must not tick "Get into the Office". Returns [{ quest, goal }].
+  function reach(sp) {
+    var id = sp ? sp.id : null; if (id === lastSp) return []; lastSp = id;
+    var s = Save.current(), out = []; if (!s || !sp) return out;
+    var base = sp.splitOf || String(sp.id).split('.')[0], bs = base !== sp.id ? (LEVEL.spaces || []).filter(function (q) { return q.id === base; })[0] : null;
+    var piece = base !== sp.id && (!bs || bs.label === sp.label);
+    QuestRules.reaches(defs(), s, mapName()).forEach(function (r) {
+      var hit = r.rooms.indexOf(sp.id) >= 0 || (piece && r.rooms.indexOf(base) >= 0);
+      if (hit && QuestRules.reached(s, r.quest, r.goal)) out.push({ quest: r.quest, goal: r.goal });
+    });
+    if (out.length) { QuestRules.refresh(defs(), s, HubRules.keyOf); Save.write(); }
+    return out;
+  }
+
   // 2026-11-26 (Laurent): the quest nod. Called every frame of a raid from the HUB; looks every CONFIG.hub.quests.nod.every s.
   // inv: the raid's live inventory; kills: this raid's kills (kind -> n). Returns [{ quest, name, goal, kind }] (QuestRules.nods),
   // empty on the first look, which only remembers where every goal stood when the raid began.
@@ -159,6 +177,6 @@ var QuestRaid = (function () {
   // 2026-11-27 (Fear Factor): the names of active quests that want this raid with no flashlight lit ([] = none)
   function noLight() { var s = Save.current(); return s ? QuestRules.noLight(defs(), s, mapName()) : []; }
 
-  return { liveProgress: liveProgress, noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, toolItem: toolItem, hasTool: hasTool, done: done, make: make,
-    spots: function () { return spots.slice(); }, placed: function () { return placed.slice(); }, clear: function () { spots = []; placed = []; nodSt = null; } };
+  return { reach: reach, liveProgress: liveProgress, noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, toolItem: toolItem, hasTool: hasTool, done: done, make: make,
+    spots: function () { return spots.slice(); }, placed: function () { return placed.slice(); }, clear: function () { spots = []; placed = []; nodSt = null; lastSp = null; } };
 })();

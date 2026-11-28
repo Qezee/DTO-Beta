@@ -444,19 +444,19 @@ var Hub = (function () {
   function factionsView(s, t) {
     var F = H.factions, bal = HubRules.balance(H, s);
     var rows = F.list.map(function (f) {
-      var v = HubRules.factionTrust(H, CONFIG.trust, s, f.id), can = bal >= f.bribe;
+      var v = HubRules.factionTrust(H, CONFIG.trust, s, f.id), top = HubRules.atMaxTrust(H, CONFIG.trust, s, f.id), can = !top && bal >= f.bribe;
       return '<div class="fcRow"><span class="fcName">' + esc(f.name) + '</span><span class="fcTrust" title="Trust Factor">' + UiLook.seg7(String(v), 22) + '</span>' +
         '<span class="fcPrice">' + crHtml(t, f.bribe) + ' <small>FOR +1</small></span>' +
-        '<button data-bribe="' + f.id + '"' + (can ? ' class="lit"' : ' disabled title="Not enough Bolts in the stash"') + '>BRIBE</button></div>';
+        '<button data-bribe="' + f.id + '"' + (can ? ' class="lit"' : top ? ' disabled title="Trust Factor at its highest (+' + CONFIG.trust.max + ')"' : ' disabled title="Not enough Bolts in the stash"') + '>BRIBE</button></div>';
     }).join('');
     return '<div class="mkWrap"><div class="mkBox fcBox"><div class="mkHead">TRUST FACTOR</div>' + rows + '</div>' +
-      '<div class="hubNote">Each bribe is paid from the Bolts in your stash and adds +1 to that faction\'s Trust Factor.</div></div>';
+      '<div class="hubNote">Each bribe is paid from the Bolts in your stash and adds +1 to that faction\'s Trust Factor (from ' + CONFIG.trust.min + ' to +' + CONFIG.trust.max + ').</div></div>';
   }
   function bribeDo(id) {
     var s = Save.current(); if (!s) return;
     var f = HubRules.faction(H, id), r = HubRules.bribe(H, CONFIG.trust, s, id);
     if (r.ok) { say('BRIBED THE ' + f.name + ' FOR ' + r.bolts + ' CR. TRUST ' + r.trust + '.'); if (window.Sfx && Sfx.menuClick) Sfx.menuClick(); }
-    else say(r.reason === 'bolts' ? 'NOT ENOUGH BOLTS: ' + r.bolts + ' CR.' : 'NO SUCH FACTION.');
+    else say(r.reason === 'bolts' ? 'NOT ENOUGH BOLTS: ' + r.bolts + ' CR.' : r.reason === 'max' ? 'THE ' + f.name + ' TRUST YOU ALL THEY CAN.' : 'NO SUCH FACTION.');
     Save.write(); renderShop();
   }
   // 2026-11-28: a word on the MARKET tab when she has something for you: a pre-order offer, units you can deliver, or a Wanted item you have
@@ -865,6 +865,7 @@ var Hub = (function () {
     if (g.kind === 'repair') return 'REPAIR ' + ((g.props || []).length > 1 ? (g.props || []).length + ' ' : 'THE ') + (g.label || 'TODO_MACHINE') + on;
     if (g.kind === 'own') return 'FIND ' + keyName(g.item) + on; // 2026-11-27
     if (g.kind === 'mark') return 'MARK ' + ((g.rooms || []).length > 1 ? (g.rooms || []).length + ' ROOMS' : 'THE ROOM') + ' WITH A LIGHT STICK' + on;
+    if (g.kind === 'reach') return 'GET TO THE ROOM' + on; // 2026-11-28 (every quest's Reach goal has its own text)
     return 'TODO_GOAL_TEXT'; // flag goals: the flag's id is never shown (R958)
   }
   function rewardHtml(d, t, noItems) { // noItems (2026-11-27): the items are in a grid above
