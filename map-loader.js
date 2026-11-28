@@ -963,6 +963,7 @@ var MapLoader = (function () {
     if (map.rules && map.rules.spawnEitherSet) level.spawnEitherSet = true; // 2026-11-20 (R903): a run may start at Set B airlocks too
     if (map.hub && map.rules && map.rules.hub) level.hub = JSON.parse(JSON.stringify(map.hub)); // 2026-11-22 walkable HUB (hub-walk-plan.md): traders, blockers, interaction points (hub-walk.js)
     if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164, Asclepius): a lamp grid in big rooms (rules/lights.js)
+    if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27 (Asclepius Chemistry Lab): railed raised floors take their room's lower-wall skin on their sides (world.js)
     // 2026-11-23 (Laurent, HUB: "lights ... come from real light sources, so wall fixtures and standing lamps"): map.lamps lists the
     // map's own lamps; with map.rules.mapLamps only these light it (no automatic ceiling or wall lamps; rules/lights.js)
     if (map.lamps) level.lamps = copy(map.lamps);
@@ -1094,6 +1095,7 @@ var MapLoader = (function () {
     if ((map.elevators || []).length) level.elevatorKey = elevatorKeyOf(map);
     if (map.hub && map.rules && map.rules.hub) level.hub = JSON.parse(JSON.stringify(map.hub)); // 2026-11-22 walkable HUB (hub-walk-plan.md): traders, blockers, interaction points (hub-walk.js)
     if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164): see convert
+    if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27: see convert
     // each floor's neverLock (map list + its hangar doors) was joined above; keep each id once
     if (map.neverLock || level.neverLock) level.neverLock = (map.neverLock || []).concat(level.neverLock || []).filter(function (id, i, a) { return a.indexOf(id) === i; });
     buildShafts(map, level, floors, start, warnings);

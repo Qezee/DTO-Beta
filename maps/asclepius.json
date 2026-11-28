@@ -29,7 +29,8 @@
    300,
    300
   ],
-  "layers": null
+  "layers": null,
+  "catwalkSkin": true
  },
  "sectors": [
   {

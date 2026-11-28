@@ -777,7 +777,14 @@ var World = (function () {
       } else if (p.round && p.run) {
         roundStep(p, pb);
       } else {
-        addBox(group, w, p.top - pb, d, cx, (p.top + pb) / 2, cz, p.stair ? mm.metal : mm.crate);
+        // 2026-11-27 (Laurent: the Chemistry Lab catwalks on Asclepius looked broken: 2.4 m blocks in the crate texture, giant rivets):
+        // on a map with rule catwalkSkin, a railed raised floor's sides take the lower-wall skin of the room it stands in
+        var sideMat = p.stair ? mm.metal : mm.crate;
+        if (level.catwalkSkin && p.rail && !p.stair) {
+          var csp = level.spaces.filter(function (q) { return cx >= q.x0 && cx <= q.x1 && cz >= q.z0 && cz <= q.z1; })[0], cm = skinMats(csp);
+          if (cm.wallLower && cm.wallLower !== mm.wallLower) sideMat = cm.wallLower;
+        }
+        addBox(group, w, p.top - pb, d, cx, (p.top + pb) / 2, cz, sideMat);
         addBox(group, w, 0.02, d, cx, p.top + 0.01, cz, mm.floorCorridor);
       }
       p = pc; w = p.x1 - p.x0; d = p.z1 - p.z0;
