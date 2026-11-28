@@ -1486,6 +1486,21 @@ var CONFIG = {
     },
     // The CHARACTER tab's record (Laurent 2026-11-20, wireframe): lifetime counts kept in save.record (SaveRules.addRecord).
     // "Astropod kills" counts every genus of the Astropodae family (Laurent); eggs are listed apart [CLAUDE].
+    // 2026-11-27 (Laurent, R1812 to R1815): a new save's onboarding through the Prologue quest (rules/onboarding.js, onboarding.js).
+    // The ship: a small box on the right says `find` until you talk to the Old Man or press Tab; both open his trader screen. Forced
+    // steps (a dim overlay with one lit control, the only one that works; Enter or pad A presses it): his QUESTS tab, ACCEPT on
+    // the Prologue, then (equip step done) the RAID tab and START RAID on The RIG. Each next goal shows in the same box. The first
+    // time a flashlight is equipped, the battery tip (one button). Saves that had taken a quest before skip it all (SaveRules.check).
+    onboarding: {
+      on: true,
+      quest: 'prologue',                 // the quest it walks through
+      find: 'Find the Old Man',          // [FIXED] Laurent's words
+      raidMap: 'test-map',               // the space map dot START RAID is forced onto (The RIG)
+      equip: { weapon: 'p9', ammo: 'ballistic' }, // the equip goal: this weapon in a weapon slot, rounds of this family in the loadout (grid, quick slots, bag, or loaded), and any flashlight worn (light slot, or mounted on a gun)
+      lightTip: { text: 'Flashlights and similar devices need a new battery every 15 minutes, or they run out.', button: 'CONTINUE' }, // [CLAUDE wording] from Laurent's line; the button label is his
+      dim: 0.72,                         // the overlay's darkness [CLAUDE]
+      pad: 6                             // px: the lit rectangle's margin round the control [CLAUDE]
+    },
     // The QUESTS tab (R1015, R1016, Laurent 2026-11-20). list: the quest definitions [{ id, trader, name, location }], none until the
     // quest plan; a save's progress is save.quests[id] = { state: 'active' | 'done', progress: 0..1 } (rules/quests.js).
     // 2026-11-21 (Laurent): each trader's screen has a QUESTS tab beside STOCK to browse, accept and complete its quests.
@@ -1496,10 +1511,25 @@ var CONFIG = {
       // 2026-11-21 (Laurent, R1092): The Old Man's first three quests, all offered at the start; the first one finished unlocks The
       // Doctor and The Matron (firstUnlock, R964). Rewards from Laurent's Bounty export 2026-11-23. Map ids: test-map = The RIG.
       list: [
-        { id: 'importantDocument', trader: 'oldMan', name: 'An Important Document', location: 'The RIG',
+        // 2026-11-27 (Laurent, R1812 to R1815): the Prologue, a new save's first quest and the only one offered until it is done
+        // (the three below wait on it). The onboarding (onboarding.js, CONFIG.hub.onboarding) walks the player through it. It gives
+        // what An Important Document (the lighter) and Pest Control (the P-9s, rounds, flashlights, batteries) gave before. Its
+        // four goals come one after the other; 'step' goals are ticked by the game (QuestRules.step). Once extracted it is handed in
+        // at the Old Man (2026-11-27, Laurent: was completed by itself, R1812 a): back on the ship, the menu opened (Tab or talking to
+        // him) forces TRADERS, his QUESTS tab, then COMPLETE. No rewards (R1813). Text and dialogue: TODO (R1814).
+        { id: 'prologue', trader: 'oldMan', name: 'Prologue', location: 'The RIG',
+          text: 'TODO_TASK_TEXT',
+          dialogue: 'TODO_DIALOGUE\n\nUse this lighter to find your way if you ever get lost (V key to use).', // the lighter line moved here from An Important Document (R1814)
+          start: { lighter: true, items: [{ item: 'weapon:p9', count: 2 }, { item: 'ammo:ballistic', count: 30 }, { item: 'light:scavLight', count: 2 }, { item: 'upgrade:batteries', count: 2 }] },
+          goals: [{ kind: 'step', step: 'stash', text: 'Access Stash' },
+                  { kind: 'step', step: 'equip', text: 'Equip a P-9, Bullets, and a Flashlight' },
+                  { kind: 'step', step: 'raid', text: 'Start a Raid' },
+                  { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Extract' }],
+          rewards: {} },
+        { id: 'importantDocument', trader: 'oldMan', name: 'An Important Document', location: 'The RIG', after: ['prologue'],
           text: "Find the key to the office room, where you'll find important documents.\nThen bring back the documents to the Old Man.", // 2026-11-24 (Laurent, Bounty export 2): task and dialogue split
-          dialogue: "Alright boy, now we need to get you some supplies. I know a place, its hidden in the asteroid belt so Pirates don’t know about it. Watch out for those pesky bugs though right? These buggers are everywhere. \n\nWhile you're there, would you mind rummaging about for some important supply documents? We could use those to locate other work outposts such as this one. We'll need all the stuff we can find.\n\nThe Supply Documents should be in the big office, but it's probably under lock and key.\n\nUse this lighter to find your way if you ever get lost (V key to use).", // the lighter line (2026-11-24, Laurent) kept at the end of the speech
-          start: { lighter: true }, // 2026-11-24 (Laurent): the Old Man gives the lighter on accept (gear, never an item, never lost) // 2026-11-24 (Laurent, Bounty export): "big Office", was "Admin's office"
+          dialogue: "Alright boy, now we need to get you some supplies. I know a place, its hidden in the asteroid belt so Pirates don’t know about it. Watch out for those pesky bugs though right? These buggers are everywhere. \n\nWhile you're there, would you mind rummaging about for some important supply documents? We could use those to locate other work outposts such as this one. We'll need all the stuff we can find.\n\nThe Supply Documents should be in the big office, but it's probably under lock and key.", // 2026-11-27 (R1815): the lighter line moved to the Prologue
+          gaveLighter: true, // 2026-11-27 (R1815): no longer gives the lighter (the Prologue does); a save that took it before keeps it (QuestRules.hasLighter) // 2026-11-24 (Laurent, Bounty export): "big Office", was "Admin's office"
           goals: [{ kind: 'fetch', item: 'quest:importantDocument', count: 1, map: 'test-map', rooms: ['s1'] }],
           // Unique keys everywhere (Laurent's pick): while active, the Supervisor Area, Admin and Office doors take named keys; each key
           // is a guaranteed spawn (in a container of that room [CLAUDE]) unless you own it already. (2026-11-22: the map's own locks are named too, R1246: Guard Room Key, Admin Key, Office Key.)
@@ -1511,7 +1541,7 @@ var CONFIG = {
             spawns: [{ item: 'key:Admin Key', rooms: ['s8'] }, { item: 'key:Office Key', rooms: ['s11', 's32', 's33', 's34'] }] },
           // 2026-11-23 (Laurent, Bounty export): task text and rewards. complete = the Old Man's line in the QUEST COMPLETE pop-up (R1398).
           rewards: { xp: 50, credits: 10, items: [{item: "light:dssSpot", count: 1}, {item: "upgrade:batteries", count: 3}], complete: "Well done boy, Here, for your trouble." } },
-        { id: 'improvisedPlumber', trader: 'oldMan', name: 'Improvised Plumber', location: 'The RIG',
+        { id: 'improvisedPlumber', trader: 'oldMan', name: 'Improvised Plumber', location: 'The RIG', after: ['prologue'],
           // 2026-11-24 (Laurent, Bounty export): the task is now short; the Old Man's speech moved to dialogue (shown above the task in the QUESTS tab, R1413)
           text: "Fix the Water Tank in the RIG's kitchen. \nYou'll need the Multitool.",
           dialogue: 'So, I figure, if we mean to use this here RIG as a source of supplies, we might as well fix the damn water problem before it compromises the entire Habitat. My bet is, the damn water tank in the kitchen broke and is spilling all over the crew quarters. Here, use this Multitool to fix the water tank.\n\nWatch out for the murky water: sometimes things swim in there.',
@@ -1521,11 +1551,11 @@ var CONFIG = {
                   { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Then extract from The RIG' }],
           // the RIG loses its water on the next load (R958). 2026-11-23 (Laurent, Bounty export): text and rewards.
           rewards: { xp: 25, credits: 10, items: [{item: "storage:rookBag", count: 1}, {item: "valuable:dietEpsis", count: 1}], flags: ["rig.waterTank"], complete: "Great job. I new you were the real deal the moment I set my eyes on ya.\nHere. Have a nice cold one, on me." } },
-        { id: 'pestControl', trader: 'oldMan', name: 'Pest Control', location: 'Any location', oneRaid: true,
+        { id: 'pestControl', trader: 'oldMan', name: 'Pest Control', location: 'Any location', oneRaid: true, after: ['prologue'],
           // 2026-11-24 (Laurent, Bounty export): task, dialogue and start items. Ammo counts are rounds (R1414): 30 Ballistics Rounds = one stack of 30.
           text: "In a single raid, Kill 10 Astropods.\nAnd 3 Roaches.", // 2026-11-24 (Laurent, Bounty export 2)
-          dialogue: 'These space bugs are everywhere! Let\'s try to control these pests before we lose population control. Here take one of these, and one of these, and... and heck, take another, you\'ll never know when you\'ll need em!',
-          start: { items: [{ item: 'weapon:p9', count: 2 }, { item: 'ammo:ballistic', count: 30 }, { item: 'light:scavLight', count: 2 }, { item: 'upgrade:batteries', count: 2 }] },
+          dialogue: 'These space bugs are everywhere! Let\'s try to control these pests before we lose population control. Have one of these, and one of these.', // 2026-11-27 (Laurent, R1815)
+          start: { items: [{ item: 'weapon:torch', count: 1 }, { item: 'ammo:fuel', count: 60 }] }, // 2026-11-27 (Laurent, R1815): a Cutting Torch and one Fuel Cell (60 units, CONFIG.loot.cellSize.fuel); its P-9s, rounds, lights and batteries moved to the Prologue
           goals: [{ kind: 'kill', who: 'astropod', count: 10 }, { kind: 'kill', who: 'roach', count: 3 }], // 2026-11-26 (Laurent): 3 Roaches, was 5
           rewards: { xp: 25, credits: 10, items: [{item: "weapon:carbine", count: 1}, {item: "ammo:ballistic", count: 30}], complete: "Good riddance! I hate those space bugs, I never thought I'd miss the ones back home.\nNow that you know how to pull a trigger, let's get you something more... efficient." } }, // 2026-11-24 (Laurent, Bounty export 2): rewards and lines,
         // ---- 2026-11-26 (Laurent's quest list, DTO2026 - Feuille 4.csv; R1538 to R1558). Names, trader, map and goals are his; the

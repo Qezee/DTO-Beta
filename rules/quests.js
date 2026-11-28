@@ -66,6 +66,8 @@ var QuestRules = (function () {
   //                  raid (r.found, game.js: items not brought in); the best raid counts. Pair it with a handIn goal to take them.
   //     Own          { kind: 'own', item, text }                                2026-11-27: found once = met for good (saved the first time you own
   //                  one, home in the stash or grid); never taken. For Captain's Keycard in For Captain Eyes Only.
+  //     Step         { kind: 'step', step: id, text }                          2026-11-27 (Prologue): ticked by the game (step() below: 'stash',
+  //                  'equip', 'raid'), only once every goal before it is met, so the goals come one after the other
   //   Extract may carry noLight: true (2026-11-27, Fear Factor): the raid counts only if no flashlight was lit in it (r.lit, game.js).
   //   A goal may carry ifFailed: { quest: id, count: n } (2026-11-27, Taste Test, Secret Meeting): its count is n once that quest failed.
   //   afterEnded: [quest ids] (2026-11-27): like after, but a failed quest (a lost choice) counts as ended too.
@@ -144,7 +146,7 @@ var QuestRules = (function () {
   function hasLighter(defs, save) {
     if (!save) return true;
     if (save.lighter) return true;
-    return (defs || []).some(function (d) { var q = d.start && d.start.lighter && (save.quests || {})[d.id]; return !!(q && (q.state === 'active' || q.state === 'done')); });
+    return (defs || []).some(function (d) { var q = ((d.start && d.start.lighter) || d.gaveLighter) && (save.quests || {})[d.id]; return !!(q && (q.state === 'active' || q.state === 'done')); }); // gaveLighter (2026-11-27): gave it before (An Important Document)
   }
 
   // Items you own with a loot key: the stash and your loadout's grid and bag (not equipped gear, not inside cases [CLAUDE])
@@ -337,6 +339,22 @@ var QuestRules = (function () {
     return { ok: true, items: made, held: !!held };
   }
 
+  // 2026-11-27 (Prologue): the game did step `id` (opened the stash, equipped, started a raid). Ticks each active quest's first
+  // unmet Step goal of that id whose goals before it are all met. Returns [{ quest, goal }] ticked.
+  function step(defs, save, id, keyOf) {
+    var out = [];
+    Object.keys(save.quests || {}).forEach(function (qid) {
+      var q = save.quests[qid], d = find(defs, qid); if (!d || q.state !== 'active') return;
+      var gs = goals(d, save, keyOf || function () { return ''; });
+      for (var i = 0; i < gs.length; i++) {
+        if (gs[i].ok) continue;
+        if (gs[i].goal.kind === 'step' && gs[i].goal.step === id) { q.got = q.got || []; q.got[i] = 1; q.progress = progressOf(d, save, keyOf || function () { return ''; }); out.push({ quest: qid, goal: i }); }
+        break; // the first unmet goal only
+      }
+    });
+    return out;
+  }
+
   // ---- In the raid (quest-raid.js) ----
   function activeOn(defs, save, map) {
     return (defs || []).filter(function (d) { var q = save && save.quests && save.quests[d.id]; return q && q.state === 'active'; })
@@ -463,7 +481,7 @@ var QuestRules = (function () {
     }).map(function (d) { return d.name || d.id; });
   }
 
-  return { noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
+  return { step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
     rows: rows, view: view, options: options, BUCKETS: BUCKETS,
     find: find, blocked: blocked, offered: offered, accept: accept, hasLighter: hasLighter, goals: goals, progressOf: progressOf, refresh: refresh,
     raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, settle: settle, rivals: rivals };

@@ -88,6 +88,14 @@ var Hub = (function () {
     if (trader && HubRules.isOpen(Save.current(), trader) && shop.who !== trader) { shop.who = trader; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; } // walkable HUB: talking to a trader opens their page
     if (!trader && HubRules.isMachine(H, shop.who)) shop.who = 'oldMan'; // 2026-11-24: the vending machine's page only opens from the machine itself
     Save.setLive(true);
+    // 2026-11-27 (Laurent, Prologue onboarding): until the Prologue is accepted, every way into the menu (Tab, a trader, the locker,
+    // the raid terminal) opens the Old Man's trader screen, on STOCK until his QUESTS tab is clicked (onboarding.js lights it)
+    if (typeof Onboarding !== 'undefined' && Onboarding.forced()) {
+      t = 'traders';
+      if (shop.who !== 'oldMan') { shop.who = 'oldMan'; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; }
+      if (Onboarding.stage() !== 'accept') shop.left = 'stock';
+    }
+    if (typeof Onboarding !== 'undefined' && Onboarding.stage() === 'handIn') shop.left = 'stock'; // 2026-11-27 (Laurent): the Prologue's hand-in: his QUESTS tab is clicked again
     if (typeof Intro !== 'undefined') Intro.ready(); // 2026-11-26: the menu-only HUB ends the intro too
     if (t) tab = t;
     var c = Save.cut(); if (c) cutNote = 'Your last raid was left before the end (page closed or reloaded): it counted as a death. ' + c.lost + (c.lost === 1 ? ' item' : ' items') + ' lost' + (c.reset ? ', and your level, XP and stat points.' : '.');
@@ -110,6 +118,7 @@ var Hub = (function () {
     if (tab === 'raid') { putMapRows($('hubMapSlot')); if (typeof SpaceMap !== 'undefined') SpaceMap.mount($('hubSpaceMap'), { onStart: spaceStart, save: Save.current() }); var tm = scr.querySelector('.smTest'); if (tm) tm.ontoggle = function () { testOpen = tm.open; }; }
     wire(scr);
     var shopInv = tab === 'traders' && shop.right === 'inv' && shop.left !== 'quests'; // 2026-11-27: the QUESTS tab hides the stash side (R1816)
+    if (tab === 'stash' && typeof Onboarding !== 'undefined') Onboarding.step('stash'); // 2026-11-27: the Prologue's Access Stash
     if (tab === 'stash') stashOn(s); else if (!shopInv) stashOff(); else { var bar0 = $('hubStashBar'); if (bar0) bar0.classList.add('hidden'); }
     if (tab === 'traders') fillGrids(s);
     if (tab === 'traders' || tab === 'quests') fillQuestItems(scr); // 2026-11-27: the quest item grids
@@ -386,6 +395,8 @@ var Hub = (function () {
     if (!HubRules.isOpen(s, shop.who)) shop.who = 'oldMan';
     if (shop.left === 'market' && !hasMarket(shop.who)) shop.left = 'stock';
     if (shop.left === 'quests' && HubRules.isMachine(H, shop.who)) shop.left = 'stock'; // 2026-11-24: a machine has no quests
+    if (typeof Onboarding !== 'undefined' && Onboarding.want('accept')) { shop.who = 'oldMan'; shop.left = 'quests'; shop.quest = Onboarding.quest(); } // 2026-11-27: held on the Prologue until it is accepted
+    if (typeof Onboarding !== 'undefined' && Onboarding.want('handIn') && shop.who === 'oldMan' && shop.left === 'quests') shop.quest = Onboarding.quest(); // and picked for its hand-in
     var t = HubRules.trader(H, shop.who), col = t.credit, mach = HubRules.isMachine(H, shop.who); // mach (2026-11-24): the HUB vending machine: no portrait, no quests
     // Laurent's wireframe (2026-11-20): left column, the trader (portrait, then the name and lines of text) over STOCK; right
     // column, STASH and INVENTORY as tabs over one big grid. The right column is as wide as the stash grid, at most 62% (the rest scrolls).
@@ -896,6 +907,7 @@ var Hub = (function () {
     var opensThem = H.quests.firstUnlockQuest ? d.id === H.quests.firstUnlockQuest : firstDone && !!QuestRules.find(H.quests.list || [], d.id);
     if (r.ok && opensThem) (H.quests.firstUnlock || []).forEach(function (id) { if (!HubRules.isOpen(s, id)) { HubRules.unlock(H, s, id); opened.push(HubRules.trader(H, id).name); } });
     if (!r.ok) { shop.qNote = r.why === 'stash' ? 'STASH FULL' : 'NOT YET'; renderShop(); return; }
+    if (typeof Onboarding !== 'undefined') Onboarding.finished(d.id); // 2026-11-27: the Prologue handed in ends the onboarding
     say('Quest done: ' + (d.name || d.id) + '.' + (held ? ' STASH FULL: ' + HubRules.trader(H, d.trader).name.toUpperCase() + ' IS HOLDING YOUR REWARD IN A GIFT BOX.' : '') + (opened.length ? ' ' + opened.join(' and ') + ' want to talk.' : '')); Save.write();
     var rw = d.rewards || {}, unl = (rw.unlock || []).map(function (id) { var u = HubRules.trader(H, id); return u ? u.name : id; }).concat(opened);
     questPop({ kind: 'done', quest: d.name || d.id, who: d.trader, items: got, xp: rw.xp || 0, credits: held ? 0 : rw.credits || 0, unlock: unl, levelFrom: lv0, levelTo: s.level, say: rw.complete || '' }); // 2026-11-21: rewards and XP in the pop-up; 2026-11-23 (R1398): the giver's line
@@ -927,7 +939,8 @@ var Hub = (function () {
     var t = HubRules.trader(H, p.who) || HubRules.trader(H, 'oldMan'), done = p.kind === 'done';
     var el = document.createElement('div'); el.id = 'questPop'; el.className = 'qPopBack';
     var lines = [];
-    if (done) lines.push('<div class="qPopXp"><span>XP GAINED</span><b>+' + (p.xp || 0) + ' XP</b></div>' +
+    // 2026-11-27 (Laurent): no XP line when a quest gives none (the Prologue)
+    if (done && p.xp) lines.push('<div class="qPopXp"><span>XP GAINED</span><b>+' + (p.xp || 0) + ' XP</b></div>' +
       (p.levelTo > p.levelFrom ? '<div class="qPopLine lit">LEVEL UP: ' + p.levelFrom + ' &gt; ' + p.levelTo + '</div>' : ''));
     if (done && p.credits) lines.push('<div class="qPopLine">' + crHtml(t, p.credits) + '</div>');
     (p.unlock || []).forEach(function (n) { lines.push('<div class="qPopLine lit">' + esc(String(n).toUpperCase()) + ' WANTS TO TALK</div>'); });
@@ -975,7 +988,17 @@ var Hub = (function () {
     renderShop();
   }
   // A HUB raid ended (game.js hubRaidEnd): kills and the extract count toward active quests
-  function questRaid(sv, r) { r.keyOf = HubRules.keyOf; QuestRules.raidEnded(questDefs(), sv, r); QuestRules.refresh(questDefs(), sv, HubRules.keyOf); }
+  function questRaid(sv, r) {
+    r.keyOf = HubRules.keyOf; QuestRules.raidEnded(questDefs(), sv, r); QuestRules.refresh(questDefs(), sv, HubRules.keyOf);
+  }
+  // 2026-11-27 (onboarding.js): where the menu is, and a way to put it on a tab and trader (at most twice a second)
+  var obAt = 0;
+  function obInfo() { return { tab: tab, who: shop.who, left: shop.left, quest: shop.quest }; }
+  function obGo(t, trader) {
+    var now = Date.now(); if (now - obAt < 500) return; obAt = now;
+    if (trader && shop.who !== trader && HubRules.isOpen(Save.current(), trader)) { shop.who = trader; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; }
+    if (tab !== t) goTab(t); else render();
+  }
 
   function stash(s) { return '<div class="hubNote">Opening the stash...</div>'; } // H3: drawn by the inventory screen (stashOn)
 
@@ -1232,5 +1255,5 @@ var Hub = (function () {
     if (Save.current() && v && v.indexOf('hub:') === 0) { shopBack(); open(v.slice(4) || 'character'); }
   }
 
-  return { questFill: fillQuestItems, questsHtml: quests, questClick: questClick, questChange: questChange, questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
+  return { obInfo: obInfo, obGo: obGo, questFill: fillQuestItems, questsHtml: quests, questClick: questClick, questChange: questChange, questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
 })();

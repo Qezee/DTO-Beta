@@ -1150,6 +1150,31 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #invQuests .tqHint { margin-top: 10px; font-size: 11px; opacity: 0.6; }
 #invQuests .tqChoice { color: #e05a4a; }
 
+/* ---------- 2026-11-27 (Laurent, R1812 to R1815) the Prologue onboarding (onboarding.js, CONFIG.hub.onboarding) ----------
+   #obBox: the small box on the right with the next goal; #obDim: the screen dimmed round one lit control (four panes leave a hole,
+   so only that control takes clicks); #obTip: the battery tip with its one button. Sizes and placement [CLAUDE]. */
+#obBox { position: fixed; right: 28px; top: 34%; z-index: 62; /* over the dim (60) */ max-width: 300px; padding: 10px 14px 11px; pointer-events: none;
+  background: rgba(4,3,2,0.82); border-left: 3px solid var(--amber); box-shadow: inset 0 0 0 1px var(--amber-dim);
+  font-family: var(--mono); text-transform: uppercase; color: var(--txt); text-shadow: var(--glowHud);
+  opacity: 0; transform: translateX(10px); transition: opacity 0.4s, transform 0.4s; }
+#obBox.on { opacity: 1; transform: none; }
+#obBox small { display: block; font-size: 10px; letter-spacing: 3px; color: var(--amber); margin-bottom: 4px; }
+#obBox small:empty { display: none; }
+#obBox span { display: block; font-size: 14px; letter-spacing: 2px; line-height: 1.35; }
+#obBox.inHub { top: 168px; } /* in the menu: under the tab row */
+#obDim { position: fixed; inset: 0; z-index: 60; display: none; pointer-events: none; }
+#obDim.on { display: block; }
+#obDim .obPane { position: fixed; background: rgba(0,0,0,var(--obDim, 0.72)); pointer-events: auto; }
+#obDim .obRing { position: fixed; pointer-events: none; outline: 2px solid var(--amber-hi); box-shadow: 0 0 14px rgba(var(--uiR),0.7), inset 0 0 10px rgba(var(--uiR),0.35);
+  animation: obPulse 1.4s ease-in-out infinite; }
+@keyframes obPulse { 50% { box-shadow: 0 0 24px rgba(var(--uiR),0.95), inset 0 0 14px rgba(var(--uiR),0.5); } }
+#obTip { position: fixed; inset: 0; z-index: 61; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.72); }
+#obTip.on { display: flex; }
+#obTip .obTipBox { max-width: 460px; padding: 22px 26px 20px; background: rgba(4,3,2,0.97); border: 1px solid var(--amber); box-shadow: 0 0 18px rgba(var(--uiR),0.25); display: flex; flex-direction: column; gap: 18px; align-items: center; }
+#obTip .obTipText { font-family: var(--mono); font-size: 15px; letter-spacing: 1.5px; line-height: 1.5; text-transform: uppercase; color: var(--txt); text-align: center; }
+#obTip button { font-family: var(--mono); font-size: 14px; letter-spacing: 3px; padding: 9px 26px; cursor: pointer; color: var(--black, #000); background: var(--amber); border: 0; }
+#obTip button:hover { background: var(--amber-hi); }
+
 /* 2026-11-27 (Laurent, R1816 A): STOCK / QUESTS / MARKET tabs above the trader's picture and greeting (hub.js traders). The tab row
    sits on the trader box; the picked tab's box (stock, quests or market) fills the rest of the column. */
 #hub .shopLeft > .shopLTabs { margin-bottom: -14px; }

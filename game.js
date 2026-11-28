@@ -253,6 +253,12 @@
       raidTo: raidTo, // 2026-11-22 space map START RAID (raid-map-plan.md)
       openStash: openStash, closeStash: closeStash, refreshLoadout: refreshLoadout, // 2026-11-22: were swallowed by the comment above (stash tab stuck on "Opening the stash...")
       walk: goWalk, walkHere: function () { return !!LEVEL.hub; }, walkable: function () { return !!(CONFIG.hubWalk && CONFIG.hubWalk.on); } }); // HUB H2, H3: save slots, the HUB screen, the stash; walk: back to the ship
+    // 2026-11-27 (Laurent, Prologue onboarding, onboarding.js): the live loadout for the equip goal, and where the player is
+    if (typeof Onboarding !== 'undefined') Onboarding.init({
+      loadout: function () { return { weapons: Weapons.slotsInfo().filter(function (o) { return !o.thrown; }).map(function (o) { return { kind: 'weapon', weapon: o.id, rounds: o.rounds, mag: o.mag, attach: o.attach }; }),
+        inv: { items: inv.items, quick: inv.quick, worn: inv.worn || null }, light: gear }; },
+      where: function () { return state === 'walk' ? 'walk' : state === 'playing' ? 'raid' : (state === 'menu' || state === 'hub') && Hub.shown() ? 'hub' : ''; },
+      closedTip: function () { if (state === 'walk' && !noLock) lock(); } });
     if (goNow) { closeStash(); startRun({ hub: true }); UI.toast('CLICK TO START', 3); }
     // back in the ship after a reload (R1186). 2026-11-23: this was an "else" of the Loading line, so it never ran and SHIP from a
     // raid map's HUB menu landed on the save menu; now its own line, before the loading screen goes, so the ship is drawn under it
@@ -272,8 +278,9 @@
       if ((state === 'playing' || state === 'walk') && !document.pointerLockElement && !noLock && !invOpen) lock();
     });
 
-    // Menu backdrop: look down the first corridor
-    Player.reset(player, LEVEL.playerStart);
+    // Menu backdrop: look down the first corridor. 2026-11-27: not when a raid already started above (goNow), which undid the
+    // first RIG raid's turn to the map sign (CONFIG.firstRaidSign: the raid from the HUB always starts on this page load)
+    if (state !== 'playing') Player.reset(player, LEVEL.playerStart);
     if (typeof MapLoader !== 'undefined' && MapLoader.error()) showError(new Error(MapLoader.error()));
     // 2026-11-18 (Laurent: frame dips entering the Ring Station's bottom-floor corridors): build every shader and upload every
     // texture now, at load, instead of on the frame each part of the map first comes in reach (Look.warmUp)
@@ -472,6 +479,7 @@
     if (fr && !/[?&]firstraid\b/.test(location.search) && !(sv && !(sv.signStarts || {})[mf])) fr = null;
     if (fr && opts && opts.airlock) fr = null;
     if (fr && sv) { sv.signStarts = sv.signStarts || {}; sv.signStarts[mf] = true; Save.write(); }
+    if (sv && typeof Onboarding !== 'undefined') Onboarding.step('raid'); // 2026-11-27: the Prologue's Start a Raid
     var sd = AirlockRules.roll(LEVEL, Math.random, (fr && fr.airlock) || (opts && opts.airlock) || (qa && decodeURIComponent(qa[1])));
     LEVEL.airRoles = AirlockRules.roles(LEVEL, sd); LEVEL.airCalled = null;
     if (sd) LEVEL.playerStart = AirlockRules.spawnSpot(LEVEL, sd, CONFIG.airlocks.spawnInset);
@@ -2551,13 +2559,15 @@
     // (kept apart: if this ever fails, the clock, closing the grid and the rest of the game still work)
     if (a.ui) {
       try {
-        if (typeof Hub !== 'undefined' && Hub.shown() && Hub.tradePad && Hub.tradePad(a.ui)) { /* 2026-11-22: a trade pop-up took the pad (A accepts, B declines) */ }
+        if (typeof Onboarding !== 'undefined' && Onboarding.pad(a.ui)) { /* 2026-11-27: a forced onboarding step or the battery tip: A presses the lit control, nothing else */ }
+        else if (typeof Hub !== 'undefined' && Hub.shown() && Hub.tradePad && Hub.tradePad(a.ui)) { /* 2026-11-22: a trade pop-up took the pad (A accepts, B declines) */ }
         else if ((a.ui.lb || a.ui.rb) && typeof Hub !== 'undefined' && Hub.shown()) Hub.step(a.ui.rb ? 1 : -1); // R1019 B: LB / RB step the HUB tabs (before the stash tab's inventory takes RB)
         else if (typeof SpaceMap !== 'undefined' && typeof Hub !== 'undefined' && Hub.shown() && SpaceMap.pad(a.ui)) { /* 2026-11-22: the space map took it (B = BACK TO MAP) */ }
         else if (invOpen) InvUI.pad(a.ui, dt);
         else if (state !== 'playing') UI.padNav(a.ui);
       } catch (e) { showError(e); }
     }
+    if (typeof Onboarding !== 'undefined' && Onboarding.blocking()) { a.inventory = a.escape = a.pause = a.interact = false; } // 2026-11-27: a forced onboarding step takes no other input (the pad's too)
     if (a.debug) {
       debugOpen = UI.toggleDebug();
       if (debugOpen && document.pointerLockElement) document.exitPointerLock();
@@ -3718,6 +3728,7 @@
   // Hooks for automated checks (and handy in the browser console)
   if (/[?&]flaretest/.test(location.search)) { var flareTestT = setInterval(function () { if (state === 'playing' && window.DTO) { clearInterval(flareTestT); window.DTO.flareTest(); } }, 500); } // 2026-11-22: ?flaretest sets the flare test up when the run starts
   window.DTO = {
+    prologue: { stage: function () { return Onboarding.stage(); }, step: function (id) { return Onboarding.step(id); }, press: function () { Onboarding.press(); }, blocking: function () { return Onboarding.blocking(); } }, // 2026-11-27 onboarding
     // 2026-11-26 storage noise: bag.wear(id) puts that Storage item in the BAG slot (null = none), bag.step(kind) makes one step of
     // that kind ('walkStep' | 'sprintStep' | 'crouchStep') and returns how far it was heard (m)
     bag: {

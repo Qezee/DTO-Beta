@@ -25,6 +25,7 @@ var SaveRules = (function () {
       raids: 0, deaths: 0, extracts: 0,
       record: emptyRecord(), // 2026-11-20 CHARACTER tab record: lifetime kills by type, raid time, items extracted, XP (addRecord)
       shelves: {}, raidLong: false, // STOCKroom (save v2): each trader's shelf (HubRules.shelf, rolled when first seen); raidLong = this raid reached the restock time
+      onboard: { step: 'find' }, // 2026-11-27 (Laurent): the Prologue onboarding (rules/onboarding.js); { done: true } once finished or skipped
       signStarts: {}, // 2026-11-27: map file names whose first raid has started facing the map sign (CONFIG.firstRaidSign)
       inRaid: false // HUB H3 (R997): true while a HUB raid is on; a save loaded still marked gets that raid's death
     };
@@ -77,6 +78,13 @@ var SaveRules = (function () {
     var warnings = [];
     if (!save || typeof save !== 'object' || H.modes.indexOf(save.mode) < 0) return { save: null, warnings: ['not a save'] };
     var base = create(H, save.mode, save.created || 0, inv);
+    // 2026-11-27 (Prologue): a save from before the onboarding that had taken a quest skips it (the Prologue counted done, so the
+    // Old Man's three quests stay offered) and keeps a lighter (no quest after the Prologue gives one); one with no quest yet gets it.
+    if (save.onboard === undefined) {
+      var hadQ = Object.keys(save.quests || {}).length > 0, OQ = H.onboarding && H.onboarding.quest;
+      save.onboard = hadQ ? { done: true, skipped: true } : { step: 'find' };
+      if (hadQ) { save.lighter = true; if (OQ && !save.quests[OQ]) save.quests[OQ] = { state: 'done', progress: 1, got: [], skipped: true }; }
+    }
     Object.keys(base).forEach(function (k) { if (save[k] === undefined) { save[k] = base[k]; } });
     ProgressRules.STATS.forEach(function (k) { if (typeof save.stats[k] !== 'number') save.stats[k] = 0; });
     upgrade(H, save, warnings);
