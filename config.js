@@ -2519,6 +2519,12 @@ var CONFIG = {
     // container rolls; they are kept below so going back is easy. Bio drops (Astropods, Centipedes) still use them.
     // 2026-11-27 (Laurent: "Reduce chances of finding Rare, Epic, and Prime loot all around"): Rare, Epic, Prime halved [CLAUDE amount] (were 4 / 2 / 0.5)
     tickets: { common: 10, uncommon: 7, rare: 2, epic: 1, prime: 0.25 },
+    // 2026-11-27 (Laurent: "Make it so that the only Rare item that can spawn on the RIG are multitools"; Epic and Prime none either,
+    // creature drops Uncommon at most). A map rule (CONFIG.mapRules sets it per map): null = any item; a list = the only Rare, Epic
+    // and Prime entries a pool can draw (containers, shelves, desks, tables, piles, counters, free loot, a Free loot spot's category
+    // pick); every other Rare, Epic or Prime entry is left out of the draw. Bio drops (Astropods, Centipedes) then roll Common or
+    // Uncommon only, since no Bio item is listed. A Free loot spot set to one exact item in BluuPrints still gives that item
+    highOnly: null,
     poolSectors: ['common', 'storage', 'medical', 'security', 'residential', 'engineering', 'admin', 'bridge'], // a Sector not listed rolls the Common pool
     // pools[type] = { master: [entries], add: { sector: [entries] }, remove: { sector: [entries] } }. A Sector's pool is the Master
     // plus its own adds, less its own removes. A Master add or remove applies to every Sector, overriding a Sector's own edit
@@ -8192,7 +8198,8 @@ CONFIG.mapRules = {
   maps: {
     'test-map': { set: { // The RIG
       'astropods.mangler.rules.enabled': false,
-      'pirates.enabled': false
+      'pirates.enabled': false,
+      'loot.highOnly': ['upgrade:multitool'] // 2026-11-27 (Laurent): the only Rare, Epic or Prime item on the RIG; Bio drops Uncommon at most
     } },
     'ring-station': { set: { // Ring Station
       'astropods.mangler.rules.enabled': false,

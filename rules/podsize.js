@@ -169,6 +169,7 @@ var PodSize = (function () {
       var w = table[r] || 0;
       if (allowed.indexOf(r) < 0) w = 0;
       if (lowOnly && B.lowRarities.indexOf(r) < 0) w = 0;
+      if (L.highOnly && r !== 'common' && r !== 'uncommon') w = 0; // 2026-11-27 (Laurent, The RIG): map rule loot.highOnly lists no Bio item, so Uncommon at most
       out[r] = w * Math.pow(B.tilt, rank * t);
     });
     return out;

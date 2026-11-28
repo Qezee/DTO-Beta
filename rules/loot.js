@@ -171,9 +171,12 @@ var LootRules = (function () {
     return g.length ? g[0].rarity : null;
   }
   // Every entry of a pool with its rarity, tickets and chance per draw (the Loot Board and the tests use this too)
+  // 2026-11-27 (Laurent, The RIG): L.highOnly (a map rule) lists the only Rare, Epic and Prime entries that can be drawn; null = any
+  var HIGH = ['rare', 'epic', 'prime'];
+  function highAllowed(L, key, r) { return !L.highOnly || HIGH.indexOf(r) < 0 || L.highOnly.indexOf(key) >= 0; }
   function poolOdds(L, type, sector, M) {
     var T = L.tickets || {}, rows = [];
-    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M); if (r && T[r] > 0) rows.push({ key: k, rarity: r, tickets: T[r] }); });
+    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M); if (r && T[r] > 0 && highAllowed(L, k, r)) rows.push({ key: k, rarity: r, tickets: T[r] }); });
     var tot = rows.reduce(function (s, e) { return s + e.tickets; }, 0);
     rows.forEach(function (e) { e.chance = e.tickets / tot; });
     return rows;
