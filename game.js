@@ -161,7 +161,8 @@
     Cola.init(camera, scene); // 2026-11-21: Epsis Cola
     throwVisuals();
     initGrenades(); // 2026-11-17 (R446 to R454)
-    InvUI.init({ close: function () { closeInv(); }, take: takeWeapon, changed: function () {}, questLive: function () { return run.hub && window.QuestRaid && QuestRaid.liveProgress ? QuestRaid.liveProgress(inv, Object.assign({}, run.killsBy, run.questKills)) : null; }, // 2026-11-27: the inventory's QUESTS tab in a raid use: useMedFromGrid, equip: equipFromGrid, discard: discard, hold: holdItem,
+    InvUI.init({ close: function () { closeInv(); }, take: takeWeapon, changed: function () {}, questLive: function () { return run.hub && window.QuestRaid && QuestRaid.liveProgress ? QuestRaid.liveProgress(inv, Object.assign({}, run.killsBy, run.questKills)) : null; }, // 2026-11-27: the inventory's QUESTS tab in a raid
+      use: useMedFromGrid, equip: equipFromGrid, discard: discard, hold: holdItem, // 2026-11-27 fix: these four were cut off inside the comment above (meds, weapons from the grid, Delete and G did nothing)
       hands: function () { return Weapons.hudInfo().hands; }, loadAmmo: loadAmmo,
       hasLighter: function () { return hasLighter(); }, lighterLook: function () { return lighterLook().id; }, // 2026-11-24: its colour // 2026-11-24: the LIGHTER slot is empty until the quest gives it
       gear: function () { return gear; }, equipGear: equipGear, unequipGear: unequipGear, isLight: isLight,
@@ -1853,7 +1854,7 @@
     padTarget = prompt && prompt.indexOf('[') >= 0 ? 'tap' : ''; // 2026-11-23: X uses what the prompt names (a trader, the terminal, a door, a seat)
   }
 
-  function pause() { if (state !== 'playing') return; state = 'paused'; Settings.refresh(); UI.show('pause'); }
+  function pause() { if (state !== 'playing') return; state = 'paused'; walkPausedAt = performance.now(); Settings.refresh(); UI.show('pause'); } // walkPausedAt: also the raid's, so the Esc that opened it never closes it
   function resume() {
     if (state === 'walkPaused') { state = 'walk'; UI.show(null); document.getElementById('hud').classList.add('hidden'); if (!noLock) lock(); return; } // back to walking the ship
     state = 'playing'; UI.show(null); if (!noLock) lock();
@@ -2576,6 +2577,7 @@
       return;
     }
     if (a.pause) { if (state === 'playing') pause(); else if (state === 'paused') resume(); }
+    else if (state === 'paused' && a.escape && performance.now() - walkPausedAt > 400) resume(); // 2026-11-27 (Laurent): Esc closes the raid's settings screen too (the footer's ESC RESUME), as on the ship
     if (state !== 'playing') return;
     if (a.markSpawn && Director.markSpawn()) UI.toast('MARKED: SPAWNED ON ME');
     if (a.maxSpawn) setMaxSpawn(!Spawner.maxRate());

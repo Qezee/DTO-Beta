@@ -58,6 +58,7 @@ var InvUI = (function () {
       if (lastDown && lastDown.item === el._item && now - lastDown.t <= D.dblTime * 1000 && Math.abs(e.clientX - lastDown.x) + Math.abs(e.clientY - lastDown.y) <= D.dblPx) {
         lastDown = null;
         if (el._item.inner && ['inv', 'worn', 'case', 'stash'].indexOf(el._from) >= 0) { e.stopPropagation(); e.preventDefault(); openCase(el._item); }
+        else if (dblEquips(el._item, el._from)) { e.stopPropagation(); e.preventDefault(); dblEquip(el._item, el._from); } // 2026-11-27 (Laurent): a weapon, gear or attachment is equipped
         return;
       }
       lastDown = { item: el._item, t: now, x: e.clientX, y: e.clientY };
@@ -1298,6 +1299,20 @@ var InvUI = (function () {
     if (!box || !Loot.take(box, it)) return;
     if (!h.take(it) && !toChar(it)) { Loot.put(box, it); h.full(); }
     h.changed(); render();
+  }
+  // 2026-11-27 (Laurent: "Double clicking a gear/weapon/attachment in inventory equips it"): what a double-click equips. Not meds or
+  // Rations (Alt-click still uses those), not a case or bag (a double-click opens it), not what is already on an equipment slot
+  function dblEquips(it, from) {
+    if (['inv', 'worn', 'case', 'stash', 'box'].indexOf(from) < 0 || usable(it)) return false;
+    return it.kind === 'weapon' || h.isArmour(it) || !!headOf(it) || h.isLight(it) || InvRules.wearable(it) || !!(h.isAttach && h.isAttach(it));
+  }
+  // An attachment goes on the weapon in hand first, then the other weapon slots (the first it fits); the rest as Alt-click
+  function dblEquip(it, from) {
+    if (!(h.isAttach && h.isAttach(it)) || h.isLight(it)) { equipFrom(it, from); return; } // a gun flashlight goes where Alt-click puts it
+    var hs = h.hands() || [], order = [];
+    hs.forEach(function (w, k) { if (w.active) order.unshift(k); else order.push(k); });
+    for (var n = 0; n < order.length; n++) if (attOk(it, order[n])) { dropAttach({ item: it, from: from }, { slot: order[n] }); h.changed(); render(); return; }
+    toast(hs.length ? 'IT FITS NO WEAPON IN HAND' : 'NO WEAPON IN HAND'); deny();
   }
   // Alt-click: on its equipment slot (the same rules as dropping it there); a med, Batteries or a Ration is used (from your grid or the worn bag)
   function equipFrom(it, from) {

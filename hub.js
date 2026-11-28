@@ -3,7 +3,7 @@
 // UPGRADES (bigger stash), RAID (map list and START RAID). Rules: rules/progress.js, rules/save.js, rules/hub.js. Saves: save.js.
 var Hub = (function () {
   var H = CONFIG.hub, handlers = null, tab = 'character', confirmDel = 0, newSlot = 0, cutNote = '', newName = '', nameMissing = false, newSmoke = false; // R1012; newSmoke: 2026-11-25 the Smoke Sensitive switch on the NEW SAVE card: the name typed for a new save
-  var TABS = [['stash', 'STASH'], ['traders', 'TRADERS'], ['quests', 'QUESTS'], ['character', 'CHARACTER'], ['upgrades', 'UPGRADES'], ['raid', 'RAID']]; // QUESTS: Laurent 2026-11-20, after TRADERS [CLAUDE] (R1015)
+  var TABS = [['raid', 'RAID'], ['stash', 'STASH'], ['traders', 'TRADERS'], ['quests', 'QUESTS'], ['character', 'CHARACTER'], ['upgrades', 'UPGRADES']]; // 2026-11-27: RAID first, left of STASH (Laurent). // QUESTS: Laurent 2026-11-20, after TRADERS [CLAUDE] (R1015)
   var MODES = {
     easy: 'On death you keep your weapons, keys, armour and flashlight, and lose half of the other loot you carried.',
     normal: 'On death you lose everything you carried.',
