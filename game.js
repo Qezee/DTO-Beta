@@ -2900,7 +2900,7 @@
     });
     if (!noSpawn) Spawner.update(dt, { t: run.time, player: player, seen: seen, dir: Director.spawnCtx(player) });
     var carried = 0; InvRules.allItems(inv).forEach(function (o) { carried += DirectorRules.itemValue(CONFIG.director, o.rarity); });
-    Director.update(dt, { chased: Astropods.all().some(function (p) { return p.mode === 'chase' || p.mode === 'contact'; }) || Centipedes.huntingPlayer() /* C3: falling on you or holding you */ || Leeches.onPlayer() > 0 /* L3: R590, a Leech on your leg is more intense */ || EggClusters.chasingPlayer() /* E3: R837, like tiny Astropods */, hp: player.hp, maxHp: CONFIG.player.maxHp, value: carried, player: player,
+    Director.update(dt, { chased: Astropods.all().some(function (p) { return p.mode === 'chase' || p.mode === 'contact'; }) || Centipedes.huntingPlayer() /* C3: falling on you or holding you */ || Leeches.onPlayer() > 0 /* L3: R590, a Leech on your leg is more intense */ || EggClusters.chasingPlayer() /* E3: R837, like tiny Astropods */ || (CONFIG.director.confront && CONFIG.director.confront.on && Pirates.spotting()) /* D8 (2026-11-27): a Pirate with you spotted */, hp: player.hp, maxHp: CONFIG.player.maxHp, value: carried, player: player,
       exHolding: run.hold > 0 && Director.exState() === 'green' });
     Doors.setExit(Director.exState(), Director.exLeft()); // D4: the airlock door shows the countdown
     var alarmReach = Director.takeAlarm(); if (alarmReach > 0) airlockAlarm(alarmReach);
@@ -2914,6 +2914,7 @@
       onNoise: onNoise, hurtPlayer: hurtByPirate, playerArmour: armourLevel, playerHead: playerHeadLevel, lamps: Look.lamps(), flashLevel: Look.beam().level, flashShape: Look.beam(), flares: Weapons.flares(), sticks: LightSticks.points(), fires: Weapons.fireZones(),
       openBox: openBox, powerOn: Power.on(myFloor()), powerAt: powerAt, fuseboxes: Power.all(), flipPower: pirateFlipPower, noSpawn: noSpawn, raid: Director.pirateCtx(player),
       smoking: SmokeRules.lit(Smoking.state()), smokeLight: Smoking.detectLight(), trust: trust, playerSpace: sp ? sp.id : null }); // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
+    if (!noSpawn) Director.confront(dt, player, sp ? sp.id : null); // D8 (2026-11-27): Peaks tip off Pirates near you to where you are
     if (ring.visible) { ring.userData.t -= dt; ring.material.opacity = Math.max(0, ring.userData.t) * 0.9; if (ring.userData.t <= 0) ring.visible = false; }
     // Centipedes (C3, 2026-11-17): stalk on ceilings, drop and coil round you; spawn in Centipede zones by Director Stakes and phase
     Centipedes.update(dt, { player: player, passable: Doors.passable, noSpawn: noSpawn, seen: seen, view: dir, fires: Weapons.fireZones(),

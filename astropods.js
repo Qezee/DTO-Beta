@@ -1716,7 +1716,9 @@ var Astropods = (function () {
 
   // Intensity Director (D3): send up to n wandering Astropods to walk toward the player (a new roam goal; nothing is spawned or
   // moved). okGoal(point) is the no-cheat check (out of sight, 10 m+). Returns how many were sent.
-  function pull(pl, n, reach, okGoal, passable) {
+  // 2026-11-27 (Laurent: "more confrontations with ... predatory astropods"): a timid one (Tiny, Small) is never pulled; hunt: share of the
+  // pulled ones that come straight for where you are, as if they heard you (they investigate the spot and hunt you once they sense you)
+  function pull(pl, n, reach, okGoal, passable, hunt) {
     var ps = LevelGraph.spaceAt(LEVEL, pl.x, pl.z); if (!ps) return 0;
     var dist = NavRules.distancesFrom(LEVEL, { x: pl.x, z: pl.z, space: ps.id }, null); // 2026-11-24: one search for every space (was one each)
     var spaces = LEVEL.spaces.filter(function (sp) {
@@ -1725,12 +1727,15 @@ var Astropods = (function () {
       return dist({ x: c.x, z: c.z, space: sp.id }) <= reach;
     });
     if (!spaces.length) return 0;
-    var wanderers = list.filter(function (p) { return senses(p) && p.mode === 'wander' && !p.pending; });
+    var wanderers = list.filter(function (p) { return senses(p) && p.mode === 'wander' && !p.pending && !timid(p); });
     // the farthest from the player first: they have the longest walk to arrive on their own
     wanderers.sort(function (a, b) { return Math.hypot(b.x - pl.x, b.z - pl.z) - Math.hypot(a.x - pl.x, a.z - pl.z); });
     var sent = 0;
     for (var i = 0; i < wanderers.length && sent < n; i++) {
       var p = wanderers[i], goal = null;
+      if (hunt > 0 && Math.random() < hunt && (spaceOf(p) === ps.id || NavRules.route(LEVEL, spaceOf(p), ps.id, null) !== null)) {
+        p.pending = { kind: 'investigate', x: pl.x, z: pl.z, t: CONFIG.astropods.hearDelay, actor: pl, via: null }; sent++; continue;
+      }
       for (var k = 0; k < 8 && !goal; k++) {
         var sp = spaces[Math.floor(Math.random() * spaces.length)], q = randomPointIn(sp.id, 0, 0, 0);
         if (okGoal({ x: q.x, z: q.z })) goal = q;

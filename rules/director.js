@@ -178,7 +178,30 @@ var DirectorRules = (function () {
     if (st.phase !== 'peak' && st.phase !== 'extraction') return null;
     var push = Math.min(1, st.stakes + st.heat / 40);
     var weak = st.phase === 'extraction' && st.ex.intensity < 1; // empty-handed Extraction peak: half as often, one at a time (D4)
-    return { every: L.every * (1 - L.stakesCut * push) / (weak ? st.ex.intensity : 1), count: push >= L.twoAt && !weak ? 2 : 1 };
+    var count = weak ? 1 : L.threeAt != null && push >= L.threeAt ? 3 : push >= L.twoAt ? 2 : 1; // 2026-11-27: three past threeAt
+    return { every: L.every * (1 - L.stakesCut * push) / (weak ? st.ex.intensity : 1), count: count, hunt: L.huntShare || 0 };
+  }
+
+  // ---- D8 (2026-11-27, Laurent: "more confrontations with pirates and predatory astropods"): the confrontation levers ----
+  // Pirate tips: is one due this step? Returns { count, fill } when it is, else null. Own random stream (st.cr): never shifts the phase lengths.
+  // st.cf: { phase, peaks, next } for the phase that is running (a new phase, or a new Peak, starts its own timer at firstIn s).
+  function confrontStep(st, dt) {
+    var K = st.cfg.confront; if (!K || !K.on) return null;
+    var row = K.tips && K.tips[st.phase];
+    if (!st.cr) st.cr = makeRng((st.seed ^ 0x2545F491) >>> 0);
+    if (!st.cf || st.cf.phase !== st.phase || st.cf.peaks !== st.peaks) st.cf = { phase: st.phase, peaks: st.peaks, next: K.firstIn || 0 };
+    if (!row) return null;
+    st.cf.next -= dt;
+    if (st.cf.next > 0) return null;
+    st.cf.next = range1(row.every, st.cr);
+    var weak = st.phase === 'extraction' && st.ex.intensity < 1; // empty-handed: one at a time (as the Astropod pulls, D4)
+    var n = weak ? 1 : row.count + (K.moreAt != null && st.stakes >= K.moreAt ? 1 : 0);
+    return { count: n, fill: row.fill };
+  }
+  // x how fast the time to the next Pirate batch runs down in this phase (1 when the levers are off)
+  function pirateSpawnRate(st) {
+    var K = st.cfg.confront; if (!K || !K.on || !K.spawnRate) return 1;
+    var r = K.spawnRate[st.phase]; return r == null ? 1 : r;
   }
   // The no-cheat rule for a pulled goal: out of sight and not closer than the spawn minimum
   function pullGoalOk(cfg, goal, player, seen) {
@@ -234,6 +257,6 @@ var DirectorRules = (function () {
   // Debug (and later D4): jump to a phase now
   function force(st, phase, reason) { return enter(st, phase, reason || 'forced'); }
 
-  return { atmMood: atmMood, alarmCue: alarmCue, alarmGap: alarmGap, atmosphere: atmosphere, atmDone: atmDone, pirateSteer: pirateSteer, spawnPlan: spawnPlan, nextSpawn: nextSpawn, pullPlan: pullPlan, pullGoalOk: pullGoalOk, itemValue: itemValue, heatFor: heatFor, makeRng: makeRng, create: create, rollRaid: rollRaid, raidMods: raidMods, step: step, force: force, range: range,
+  return { confrontStep: confrontStep, pirateSpawnRate: pirateSpawnRate, atmMood: atmMood, alarmCue: alarmCue, alarmGap: alarmGap, atmosphere: atmosphere, atmDone: atmDone, pirateSteer: pirateSteer, spawnPlan: spawnPlan, nextSpawn: nextSpawn, pullPlan: pullPlan, pullGoalOk: pullGoalOk, itemValue: itemValue, heatFor: heatFor, makeRng: makeRng, create: create, rollRaid: rollRaid, raidMods: raidMods, step: step, force: force, range: range,
     exState: exState, canExtract: canExtract, callExtraction: callExtraction, alarmReach: alarmReach };
 })();

@@ -2265,7 +2265,10 @@ var CONFIG = {
     levers: {                 // D3, Astropods (all [CLAUDE] placeholders)
       spawnScale: { buildup: 1.3, peak: 0.5, release: null, silence: null, extraction: 0.5 }, // x the ramp's interval; null = spawns paused (Astropods alive keep hunting)
       minGap: 3,              // s after a phase begins before its first spawn can come
-      pull: { every: 10, stakesCut: 0.5, twoAt: 0.6 }, // a Peak pulls one wandering Astropod toward you every 10 s (down to 5 s at full Stakes and Heat), two when pushed past 0.6
+      pull: { every: 7, stakesCut: 0.5, twoAt: 0.35, threeAt: 0.75, huntShare: 0.5 }, // a Peak pulls one wandering Astropod toward you every 7 s (down to 3.5 s at full Stakes and Heat), two when pushed past 0.35, three past 0.75
+                              // 2026-11-27 (Laurent: "Intensity director should create actual intensity, with more confrontations with pirates and predatory astropods"):
+                              // was every 10 s, two past 0.6, never three. Only predatory ones are pulled now (a timid Tiny or Small one never is), and huntShare of
+                              // the pulled ones come straight for where you are (as if they heard you) instead of walking to a spot out of sight near you [CLAUDE numbers]
       pullReach: 40,          // m of walking: pulled Astropods aim for spots this near you, out of sight
       nearBias: { walk: 30, target: 0.55 } // big floors (R357, "bias spawns nearer"): top the share of spawns within a 30 m walk of you up to 55% (the cycle 1 ship is about 57% by itself)
     },
@@ -2288,6 +2291,27 @@ var CONFIG = {
       alarmEvery: 5,          // s between alarm blasts (each one is heard by everything in reach, through closed doors) [CLAUDE]
       alarmReach: [25, 70],   // m of walking the alarm is heard at Stakes 0 and Stakes 1 (doors ignored) [CLAUDE; "scales with Stakes", R356]
       emptyIntensity: 0.5     // empty-handed: the Extraction peak is half as strong (spawn interval x2, pulls half as often, one at a time) [CLAUDE; "lower intensity", R356]
+    },
+    // 2026-11-27 (Laurent: "Intensity director should create actual intensity, with more confrontations with pirates and predatory astropods").
+    // D8, the confrontation levers (rules/director.js confrontPlan, pirates.js tip). All [CLAUDE] numbers; on: false plays as before.
+    // tips: every `every` s (rolled each time) of these phases, the director tips off up to `count` Pirates within `reach` m of walking from you:
+    //   each hears where you are as a noise (`fill` of its alert meter at once), so it comes to look (a Hunter hunts). Pulled types are tipped
+    //   first, then the ones with no steering; a type the phase pushes away never is, nor a calm Mercenary, a Pirate already after you, in a truce
+    //   or fleeing. firstIn: s after the phase begins before its first tip. More at high Stakes: count + 1 from Stakes `moreAt`.
+    // spawnRate: x how fast the time to the next Pirate batch runs down, per phase (2 = twice as fast; 0.5 = half as fast).
+    // peakBatch: when a Peak or the Extraction peak begins with no Pirate within `ifNoneWithin` m of walking and the next batch is further off
+    //   than `inMax` s, the next batch comes in `in` s (after the raid's first batch only).
+    confront: {
+      on: true,
+      tips: {
+        buildup:    { every: [35, 55], count: 1, fill: 0.45 },  // a Seeker (pulled in a Build-up) or a neutral type comes looking
+        peak:       { every: [14, 24], count: 2, fill: 0.8 },
+        extraction: { every: [10, 18], count: 2, fill: 0.9 }
+      },
+      reach: 400, firstIn: 4, moreAt: 0.6,   // reach: Asclepius walks run to 700 m+ (its Pirates were mostly 250 to 750 m from you in a test run)
+      spawnRate: { buildup: 1.25, peak: 2.5, release: 0.6, silence: 0.6, extraction: 2.5 },
+      peakBatch: { in: [8, 20], inMax: 45, ifNoneWithin: 60, near: 90 } // near: that batch spawns within this many m of walking from you
+                                                                       // when it can (still out of sight and 12 m+ away, the spawn rules)
     },
     pirates: {                // D5 (R356): the Pirate levers. The director never picks a type to spawn; it steers by pathing only: when a Pirate chooses where to walk,
                               // a pulled type picks a spot near you (out of sight, 10 m+), a pushed type a spot far from you. All [CLAUDE] placeholders except the fit (R356: Rat = Silence,
@@ -2315,7 +2339,8 @@ var CONFIG = {
         pirateCues: ['gunshot', 'drop', 'kick'],       // these only play once a Pirate is alive in the raid (as the gunshot, R356)
         farFloor: 0.25 }                               // the rattle and hiss: never quieter than this share of their volume, so the far ones are still heard [CLAUDE]
     },
-    peakMin: 20               // s: a Peak lasts at least this long (D1 placeholder, so it does not end the moment it starts; D3 replaces it) [CLAUDE]
+    peakMin: 40               // s: a Peak lasts at least this long (D1 placeholder, so it does not end the moment it starts; D3 replaces it) [CLAUDE]
+                              // 2026-11-27 (D8): 20 -> 40, so the Astropods and Pirates it sends have time to arrive; a Pirate that has you spotted now counts as chasing you
   },
 
   spawn: {
@@ -8179,6 +8204,15 @@ CONFIG.mapRules = {
       'spawn.baseInterval': 45,
       'spawn.firstAt': 10,
       'pirates.maxAlive': 10
+    } },
+    // 2026-11-27 (Laurent: "ramp up the number of Pirates in the map, as much as Asclepius can hold it"). Measured in the game on
+    // Asclepius: 12 Pirates alive cost about 4 ms a frame of game logic, 16 about 8 ms (the knee; Astropods and drawing need the rest).
+    // So 12 at once (a Raider or Ex-Marine group counts 3), the first batch at 1:30, a batch every 2 to 3.5 minutes of 3 to 4 [CLAUDE numbers]
+    asclepius: { set: { // Asclepius
+      'pirates.maxAlive': 12,
+      'pirates.firstSpawnAt': 90,
+      'pirates.gap': [120, 210],
+      'pirates.batch.size': [3, 4]
     } }
   }
 };

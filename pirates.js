@@ -158,15 +158,27 @@ var Pirates = (function () {
       if (rd.rate <= 0) return;
       if (!spawnSt.raidFirst) { spawnSt.raidFirst = true; spawnSt.next = rd.firstAt ? rd.firstAt[0] + Math.random() * (rd.firstAt[1] - rd.firstAt[0]) : spawnSt.next * rd.first; } // R361: Raid Party and Hot Zone: inside the first 30 s
     }
+    // D8 (2026-11-27, CONFIG.director.confront): the time to the next batch runs faster in a Peak (slower in the breathers), and a Peak
+    // that begins with no Pirate near you brings the next batch in soon (only once the raid's first batch has come)
+    var K = CONFIG.director.confront;
+    if (rd && K && K.on) {
+      if (rd.phaseRate != null && rd.phaseRate !== 1 && spawnSt.spawned > 0) spawnSt.next -= (rd.phaseRate - 1) * dt;
+      if (rd.peaks != null && spawnSt.peaks !== rd.peaks) {
+        var fresh = spawnSt.peaks != null && (rd.phase === 'peak' || rd.phase === 'extraction'); spawnSt.peaks = rd.peaks;
+        var PB = K.peakBatch, inT = PB && ctx.t + PB.in[0] + Math.random() * (PB.in[1] - PB.in[0]);
+        if (fresh && PB && spawnSt.spawned > 0 && spawnSt.next - ctx.t > PB.inMax && !anyNear(PB.ifNoneWithin, rd)) { spawnSt.next = inT; spawnSt.near = PB.near || 0; lastSpawn = 'Peak: next batch brought in'; }
+      }
+    }
     var units = PirateSpawn.units(C, list);
     if (!PirateSpawn.due(spawnSt, C, { t: ctx.t, units: units })) return;
     // D5 (R356): a batch of 2 to 3 at separate out-of-sight spots, or one Raider group; what does not fit under the cap is dropped (at least minSize, else it waits)
     var batch = PirateSpawn.fitBatch(C, PirateSpawn.rollBatch(C, Math.random), C.maxAlive - units);
     if (!batch) { PirateSpawn.failed(spawnSt, C, ctx.t); lastSpawn = 'no room for a batch'; return; }
     var seenFn = function (s) { return ctx.seen(s.x, 0.5, s.z); }, spots = [], made = [];
+    var near = spawnSt.near > 0 && rd && rd.dist ? { walk: spawnSt.near, target: 1, dist: rd.dist } : null; // D8: the batch a Peak brought in comes near you
     batch.forEach(function (type) {
       for (var k = 0; k < C.batch.tries; k++) {
-        var spot = SpawnRules.pick(C.spawn, cands, ctx.player, false, seenFn, Math.random);
+        var spot = near ? SpawnRules.pickNear(C.spawn, cands, ctx.player, false, seenFn, Math.random, near) : SpawnRules.pick(C.spawn, cands, ctx.player, false, seenFn, Math.random);
         if (!spot) break;
         if (spots.some(function (q) { return dist2(q.x, q.z, spot.x, spot.z) < C.batch.minSpacing; })) continue; // not on top of each other
         spots.push(spot); made = made.concat(spawn(type, spot.x, spot.z, {}).map(function (m) { return { p: m, type: type, space: spot.space }; }));
@@ -174,10 +186,38 @@ var Pirates = (function () {
       }
     });
     if (!made.length) { PirateSpawn.failed(spawnSt, C, ctx.t); lastSpawn = 'no allowed spot (retrying)'; return; }
-    PirateSpawn.spawned(spawnSt, C, ctx.t, Math.random);
+    PirateSpawn.spawned(spawnSt, C, ctx.t, Math.random); spawnSt.near = 0;
     if (rd) spawnSt.next = ctx.t + (spawnSt.next - ctx.t) / rd.rate;
     var names = batch.map(function (t, i) { return t + (t === 'raider' ? ' group' : '') + ' in ' + (spots[i] ? spots[i].space : '?'); });
     lastSpawn = 'batch of ' + batch.length + ' (' + names.join(', ') + ') at ' + Math.round(ctx.t) + ' s';
+  }
+
+  // D8: is a living Pirate within `walk` m of walking from you (rd.dist: the director's walking distance from your space)
+  function anyNear(walk, rd) {
+    return list.some(function (p) { return p.mode !== 'dead' && p.hp > 0 && rd.dist({ x: p.x, z: p.z, space: p.space }) <= walk; });
+  }
+
+  // D8 (2026-11-27, Laurent: "more confrontations with pirates"): the director tips off up to n Pirates to where you are. Each hears it as
+  // a noise of yours (o.fill of its meter at once, as a radio callout) and comes to look. o: { player, space, fill, reach (m of walking),
+  // steer(type) -> 'pull' | 'push' | null, dist(point) }. Pulled types first, then the nearest. Returns how many were tipped.
+  function tip(n, o) {
+    var C = P(); if (!C.enabled || !o || !o.player || !o.space || n <= 0) return 0;
+    var cands = [];
+    list.forEach(function (p) {
+      if (p.mode === 'dead' || p.hp <= 0 || p.truceT > 0 || p.erratic === 'flee' || p.erratic === 'cower') return;
+      if (p.meter >= 1 && p.target === 'player') return;                   // already after you
+      if (isMerc(p) && mercCalm(p)) return;                                 // a calm Mercenary keeps to its own business (the Trust Factor)
+      var s = o.steer ? o.steer(p.type) : null; if (s === 'push') return;   // this phase sends that type away from you
+      var d = o.dist({ x: p.x, z: p.z, space: p.space }); if (!(d <= o.reach)) return;
+      cands.push({ p: p, d: d, pull: s === 'pull' });
+    });
+    cands.sort(function (a, b) { return (b.pull - a.pull) || (a.d - b.d); });
+    var pl = o.player;
+    cands.slice(0, n).forEach(function (c) {
+      c.p.heard.push({ x: pl.x, z: pl.z, d: 0, r: 1, fill: o.fill, kind: 'director', hostile: true, own: false, door: false, gun: false, key: 'player' });
+    });
+    stats.tips = (stats.tips || 0) + Math.min(n, cands.length);
+    return Math.min(n, cands.length);
   }
 
   // ---------------------------------------------------------------- the grey box (and the model)
@@ -2212,6 +2252,7 @@ var Pirates = (function () {
         .map(function (b) { return [+b.minX.toFixed(2), +b.maxX.toFixed(2), +b.minZ.toFixed(2), +b.maxZ.toFixed(2), +(b.minY || 0).toFixed(2), +(b.maxY || b.top || 0).toFixed(2), b.mat || b.kind || '']; });
       return { at: [p.x, p.z], way: way, pts: G ? G.pts.length : null, blocker: bl ? [bl.minX, bl.maxX, bl.minZ, bl.maxZ] : null, near: near };
     },
+    tip: tip, // D8 (2026-11-27): the Intensity Director's tip-offs
     spawn: spawn, spawnNow: spawnNow, squadState: function () { return squads; }, setDebug: setDebug, info: info, state: state,
     // R353: every trap reacts to Pirates. One body per living Pirate for Hazards.update: { x, z, r, crouch (0/1), speed, top (head height), at (noise origin) }
     trapBodies: function () {

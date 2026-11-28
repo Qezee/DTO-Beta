@@ -91,8 +91,18 @@ var Director = (function () {
     pullT -= dt;
     if (pullT > 0) return 0;
     pullT = plan.every;
-    var n = Astropods.pull(player, plan.count, CONFIG.director.levers.pullReach, function (g) { return DirectorRules.pullGoalOk(CONFIG, g, player, function (q) { return seen(q.x, 0.5, q.z); }); }, passable);
+    var n = Astropods.pull(player, plan.count, CONFIG.director.levers.pullReach, function (g) { return DirectorRules.pullGoalOk(CONFIG, g, player, function (q) { return seen(q.x, 0.5, q.z); }); }, passable, plan.hunt);
     if (n > 0) st.log.push({ t: +st.t.toFixed(1), phase: st.phase, len: 0, reason: 'pulled ' + n + ' Astropod' + (n > 1 ? 's' : '') });
+    return n;
+  }
+
+  // D8 (2026-11-27): the director tips off Pirates near you to where you are (CONFIG.director.confront.tips). playerSpace: the space you stand in.
+  function confront(dt, player, playerSpace) {
+    if (!on || !st || typeof Pirates === 'undefined' || !Pirates.tip) return 0;
+    var due = DirectorRules.confrontStep(st, dt); if (!due) return 0;
+    var K = CONFIG.director.confront, ctx = pirateCtx(player);
+    var n = Pirates.tip(due.count, { player: player, space: playerSpace, fill: due.fill, reach: K.reach, steer: ctx.steer, dist: ctx.dist });
+    if (n > 0) st.events.push({ t: +st.t.toFixed(1), phase: st.phase, len: 0, reason: 'tipped off ' + n + ' Pirate' + (n > 1 ? 's' : '') });
     return n;
   }
 
@@ -115,6 +125,7 @@ var Director = (function () {
     if (!on || !st) return null;
     var m = DirectorRules.raidMods(st);
     return { rate: m.pirates, first: m.pirateFirst, firstAt: m.pirateFirstAt,
+      phase: st.phase, peaks: st.peaks, phaseRate: DirectorRules.pirateSpawnRate(st), // D8 (2026-11-27): the batch timer runs faster in a Peak; a Peak may bring the next batch in
       steer: function (type) { return DirectorRules.pirateSteer(st, type); },
       dist: function (pt) {
         var ps = LevelGraph.spaceAt(LEVEL, player.x, player.z); if (!ps || !pt.space) return Infinity;
@@ -176,7 +187,7 @@ var Director = (function () {
     return JSON.stringify({ game: 'Despite the Odds', what: 'director raid log', seed: seed, raidType: st ? st.raid : null, map: meta.map, enabled: on, runTime: st ? +st.t.toFixed(1) : 0, log: st ? st.log : [], events: st ? st.events : [] }, null, 1);
   }
 
-  return { markSpawn: markSpawn, report: report, mood: mood, atmosphere: atmosphere, pirateCtx: pirateCtx, exState: exState, exLeft: exLeft, callExtraction: callExtraction, takeAlarm: takeAlarm, exDone: exDone, reset: reset, update: update, noise: noise, spawnCtx: spawnCtx, pull: pull, info: info, exportLog: exportLog,
+  return { confront: confront, markSpawn: markSpawn, report: report, mood: mood, atmosphere: atmosphere, pirateCtx: pirateCtx, exState: exState, exLeft: exLeft, callExtraction: callExtraction, takeAlarm: takeAlarm, exDone: exDone, reset: reset, update: update, noise: noise, spawnCtx: spawnCtx, pull: pull, info: info, exportLog: exportLog,
     on: function () { return on; }, state: function () { return st; }, seed: function () { return seed; },
     phase: function () { return st && on ? st.phase : null; },
     force: function (phase, reason) { if (st) return DirectorRules.force(st, phase, reason || 'debug button'); return null; } };
