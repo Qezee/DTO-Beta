@@ -260,6 +260,8 @@ var Leeches = (function () {
     if (fire && !held) return false;
     var dead = LeechRules.damage(s, dmg);
     if (dead) { cue(l, 'leechDie', G().sound.dieRange); if (debugOn) console.log('[leech ' + l.id + '] dead (' + kind + ')'); return true; } // L4
+    var melee = kind === 'melee' || kind === 'smash' || !!(src && src.family === 'melee'); // 2026-11-28 (Laurent): one melee hit makes it let go (CONFIG.leeches.rules.meleeLetsGo)
+    if (held && melee && C().rules.meleeLetsGo) { LeechRules.letGo(C(), s, null, 'melee'); l.wrap = null; resetTrail(l); if (debugOn) console.log('[leech ' + l.id + '] lets go (melee)'); return false; }
     if (held && (fire || shock)) { LeechRules.letGo(C(), s, null, fire ? 'fire' : 'shock'); l.wrap = null; resetTrail(l); if (debugOn) console.log('[leech ' + l.id + '] lets go (' + (fire ? 'fire' : 'shock') + ')'); }
     return false;
   }

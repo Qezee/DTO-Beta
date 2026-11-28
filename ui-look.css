@@ -408,7 +408,9 @@ body.invHolo #inv::after { content: ''; position: absolute; inset: 0; pointer-ev
 /* the shop's INVENTORY tab: the game's inventory screen placed over .shopInvSlot (hub.js shopInvPlace), scrolling when it does not fit */
 #inv.shopMode { inset: auto; z-index: 11; display: block; overflow: auto; padding: 0; background: none; }
 #inv.shopMode #invSideL, #inv.shopMode #invSideR, #inv.shopMode #invDiscard { display: none; }
-#inv.shopMode #invMain { margin: 0; width: max-content; min-width: 100%; box-sizing: border-box; } /* 2026-11-26: as wide as its content, so the corner clip-path does not cut what you scroll to */
+#inv.shopMode { overflow-x: hidden; overflow-y: auto; } /* 2026-11-28 (Laurent): the trader screen never scrolls sideways */
+#inv.shopMode #invMain { margin: 0; width: 100%; box-sizing: border-box; } /* 2026-11-28: as wide as the slot (was max-content, which scrolled sideways) */
+#inv.shopMode .invBody { flex-wrap: wrap; row-gap: 14px; } /* the gear columns drop under the grid when the slot is narrow */
 #inv.shopMode .item { cursor: pointer; }
 #inv.shopMode .item.shopSel { outline: 2px solid var(--amber-dim); outline-offset: -1px; }
 #inv.shopMode .item.shopFocus { outline: 2px solid var(--amber-hi); box-shadow: 0 0 10px rgba(var(--uiR),0.55); z-index: 1; }
@@ -1198,3 +1200,8 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #hub .shopWrap.qMode .trStrip { gap: 6px; padding-left: 10px; }
 #hub .shopWrap.qMode button.trPick, #hub .shopWrap.qMode button.trPick.lit { border-left: 1.5px solid; border-radius: 4px; margin: 0; width: 44px; }
 #hub .shopWrap.qMode .tqWrap { grid-template-columns: minmax(200px, 28%) minmax(0, 1fr); }
+
+/* 2026-11-28 (Laurent): the item's name over the tile you hover (invui.js hoverTipShow), edged in its rarity colour */
+#itemHoverLabel { position: fixed; z-index: 9000; display: none; pointer-events: none; padding: 3px 7px; white-space: nowrap;
+  font-family: var(--label, monospace); font-weight: 700; font-size: 12px; letter-spacing: 1.2px; color: #fff;
+  background: rgba(8,9,8,0.92); border: 1px solid var(--rc, #888); border-left-width: 3px; box-shadow: 0 2px 8px rgba(0,0,0,0.6); }

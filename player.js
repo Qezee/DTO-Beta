@@ -7,7 +7,7 @@ var Input = (function () {
   var ctx = { menu: false, target: '' }, fake = null, padCrouch = false;
   var xT = 0, xDone = true, xMenu = false, bT = 0, dT = 0, dDone = true, nav = { dir: '', t: 0, next: 0 };
   var forced = null; // used by automated tests: an object of actions to force
-  var mouse = {}, clicked = false, aimPrev = false; // clicked: a left click since the last poll (catches very fast clicks)
+  var mouse = {}, clicked = false, aimPrev = false, aimRawPrev = false, aimLatch = false; // clicked: a left click since the last poll (catches very fast clicks)
   var wheel = 0;
   var rT = -1, rDone = false, vT = -1, vDone = false, xPend = -1; // 2026-11-18 (R743, R748): R held, View held, time since a lone X press
   var l3T = -1, l3Hold = false; // R955: s since the last L3 press (-1 none), and the toggle press still held
@@ -218,6 +218,14 @@ var Input = (function () {
     if (len > 1) { a.moveX /= len; a.moveZ /= len; }
 
     a.aimPress = a.aim && !aimPrev; aimPrev = a.aim; // 2026-11-27 (Laurent): a right click (or LT) press, for the right fist
+    // 2026-11-28 (Laurent): TOGGLE AIM (pause screen, every mode). A press of right click / LT flips the aim; sprinting
+    // forward, a weapon switch or the setting going back to HOLD lets it go.
+    var aimRaw = a.aim, aimRawPress = aimRaw && !aimRawPrev; aimRawPrev = aimRaw;
+    if (Settings.get('aimToggle')) {
+      if (aimRawPress) aimLatch = !aimLatch;
+      if ((a.sprint && a.moveZ > 0.2) || a.slot >= 0 || a.cycle) aimLatch = false;
+      a.aim = aimLatch || aimRawPress; // the press frame itself still counts, so the right fist punches on every press
+    } else aimLatch = false;
     if (forced) for (var k in forced) a[k] = forced[k];
     prevKeys = {}; for (var k2 in keys) prevKeys[k2] = keys[k2];
     return a;

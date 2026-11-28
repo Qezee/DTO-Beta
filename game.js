@@ -1758,7 +1758,7 @@
     if (document.pointerLockElement) document.exitPointerLock();
     document.body.classList.toggle('invHolo', !!(CONFIG.watch && CONFIG.watch.inventory === 'B')); // 2026-11-18 (R741): version B
     InvUI.show(inv, openBox);
-    if (window.Visor) Visor.hide(true); // 2026-11-21: no visor edge over the inventory
+    // 2026-11-28 (Laurent): the visor (Welder Mask window, helmet rims) stays on while the inventory is open, under it (#visor z 4, #inv z 8); was hidden (2026-11-21)
   }
   function closeInv(quiet, sound) {
     if (!invOpen) return;

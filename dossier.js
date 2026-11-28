@@ -365,6 +365,6 @@ var Dossier = (function () {
     x.clearRect(0, 0, view.width, view.height); x.drawImage(R.domElement, 0, 0);
   }
 
-  return { show: show, hide: hide, tagStep: tagStep, tagToggle: tagToggle, shown: function () { return !!cur; }, item: function () { return cur; }, stats: stats, descKey: descKey,
+  return { name: name, show: show, hide: hide, tagStep: tagStep, tagToggle: tagToggle, shown: function () { return !!cur; }, item: function () { return cur; }, stats: stats, descKey: descKey,
     refresh: refresh, batteryAt: batteryAt, attAt: attAt, markAtt: markAtt, markBattery: markBattery, flip: flip, side: function () { return left ? 'left' : 'right'; }, parts: function () { return cur ? parts(cur, ctx) : null; }, ctx: function () { return ctx; }, hooks: null };
 })();

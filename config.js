@@ -134,6 +134,7 @@ var CONFIG = {
       ranges: { kick: { min: 0, max: 1.5, step: 0.05, padStep: 0.1 }, // R377: SCREEN KICK, 0 = off
         leanToggle: { min: 0, max: 1, step: 1, padStep: 1 },  // 2026-11-18 (Laurent): 0 = hold to lean, 1 = tap to toggle
         leanSwap: { min: 0, max: 1, step: 1, padStep: 1 },  // 2026-11-18 (Laurent): 1 = Q leans right, E leans left
+        aimToggle: { min: 0, max: 1, step: 1, padStep: 1 },   // 2026-11-28 (Laurent): 0 = hold right click / LT to aim, 1 = press to toggle (every mode)
         watchToggle: { min: 0, max: 1, step: 1, padStep: 1 }, // 2026-11-18 (R742): 0 = hold to raise the watch, 1 = tap to toggle
         // 2026-11-24 performance part 5 (Laurent: "Yes, add it"): PIXEL RATIO CAP, the most pixels drawn per screen point
         // (the screen's own ratio is used when lower; a Retina Mac is 2). Fewer = faster, softer. def 1.5 = what the game always used [CLAUDE: range and step]
@@ -7488,7 +7489,7 @@ CONFIG.leeches = {
     // How deep it swims (Laurent 2026-11-17: "can you make the leech swim lower in the murk? give me choices of different
     // depths"). The water is 0.45 m deep and solid murk from 0.15 m under its surface (CONFIG.hazards.flood), so anything
     // deeper is hidden. Metres from the surface down to the top of its back plates (spikes and antennae aside). R598: D.
-    depth: 'D',               // D Under the murk [FIXED: Laurent 2026-11-17, R598]; the viewer's buttons still try the others
+    depth: 'A',               // 2026-11-28 (Laurent: "Make the leech appear a lot more apparent"): A, its back skims the surface (was D Under the murk, R598); the viewer's buttons still try the others
     depths: { A: 0.03, B: 0.08, C: 0.13, D: 0.18 }, // A skims (was the only depth), B half in the murk, C only its back above
                               // the murk, D under the murk (antennae and scythe tips may still show)
     backDepth: 0.18,          // m: the value in use, set from depths[depth] below
@@ -7498,7 +7499,8 @@ CONFIG.leeches = {
   // ---- L2: rules (rules/leech.js). Tags give the source; [CLAUDE] numbers are placeholders. ----
   rules: {
     hp: 40,                   // two Shiv stabs (20 each) [R595]
-    dps: 5,                   // HP per second each, on your leg; armour does not stop it [R591]
+    dps: 2,                   // HP per second each, on your leg; armour does not stop it [R591]; 2026-11-28 (Laurent: "deal less damage"): 2, was 5
+    meleeLetsGo: true,        // 2026-11-28 (Laurent): one melee hit (Shiv, fists, any swing) on one holding a leg makes it let go and swim off (fleeTime)
     spawn: { every: 120, chance: 0.4, cap: 3, // a 40% roll every 2 minutes, at most 3 alive [R586; CLAUDE: for the whole floor, first roll at 2:00]
       // 2026-11-26 (Laurent: "on Asclepius, a min of two Leeches spawn in the sunk Water Treatment room each run"): map id ->
       // { space id: n } Leeches put in that room's water on the first frame of every run [FIXED]. They count toward cap for the
@@ -7533,7 +7535,7 @@ CONFIG.leeches = {
       swimRange: 8,           // m: the swim is heard this close (it is under the murk)
       grabRange: 15,          // m: the grab
       biteEvery: 0.9,         // s between bites while coiled...
-      firstBite: 0.35,        // ...the first this long after it coils (when its 5 HP/s starts), after the grab sound
+      firstBite: 0.35,        // ...the first this long after it coils (when its rules.dps starts), after the grab sound
       biteRange: 15,          // m: the bite
       dieRange: 20            // m: the death
     }

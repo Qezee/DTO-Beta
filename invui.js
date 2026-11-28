@@ -1760,6 +1760,31 @@ var InvUI = (function () {
     $('inv').classList.add('hidden');
   }
 
+  // 2026-11-28 (Laurent): "When you hover on items in inventory, there should be a label that appears over the item."
+  // One label for every item tile with an item behind it (inventory, containers, stash, trader grids): the item's name,
+  // just above the tile (below it when there is no room). Hidden while dragging or carrying, on a press and on a scroll.
+  var hoverTip = null, hoverTipFor = null;
+  function hoverTipHide() { if (hoverTip) hoverTip.style.display = 'none'; hoverTipFor = null; }
+  function hoverTipShow(el) {
+    if (!el || !el._item || el.id === 'invGhost' || drag || carry || typeof Dossier === 'undefined' || !Dossier.name) { hoverTipHide(); return; }
+    if (!hoverTip) { hoverTip = document.createElement('div'); hoverTip.id = 'itemHoverLabel'; document.body.appendChild(hoverTip); }
+    var it = el._item, n = String(Dossier.name(it) || '').toUpperCase(); if (!n) { hoverTipHide(); return; }
+    hoverTip.textContent = n; hoverTip.style.setProperty('--rc', CONFIG.loot.rarityColour[it.rarity] || '#888');
+    hoverTip.style.display = 'block'; hoverTipFor = el;
+    var r = el.getBoundingClientRect(), tw = hoverTip.offsetWidth, th = hoverTip.offsetHeight;
+    var x = Math.max(4, Math.min(innerWidth - tw - 4, r.left + r.width / 2 - tw / 2)), y = r.top - th - 4;
+    if (y < 4) y = r.bottom + 4;
+    hoverTip.style.left = x + 'px'; hoverTip.style.top = y + 'px';
+  }
+  document.addEventListener('mouseover', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('.item') : null;
+    if (el === hoverTipFor) return;
+    if (el && el._item) hoverTipShow(el); else hoverTipHide();
+  });
+  document.addEventListener('mousedown', hoverTipHide, true);
+  document.addEventListener('wheel', hoverTipHide, true);
+  document.addEventListener('scroll', hoverTipHide, true);
+
   return { init: init, show: show, hide: hide, render: render, frame: frame, pad: pad, itemEl: itemEl, title: title, // itemEl, title: the HUB shop grids (2026-11-20)
     cursor: function () { return { cur: cur, carry: carry ? { uid: carry.item.uid, kind: carry.item.kind, from: carry.from, rot: carry.rot } : null }; }, isOpen: function () { return open; }, box: function () { return box; }, label: label,
     openCase: openCase, openCaseItem: function () { return cs; }, stash: function () { return st; } };
