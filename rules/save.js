@@ -25,6 +25,7 @@ var SaveRules = (function () {
       raids: 0, deaths: 0, extracts: 0,
       record: emptyRecord(), // 2026-11-20 CHARACTER tab record: lifetime kills by type, raid time, items extracted, XP (addRecord)
       shelves: {}, raidLong: false, // STOCKroom (save v2): each trader's shelf (HubRules.shelf, rolled when first seen); raidLong = this raid reached the restock time
+      signStarts: {}, // 2026-11-27: map file names whose first raid has started facing the map sign (CONFIG.firstRaidSign)
       inRaid: false // HUB H3 (R997): true while a HUB raid is on; a save loaded still marked gets that raid's death
     };
   }

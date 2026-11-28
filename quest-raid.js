@@ -136,9 +136,20 @@ var QuestRaid = (function () {
     return r.events.map(function (e) { var d = QuestRules.find(D, e.quest); return Object.assign({ name: (d && d.name) || e.quest }, e); });
   }
 
+  // 2026-11-27 (Laurent): the inventory's QUESTS tab in a raid: each active quest's progress counted live (what you carry, this raid's
+  // kills), as the mean of its goals met. { questId: 0..1 }
+  function liveProgress(inv, kills) {
+    var s = Save.current(); if (!s) return {};
+    var hs = [s.stash, inv]; if (inv && inv.worn && inv.worn.inner) hs.push(inv.worn.inner);
+    var by = {};
+    QuestRules.live(defs(), s, HubRules.keyOf, { kills: kills, holders: hs, map: mapName() }).forEach(function (r) { (by[r.quest] = by[r.quest] || []).push(r.now / r.need); });
+    var out = {}; for (var id in by) out[id] = by[id].reduce(function (a, b) { return a + b; }, 0) / by[id].length;
+    return out;
+  }
+
   // 2026-11-27 (Fear Factor): the names of active quests that want this raid with no flashlight lit ([] = none)
   function noLight() { var s = Save.current(); return s ? QuestRules.noLight(defs(), s, mapName()) : []; }
 
-  return { noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, hasTool: hasTool, done: done, make: make,
+  return { liveProgress: liveProgress, noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, hasTool: hasTool, done: done, make: make,
     spots: function () { return spots.slice(); }, placed: function () { return placed.slice(); }, clear: function () { spots = []; placed = []; nodSt = null; } };
 })();

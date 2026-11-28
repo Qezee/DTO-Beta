@@ -2350,6 +2350,10 @@ var CONFIG = {
   // an airlock, tagged Set A or Set B in BluuPrints. A run starts at a random airlock of Set A (or of either set when the map
   // rule spawnEitherSet is on) [FIXED]; you extract only through the other set [FIXED]. Came-in set red, open set yellow,
   // green once the called airlock opens after the countdown [FIXED: R905]. Maps with no set tags play as before.
+  // 2026-11-27 (Laurent: "Have the player spawn on the Rig the first raid looking at the map on the wall"): a save's first raid on
+  // a map listed here starts at that airlock, turned to face that map sign (by map file name). Only raids from the HUB with a
+  // save; the save remembers it (save.signStarts) from the moment the raid starts. ?firstraid in the address forces it (tests).
+  firstRaidSign: { 'test-map': { airlock: 'd29', sign: 'mapsign-1' } },
   airlocks: {
     spawnInset: 2.2,         // m inside the outer airlock door where the player spawns, facing in [CLAUDE: as the old airlock start]
     sealedPrompt: 'Airlock sealed', // prompt at an airlock of the set you came in by [CLAUDE placeholder]
@@ -6928,12 +6932,14 @@ var CONFIG = {
       ringPx: 6,           // px of the plan: the ring's line (a dark halo 1.9 x wider under it)
       ringMinShare: 0.03, ringLineShare: 0.004, // on a big map (Asclepius) the ring is at least this share of the plan's width across, its line this share thick [CLAUDE]
       routes: true, routeW: 0.45, routeMinPx: 4.5, // the map's floor guide routes in their colours (m wide on the plan, at least 3 px), with a key top right (2026-11-26, Laurent)
+      airlockBox: [5, 3],  // m: the box drawn outside an exit door from an ordinary room (along the wall, out from it), named Airlock + its set (2026-11-27, Laurent: signage includes airlocks) [CLAUDE]
+      airlockLabel: 13,    // px: an airlock's name is never smaller than this, and is drawn even when it runs past its walls [CLAUDE]
       showHidden: false,   // hidden-wing spaces (and their doors, walls, stairs, lifts) are left off the plan [CLAUDE: a public sign does not show the secret wing]
       postBottom: 0.7,     // m: mapSignPost, the screen's bottom above the floor
       lineW: 2.6, labelMax: 17, labelMin: 7,      // px: wall lines, name sizes (a name that does not fit is left off)
       wear: true,          // scratches and grime on the glass
       colours: { bg: '#0a0f12', room: '#18232a', corridor: '#223039', airlock: '#1d2c36', flooded: '#14304a', platform: '#263640',
-                 line: '#d4f1fa', door: '#18232a', text: '#eef9fc', ring: '#ff2a1c' }
+                 line: '#d4f1fa', door: '#18232a', text: '#eef9fc', ring: '#ff2a1c', airlockLine: '#d09a5a' } // airlockLine: CONFIG.palette.lightAirlock [CLAUDE]
     },
     // F1 (2026-11-18): Admin furniture settings [CLAUDE]
     office: {

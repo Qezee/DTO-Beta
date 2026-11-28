@@ -194,9 +194,27 @@ var InvRules = (function () {
     return null;
   }
 
+  // 2026-11-27 (Laurent: "add a button to sort stash"): every item of grid g packed again from the top-left, row by row, in the
+  // order of keyOf(it) (an array compared item by item, e.g. [category, -size, name]); each item lying flat first (wide side across),
+  // then turned. Partial stacks of one kind are not merged. If an item would not fit (it always fits a grid it came from unless the
+  // order packs worse) nothing moves and it returns false.
+  function sortGrid(g, keyOf) {
+    var was = g.items.map(function (o) { return { it: o, x: o.x, y: o.y, rot: o.rot }; });
+    function cmp(a, b) { var ka = keyOf(a), kb = keyOf(b); for (var i = 0; i < Math.max(ka.length, kb.length); i++) { if (ka[i] === kb[i]) continue; if (ka[i] === undefined) return -1; if (kb[i] === undefined) return 1; return ka[i] < kb[i] ? -1 : 1; } return 0; }
+    var order = g.items.slice().sort(cmp);
+    g.items = [];
+    for (var i = 0; i < order.length; i++) {
+      var it = order[i], flat = it.w < it.h, spot = null; // flat: turned, it lies wide side across
+      it.rot = flat; spot = findSpot(g, it);
+      if (!spot) { g.items = []; was.forEach(function (w) { w.it.x = w.x; w.it.y = w.y; w.it.rot = w.rot; g.items.push(w.it); }); return false; }
+      it.x = spot.x; it.y = spot.y; it.rot = spot.rot; g.items.push(it);
+    }
+    return true;
+  }
+
   function usedCells(inv) { return inv.items.reduce(function (s, o) { return s + o.w * o.h; }, 0); }
 
-  return { create: create, size: size, canPlace: canPlace, place: place, remove: remove, findSpot: findSpot,
+  return { sortGrid: sortGrid, create: create, size: size, canPlace: canPlace, place: place, remove: remove, findSpot: findSpot,
     ammoTotal: ammoTotal, bestCell: bestCell, addAmmo: addAmmo, takeAmmo: takeAmmo, takeCell: takeCell, cellCap: cellCap, autoAdd: autoAdd, merge: merge, stackable: stackable, stackKey: stackKey, stackLimit: stackLimit, itemAt: itemAt, usedCells: usedCells,
     innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isBolts: isBolts, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
     quickOk: quickOk, quickIndex: quickIndex };

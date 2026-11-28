@@ -74,7 +74,7 @@ var InvUI = (function () {
   function medCfg(it) { return CONFIG.meds[it.rarity][it.med]; }
   // 2026-11-22 (Laurent): no names or item types on the tiles (inventory, loot, stash): only a stack or ammo count. The name is in the Dossier.
   function label(it) {
-    if ((it.kind === 'ammo' || (it.kind === 'loot' && it.stack)) && it.count > 1) return '<b>' + it.count + '</b>';
+    if ((it.kind === 'ammo' || (it.kind === 'loot' && it.stack)) && it.count > 1) return '<b class="stk">' + it.count + '</b>'; // 2026-11-27 (Laurent): a badge, bigger (style.css .item b.stk)
     return '';
   }
   function labelOld(it) { // before 2026-11-22: name and type on the tile (kept, unused)
@@ -477,9 +477,11 @@ var InvUI = (function () {
     var p = $('invStash');
     if (!p) {
       p = document.createElement('div'); p.id = 'invStash'; p.className = 'invPanel hidden';
-      p.innerHTML = '<div class="invHead">STASH <span id="invStashUsed"></span></div><div id="invStashBody"><div id="invStashTabs"></div><div id="invStashWrap"><div id="invStashGrid"><div id="invStashHl"></div></div></div></div>' +
+      p.innerHTML = '<div class="invHead">STASH <span id="invStashUsed"></span><button type="button" id="invStashSort" title="Sort the stash: by tab, then the biggest first, then by name">SORT</button></div><div id="invStashBody"><div id="invStashTabs"></div><div id="invStashWrap"><div id="invStashGrid"><div id="invStashHl"></div></div></div></div>' +
         '<div class="invStashTip">Drag items between the stash and your loadout. Ctrl-click moves an item across. Alt-click equips it. Ctrl-drag splits a stack. Double-click opens a case. Right-click an item for its details.</div>';
       $('invSideL').insertBefore(p, $('invSideL').firstChild);
+      $('invStashSort').addEventListener('mousedown', function (e) { e.stopPropagation(); }); // not a panel drag
+      $('invStashSort').addEventListener('click', sortStash);
       $('invStashTabs').innerHTML = STABS.map(function (t) { return '<button type="button" data-scat="' + t[0] + '" title="' + t[1] + '">' + ICON[t[0]] + '</button>'; }).join('');
       $('invStashTabs').addEventListener('click', function (e) { var b = e.target.closest('button[data-scat]'); if (!b) return; if (scat !== b.getAttribute('data-scat') && window.Sfx && Sfx.tabSwitch) Sfx.tabSwitch(); scat = b.getAttribute('data-scat'); renderStash(); }); // 2026-11-25: the tab sound
     }
@@ -514,6 +516,20 @@ var InvUI = (function () {
     if (cur && it.kind === 'loot' && it.cat === cur.cat && it.item === cur.item) return 'bolts'; // 2026-11-26 (Laurent): Bolts have their own tab
     if (it.cat === 'upgrade') return 'upgrade';
     return 'valuable'; // valuables and anything else
+  }
+  // 2026-11-27 (Laurent: "add a button to sort stash"): the stash packed again from the top-left, in the order of its tabs (ALL's
+  // order: weapons, ammo, attachments, gear, meds, keys, valuables, hardware, Bolts), then the biggest first, then by name, then the
+  // fuller stack first [CLAUDE]. A case or bag keeps what is inside it.
+  function sortKey(it) {
+    var ci = STABS.map(function (t) { return t[0]; }).indexOf(stashCat(it)), nm = String(it.kind === 'weapon' && CONFIG.weapons[it.weapon] ? CONFIG.weapons[it.weapon].name : it.name || it.family || it.kind).toUpperCase();
+    return [ci, -(it.w * it.h), nm, String(it.variant || ''), -(it.count || 1)];
+  }
+  function sortStash() {
+    if (!st || drag || carry) return;
+    if (!InvRules.sortGrid(st, sortKey)) { toast('STASH TOO FULL TO SORT'); deny(); return; }
+    var w = $('invStashWrap'); if (w) w.scrollTop = 0;
+    if (window.Sfx && Sfx.tabSwitch) Sfx.tabSwitch();
+    h.changed(); render();
   }
   function renderStash() {
     var p = stashEls();
@@ -659,7 +675,7 @@ var InvUI = (function () {
   // ---- Equipment slots. 2026-11-16 (R369): the FLASHLIGHT slot; (R410, R411): the ARMOUR slot under it, left of the grid, and the
   // two WEAPON slots right of the grid (they replace the IN HAND line). Drag an item onto its slot (or double-click it) to equip;
   // click the flashlight or armour, or drag it into the grid, to take it off; drag it outside the panels to drop it. A weapon dragged
-  // out of its slot goes into the grid (or the floor), never the last one; ammo dropped on a weapon slot favours that kind (R396 a).
+  // out of its slot goes into the grid (or the floor), the last one too since 2026-11-27 (empty hands); ammo dropped on a weapon slot favours that kind (R396 a).
   var WSLOT = { w: 3, h: 1.5 }; // a weapon slot's size in cells: every weapon lies flat in it [CLAUDE]
   function slotEl(parent, id, name, w, hh) {
     var wrap = $(id + 'Wrap');
@@ -949,7 +965,7 @@ var InvUI = (function () {
         else if (headZ(from)) { if (!h[HEADZ[from].un]()) deny(); } // 2026-11-21: on HELMET or FACE: take it off
         else if (from === 'gear') { if (!h.unequipGear()) deny(); } // on FLASHLIGHT: take it out
         else if (from === 'quick') { if (!h.quickTake(cur.x)) deny(); } // on a quick slot: into the first free spot
-        else if (from === 'hand') { if (!h.stowWeapon(cur.x)) deny(); } // on a WEAPON slot: stow it in the first free spot (never the last weapon)
+        else if (from === 'hand') { if (!h.stowWeapon(cur.x)) deny(); } // on a WEAPON slot: stow it in the first free spot (the last one too, 2026-11-27)
         else if (it.inner) openCase(it); // R403: double tap A on a Storage item opens it
         else if (from === 'case') deny();
         else if (!useIt(it)) deny();
@@ -999,7 +1015,7 @@ var InvUI = (function () {
       else if (headZ(bTarget.from)) h[HEADZ[bTarget.from].un]('floor'); // 2026-11-21
       else if (bTarget.from === 'gear') h.unequipGear('floor');
       else if (bTarget.from === 'quick') h.quickTake(bTarget.slot !== undefined ? bTarget.slot : cur.x, 'floor');
-      else if (bTarget.from === 'hand') h.stowWeapon(bTarget.slot !== undefined ? bTarget.slot : cur.x, 'floor'); // never the last weapon
+      else if (bTarget.from === 'hand') h.stowWeapon(bTarget.slot !== undefined ? bTarget.slot : cur.x, 'floor'); // the last one too (2026-11-27)
       else h.discard(dit);
       carry = null; h.changed(); render();
     }
@@ -1450,6 +1466,39 @@ var InvUI = (function () {
     var it = drag.item, d0 = drag; moving(it, function () { onUpRun(e); splitEnd(d0, e); });
     if (d0.split) { h.changed(); render(); }
   }
+  // 2026-11-27 (Laurent: "being able to move gear from inventory to anywhere, even into a storage item"): an item dragged off an
+  // equipment slot (FLASHLIGHT, ARMOUR, HEADGEAR, BAG, a WEAPON slot) dropped on a Storage item in any grid (yours, the worn bag's,
+  // an open case's, the stash's) goes inside it; into an open case at that spot; onto the container, into it. Grid spots, the
+  // stash and the floor stay with the slot's own code below. True when it handled the drop.
+  function slotOff(d) {
+    if (d.from === 'gear') return h.unequipGear;
+    if (d.from === 'armour') return h.unequipArmour;
+    if (d.from === 'bag') return h.unequipBag;
+    if (headZ(d.from)) return h[HEADZ[d.from].un];
+    if (d.from === 'hand') return function (to) { return h.stowWeapon(d.slot, to); };
+    return null;
+  }
+  function slotAnywhere(e, d, ssp) {
+    var un = d.moved ? slotOff(d) : null, it = d.item; if (!un || !it) return false;
+    var sp = gridSpot(e, d), cp = caseSpot(e, d), wp = wornSpot(e, d);
+    function bagAt(g, x, y) { var o = g ? InvRules.itemAt(g, x, y) : null; return o && o !== it && o.inner ? o : null; }
+    var bag = ssp.inside ? bagAt(st, ssp.cx, ssp.cy) : sp.inside ? bagAt(inv, sp.cx, sp.cy) : cp.inside ? bagAt(cs.inner, cp.cx, cp.cy) : wp.inside ? bagAt(wg(), wp.cx, wp.cy) : null;
+    var inOwn = d.from === 'bag' && (wp.inside || (bag && InvRules.contains(it.inner, bag)) || (cp.inside && cs && InvRules.contains(it.inner, cs))); // the worn bag into itself
+    if (inOwn) { deny(); return true; }
+    var place;
+    if (bag) {
+      if (!InvRules.canHold(bag, it)) { deny(); if (InvRules.onlyLabel(bag)) toast(InvRules.onlyLabel(bag)); return true; }
+      if (!InvRules.findSpot(bag.inner, it)) { deny(); toast(bag.name.toUpperCase() + ' IS FULL'); return true; }
+      place = function (x) { return InvRules.autoAdd(bag.inner, x, CONFIG.loot.stackLimit); };
+    } else if (cp.inside) {
+      if (!InvRules.canHold(cs, it)) { deny(); if (InvRules.onlyLabel(cs)) toast(InvRules.onlyLabel(cs)); return true; }
+      if (!InvRules.canPlace(cs.inner, it, cp.x, cp.y, d.rot)) { deny(); return true; }
+      place = function (x) { return InvRules.place(cs.inner, x, cp.x, cp.y, d.rot); };
+    } else if (box && overBox(e)) place = function (x) { Loot.put(box, x); return true; };
+    else return false;
+    if (!un({ fn: place })) deny(); else if (bag && window.Sfx && Sfx.pickup) Sfx.pickup();
+    return true;
+  }
   function onUpRun(e) {
     if (endPanel()) return;
     if (!drag) return;
@@ -1473,6 +1522,7 @@ var InvUI = (function () {
       else dropAttach(d, dat.target);
       h.changed(); render(); return;
     }
+    if (slotAnywhere(e, d, ssp)) { h.changed(); render(); return; } // 2026-11-27: gear off its slot into a Storage item, an open case or the container
     if (d.from === 'gear' && d.moved && ssp.inside) { slotToStash(function () { return h.unequipGear(); }, ssp, d); h.changed(); render(); return; } // HUB H3
     if (d.from === 'gear' && d.moved && h.gearToWeapon) { // 2026-11-22 (Laurent): the equipped light dropped on a weapon (its WEAPON slot, an attachment box, or a weapon in your grid) mounts on it
       var go1 = overAtt(e), gh1 = overHand(e), gg1 = gridSpot(e, d), gw1 = gg1.inside ? InvRules.itemAt(inv, gg1.cx, gg1.cy) : null;
@@ -1631,17 +1681,61 @@ var InvUI = (function () {
     h.changed(); render();
   }
 
+  // 2026-11-27 (Laurent: "Quest in inventory tab while in raid"): INVENTORY and QUESTS tabs over the raid's inventory screen (not in
+  // the HUB, which has its own QUESTS tab, nor its shop). QUESTS is the HUB's table (hub.js questsHtml) with each active quest's
+  // progress counted live from this raid (QuestRaid.liveProgress). Every open starts on INVENTORY [CLAUDE].
+  var itab = 'inv';
+  function tabEls() {
+    if ($('invTabs')) return;
+    var t = document.createElement('div'); t.id = 'invTabs';
+    t.innerHTML = '<button type="button" data-itab="inv">INVENTORY</button><button type="button" data-itab="quests">QUESTS</button>';
+    $('inv').appendChild(t);
+    t.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    t.addEventListener('click', function (e) { var b = e.target.closest('button[data-itab]'); if (b) setTab(b.getAttribute('data-itab')); });
+    var q = document.createElement('div'); q.id = 'invQuests'; $('inv').appendChild(q);
+    q.addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    q.addEventListener('click', function (e) { if (typeof Hub !== 'undefined' && Hub.questClick && Hub.questClick(e, drawQuests) && window.Sfx && Sfx.tabSwitch && e.target.closest('button[data-qtab]')) Sfx.tabSwitch(); });
+    q.addEventListener('change', function (e) { if (typeof Hub !== 'undefined' && Hub.questChange) Hub.questChange(e, drawQuests); });
+  }
+  function setTab(t) {
+    if (t === itab || (t === 'quests' && (st || shopOn()))) return;
+    if (drag || carry) return; // not with an item in hand
+    itab = t; if (window.Sfx && Sfx.tabSwitch) Sfx.tabSwitch();
+    if (typeof Dossier !== 'undefined') Dossier.hide();
+    drawTabs();
+  }
+  function drawTabs() {
+    tabEls();
+    if (st || shopOn()) itab = 'inv';
+    Array.prototype.forEach.call($('invTabs').querySelectorAll('button'), function (b) { b.classList.toggle('lit', b.getAttribute('data-itab') === itab); });
+    $('inv').classList.toggle('questsOn', itab === 'quests');
+    if (itab === 'quests') drawQuests();
+  }
+  function drawQuests() {
+    var q = $('invQuests'), s = typeof Save !== 'undefined' && Save.current ? Save.current() : null;
+    if (!q) return;
+    if (!s || typeof Hub === 'undefined' || !Hub.questsHtml) { q.innerHTML = '<div class="box2"><div class="hubNote">No quests on a Test run: quests are taken from the traders in the HUB, and only a raid from the HUB counts them.</div></div>'; return; }
+    var sc = q.querySelector('.qScroll'), top = sc ? sc.scrollTop : 0;
+    q.innerHTML = '<div class="qRaidNote">Progress counts what you carry and this raid\'s kills; it is written to your save when you get out.</div>' + Hub.questsHtml(s, h.questLive ? h.questLive() || {} : {});
+    sc = q.querySelector('.qScroll'); if (sc) sc.scrollTop = top;
+  }
   function show(i, b, stash) {
+    if (!open) itab = 'inv';
     st = stash || null; $('inv').classList.toggle('hubMode', !!st); // HUB H3
     if (!open) { cur = { zone: 'grid', x: 0, y: 0 }; carry = null; lastA = null; boxCur = false; bPend = null; bWas = false; }
     if (b && !box) boxCur = false; // a container just opened: the cursor goes to its first item
     inv = i; box = b || null; open = true;
+    if (cs) { // 2026-11-27: the screen was handed a fresh copy (the HUB shop after a sale): the open case is found again by its uid
+      // (or, as the shop's copy gets fresh uids, by its kind and spot)
+      var c0 = cs, all = InvRules.allItems(inv).concat(st ? InvRules.allItems(st) : []);
+      cs = all.filter(function (o) { return o.uid === c0.uid && o.inner; })[0] || all.filter(function (o) { return o.inner && o.item === c0.item && o.x === c0.x && o.y === c0.y && !!o.rot === !!c0.rot; })[0] || null; }
     $('inv').classList.remove('hidden');
-    render();
+    if (b) itab = 'inv'; // a container opened: its loot
+    render(); drawTabs();
   }
   function hide() {
     splitPend = null; if (splitAsk) splitAsk.done(false); // 2026-11-27: a split being asked is cancelled when the inventory closes
-    open = false; box = null; cs = null; st = null; $('inv').classList.remove('hubMode', 'stashStack', 'shopMode'); endPanel();
+    open = false; box = null; cs = null; st = null; itab = 'inv'; $('inv').classList.remove('hubMode', 'stashStack', 'shopMode', 'questsOn'); endPanel();
     if (typeof Dossier !== 'undefined') Dossier.hide();
     ['left', 'top', 'width', 'height'].forEach(function (k) { $('inv').style[k] = ''; }); // the HUB shop places it (hub.js shopInvPlace)
     if (drag) { drag.ghost.remove(); drag = null; }

@@ -2020,13 +2020,17 @@ var Weapons = (function () {
     },
     hydra: function () { var s = slots[cur]; return s && s.hydra ? { active: s.hydra.active, dropNext: s.hydra.dropNext, job: !!s.hydra.job, type: s.cfg.ammo, mode: s.cfg.fireMode, sets: HydraRules.pack(s.hydra).sets } : null; }, // 2026-11-21 test hook
     kinds: function () { var s = slots[cur]; return s ? { rounds: (CombatRules.syncRounds(s.state, s.cfg) || []).slice(), favour: s.state.favour || '', shot: s.state.shotKind || '' } : null; }, // test hook
-    // 2026-11-16 (R411): the inventory's weapon slots. take(i): slot i out of your hands (stowed in the grid or dropped); never the
-    // last weapon or a thrown Shiv. Returns { id, mag, rounds, favour } or null. The weapon in hand moves to the one left.
+    // 2026-11-16 (R411): the inventory's weapon slots. take(i): slot i out of your hands (stowed in the grid or dropped); never a
+    // thrown Shiv. The last weapon may go too (2026-11-27): empty hands then. Returns { id, mag, rounds, favour } or null. The weapon in hand moves to the one left.
     take: function (i) {
-      var s = slots[i]; if (!s || slots.length < 2 || s.thrown) return null;
+      var s = slots[i]; if (!s || s.ghost || s.thrown) return null;
       var out = { id: s.id, mag: s.state.mag, rounds: roundsOut(s), favour: s.state.favour || '', attach: attachCopy(s.attach) };
       if (i === cur) { s.state.reloading = 0; burstLeft = 0; charge = -1; cancelAttack(); }
       s.view.visible = false; slots.splice(i, 1);
+      if (!slots.length) { // 2026-11-27 (Laurent: "should let the player have no weapon"): the last weapon out: empty hands (handsSlot)
+        var hs = handsSlot(); hs.state = CombatRules.createWeapon(hs.cfg, 0); slots = [hs]; cur = 0; prev = 0; switchT = 0; showView(); Sfx.swap();
+        return out;
+      }
       var was = cur; cur = Math.min(cur > i ? cur - 1 : cur, slots.length - 1); prev = cur;
       if (was === i) { switchT = CONFIG.weaponTest.switchTime; slots[cur].state.reserve = pools[slots[cur].cfg.ammo]; showView(); slots[cur].view.position.copy(hipOf(slots[cur].view)).add(new THREE.Vector3(0, -0.12, 0)); slots[cur].view.userData.basePos = null; ViewAnim.reset(slots[cur].view); Sfx.swap(); }
       return out;

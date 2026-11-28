@@ -310,6 +310,12 @@ var Hub = (function () {
     var out = [], lo = s.loadout;
     function add(g, from) { g.items.slice().sort(function (a, b) { return a.y - b.y || a.x - b.x; }).forEach(function (it) { out.push({ it: it, grid: g, from: from }); }); }
     if (only !== 'inv') add(s.stash, 'STASH');
+    // 2026-11-27 (Laurent: "should be able to open storage while trading to sell items from within"): what is in the storage item
+    // open on the STASH tab (shop.open) or in the INVENTORY tab's case panel can be sold too
+    var oc = only !== 'inv' && shop.open ? deepFind([s.stash], shop.open) : null;
+    if (oc && oc.inner) add(oc.inner, oc.name.toUpperCase()); else if (only !== 'inv') shop.open = null;
+    var ic = only !== 'stash' && invShopOpen && InvUI.openCaseItem && InvUI.openCaseItem(), lc = ic && lo && lo.inv ? deepFind([lo.inv, lo.inv.worn && lo.inv.worn.inner].filter(Boolean), ic.uid) : null;
+    if (lc && lc.inner) add(lc.inner, lc.name.toUpperCase());
     if (only !== 'stash' && lo && lo.inv) {
       add(lo.inv, 'INVENTORY');
       if (lo.inv.worn && lo.inv.worn.inner) add(lo.inv.worn.inner, 'BAG');
@@ -317,6 +323,12 @@ var Hub = (function () {
     }
     return out;
   }
+  function deepFind(grids, uid) { // an item by uid in these grids or inside their storage items, at any depth
+    for (var i = 0; i < grids.length; i++) { var g = grids[i]; if (!g || !g.items) continue;
+      for (var j = 0; j < g.items.length; j++) { var o = g.items[j]; if (o.uid === uid) return o; if (o.inner) { var f = deepFind([o.inner], uid); if (f) return f; } } }
+    return null;
+  }
+  function fullBag(it) { return !!(it && it.inner && it.inner.items && it.inner.items.length); } // 2026-11-27: a storage item with something in it can't be sold
   function rowOf(s, uid) { return mine(s).filter(function (r) { return r.it.uid === uid; })[0] || null; }
   function giftsTo(it) { var ts = H.stock && H.stock.traders && H.stock.traders[shop.who]; return !!(ts && ts.gifts) || !!(it && HubRules.giftItem(H, shop.who, HubRules.keyOf(it))); } // 2026-11-26: or this item is one he takes as a gift (R1570) // 2026-11-24: the Prisoner takes gifts, buys nothing
   function sellPrice(it) { return HubRules.sellCredits(H, CONFIG.loot, shop.who, it, Save.current()); } // null = this trader won't buy it (STOCKroom)
@@ -366,7 +378,7 @@ var Hub = (function () {
       return '<div class="mkRow"><i style="background:' + l.colour + '"></i><span>' + esc(l.name) + '</span><b>x' + v.toFixed(2) + '</b>' + (h ? '<em>HOT</em>' : '') + '</div>';
     }).join('');
     return '<div class="mkWrap"><svg class="mkChart" viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet">' + g + '</svg>' +
-      '<div class="mkRows">' + rows + '</div><div class="hubNote">Prices change at each restock. What you sell her now counts at the next one.</div></div>';
+      '<div class="mkRows">' + rows + '</div><div class="hubNote">Prices change at each restock. What you sell her now counts at the next one. Sell from here: drag an item from your side onto this panel, right-click it, or pick it and press SELL.</div></div>';
   }
 
   function traders(s) {
@@ -387,7 +399,8 @@ var Hub = (function () {
     }).join('');
     var log = shop.log.length ? shop.log.map(function (l) { var w = HubRules.trader(H, l.who || shop.who) || t; return '<div>| &gt;&gt; ' + esc(l.line || l).replace(/(\d+) CR\b/g, function (m, n) { return crHtml(w, n); }) + '</div>'; }).join('') : '<div>| &gt;&gt; <span class="dim">' + (mach && t.blurb ? esc(t.blurb) : esc(greetingFor(t))) + '</span></div>';
     var right = shop.right === 'inv' ? '<div class="shopInvSlot" id="shopInvSlot"></div>'
-      : '<div class="shopScroll" id="shopSellList"><div class="shopGrid" id="shopStashGrid"></div></div>';
+      : '<div class="shopCase hidden" id="shopCase"><div class="shopCaseHead"><span id="shopCaseName"></span><button type="button" data-shopclose="1">CLOSE</button></div><div class="shopCaseScroll"><div class="shopGrid" id="shopCaseGrid"></div></div></div>' +
+        '<div class="shopScroll" id="shopSellList"><div class="shopGrid" id="shopStashGrid"></div></div>';
     var rightW = s.stash.cols * cellPx() + 46, nNew = mach ? 0 : QuestRules.offered(questDefs(), s, t.id).available.length;
     return '<div class="shopWrap" style="grid-template-columns: minmax(0, 1fr) min(' + rightW + 'px, 62%)">' +
       // Laurent 2026-11-20: folder tabs that stick out of their box's outline (STOCK, STASH / INVENTORY on top; the trader squares
@@ -420,6 +433,7 @@ var Hub = (function () {
     // 2026-11-22 (Laurent, R1345): no item name in the price tooltip either
     el.title = (countOf(it) ? 'x' + countOf(it) + ' ' : '') + '(' + String(it.rarity).toLowerCase() + '): ' + (price === null ? 'this trader won\'t buy it.' : (side === 'buy' ? 'buy for ' : 'sell for ') + price + ' Bolts. Double-click to ' + (side === 'buy' ? 'buy.' : 'sell.'));
     if (price === null) el.style.opacity = '0.45'; // STOCKroom: refused items are dimmed
+    if (side === 'sell' && fullBag(it) && price !== null) { el.style.opacity = '0.6'; el.title = 'Empty it first to sell it. Double-click to open it.'; } // 2026-11-27 (Laurent)
     var srow = side === 'buy' ? rowById(id) : null;
     if (srow && srow.row.given && !HubRules.resaleOf(H, shop.who)) el.title = 'Given to ' + HubRules.trader(H, shop.who).name + '. Not for sale.'; // 2026-11-24; 2026-11-26 the Prisoner sells hers
     var gives = side === 'sell' && giftsTo(it); if (gives && price !== null) el.title = el.title.replace(/sell for 0 Bolts\. Double-click to sell\./, 'give it away (no Bolts).');
@@ -432,7 +446,9 @@ var Hub = (function () {
     el.onclick = function () { if (dragGone()) return; pick(side, id); };
     el.onmousedown = function (e) { dragStart(e, side, id, el); }; // 2026-11-22 (Laurent): drag stock onto your side to buy, your items onto the stock to sell
     el.oncontextmenu = function (e) { e.preventDefault(); shop.side = side; shop[side] = id; if (side === 'buy') doBuy(); else doSell(); }; // R1038 (2026-11-21): right-click trades
-    el.ondblclick = function () { pick(side, id); if (typeof Dossier !== 'undefined') Dossier.show(it, side === 'buy' ? 'BUY' : 'SELL'); }; // R1038: double-click shows the item's Dossier and its tags
+    el.ondblclick = function () {
+      if (side === 'sell' && it.inner) { shop.open = shop.open === it.uid ? null : it.uid; shop.sell = null; shop.sure = null; if (window.Sfx && Sfx.pickup) Sfx.pickup(); renderShop(); return; } // 2026-11-27: a storage item opens (again: closes)
+      pick(side, id); if (typeof Dossier !== 'undefined') Dossier.show(it, side === 'buy' ? 'BUY' : 'SELL'); }; // R1038: double-click shows the item's Dossier and its tags
     tiles[side][id] = el;
     return el;
   }
@@ -458,6 +474,14 @@ var Hub = (function () {
       var ab = $('shopStashGrid');
       gridBox(ab, s.stash.cols, s.stash.rows);
       s.stash.items.forEach(function (it) { ab.appendChild(tile(it, 'sell', it.uid)); });
+      var oc = shop.open ? deepFind([s.stash], shop.open) : null, cw = $('shopCase');
+      if (oc && oc.inner && cw) { // 2026-11-27: the open storage item's grid over the stash; its items sell like the stash's
+        cw.classList.remove('hidden');
+        $('shopCaseName').textContent = oc.name.toUpperCase() + ' ' + InvRules.usedCells(oc.inner) + ' / ' + oc.inner.cols * oc.inner.rows;
+        var cg = $('shopCaseGrid'); gridBox(cg, oc.inner.cols, oc.inner.rows);
+        oc.inner.items.forEach(function (it) { cg.appendChild(tile(it, 'sell', it.uid)); });
+        Array.prototype.forEach.call(ab.children, function (el) { if (el._item === oc) el.classList.add('opened'); });
+      } else if (cw) cw.classList.add('hidden');
       $('shopStashUsed').textContent = InvRules.usedCells(s.stash) + ' / ' + s.stash.cols * s.stash.rows + ' CELLS /';
     } else shopInvOn();
     pickUi();
@@ -486,12 +510,14 @@ var Hub = (function () {
     var inv = $('inv'); if (!inv || !inv.classList.contains('shopMode')) return;
     var el = e.target.closest('.item');
     if (e.target === inv) return; // its own scroll bars
+    if (!el && e.target.closest('#invCase .invHead')) return; // 2026-11-27: the open case's title bar (move it, CLOSE)
     e.stopPropagation(); e.preventDefault();
     if (!el) return;
     var uid = invUid(el); if (uid == null) return;
     if (e.type === 'mousedown') { dragStart(e, 'sell', uid, el); return; } // 2026-11-22: drag onto the STOCK to sell
     if (e.type === 'click') { if (dragGone()) return; pick('sell', uid); }
     if (e.type === 'contextmenu') { shop.side = 'sell'; shop.sell = uid; doSell(); } // R1038: right-click sells
+    if (e.type === 'dblclick' && el._item && el._item.inner && InvUI.openCase) { shop.sell = null; shop.sure = null; InvUI.openCase(el._item); pickUi(); return; } // 2026-11-27: a storage item opens; what is in it can be sold
     if (e.type === 'dblclick' && typeof Dossier !== 'undefined') { pick('sell', uid); Dossier.show(el._item, 'SELL'); } // R1038: the Dossier and its tags
   }
   function invMarks() { // the picked item outlined in the inventory screen
@@ -515,7 +541,8 @@ var Hub = (function () {
     var given = shop.buy && rowById(shop.buy) && rowById(shop.buy).row.given && !HubRules.resaleOf(H, shop.who); // 2026-11-24: a gift can't be bought back; 2026-11-26 the Prisoner sells hers (resale)
     if (bb) { bb.disabled = !shop.buy || !!given; bb.classList.toggle('lit', !!shop.buy && !given); }
     var refused = row && sellPrice(row.it) === null; // STOCKroom: this trader won't buy it
-    sb.disabled = !row || refused; sb.classList.toggle('lit', !!row && !refused); var G = giftsTo(row && row.it); sb.textContent = refused ? (G ? 'WON\'T TAKE' : 'WON\'T BUY') : row && shop.sure === shop.sell ? (G ? 'SURE? GIVE' : 'SURE? SELL') : G ? 'GIVE' : 'SELL'; // 2026-11-24: the Prisoner takes gifts
+    var full = !refused && row && fullBag(row.it); // 2026-11-27 (Laurent): a storage item with something in it can't be sold
+    sb.disabled = !row || refused || full; sb.classList.toggle('lit', !!row && !refused && !full); var G = giftsTo(row && row.it); sb.textContent = refused ? (G ? 'WON\'T TAKE' : 'WON\'T BUY') : full ? 'EMPTY IT FIRST' : row && shop.sure === shop.sell ? (G ? 'SURE? GIVE' : 'SURE? SELL') : G ? 'GIVE' : 'SELL'; // 2026-11-24: the Prisoner takes gifts
     // one pick line per side, beside its button (wireframe 2026-11-20); the side the arrows act on is lit
     var bi = shop.buy && tiles.buy[shop.buy] && tiles.buy[shop.buy]._item, bRow = shop.buy ? rowById(shop.buy) : null;
     var T = HubRules.trader(H, shop.who);
@@ -671,7 +698,7 @@ var Hub = (function () {
       if (at.closest('.shopMine')) return shop.right === 'inv' ? 'inv' : 'stash';
       return null;
     }
-    return at.closest('#shopStockBox') && shop.left === 'stock' ? 'stock' : null;
+    return at.closest('#shopStockBox') && (shop.left === 'stock' || shop.left === 'market') ? 'stock' : null; // 2026-11-27 (Laurent): sell to the Matron from her MARKET tab too
   }
   function dragMove(e) {
     if (!drag) return;
@@ -896,10 +923,12 @@ var Hub = (function () {
   // each trader's QUESTS tab (2026-11-21); the debug panel's "Sample quests" offers TODO ones to try both tabs.
   var qs = { tab: 'active', trader: 'all', location: 'all', progress: 'all', sort: 'trader', dir: 1 };
   var SIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4.6"/><path d="M3 24c0-6 4-9.5 9-9.5s9 3.5 9 9.5z"/></svg>'; // placeholder silhouette
-  function quests(s) {
-    QuestRules.refresh(questDefs(), s, HubRules.keyOf); // hand-in goals follow what you own
+  // live (2026-11-27, the inventory's QUESTS tab in a raid): { questId: progress 0..1 } counted from this raid (QuestRaid.liveProgress)
+  function quests(s, live) {
+    if (!live) QuestRules.refresh(questDefs(), s, HubRules.keyOf); // hand-in goals follow what you own (in a raid: the live numbers instead)
     var src = { defs: questDefs(), st: s.quests || {} }; // 2026-11-21: sample quests are real save entries now (trader QUESTS tab)
     var all = QuestRules.rows(src.defs, src.st), order = H.traders.map(function (t) { return t.id; });
+    if (live) all.forEach(function (r) { if (r.state === 'active' && live[r.id] !== undefined) r.progress = live[r.id]; });
     var list = QuestRules.view(all, { tab: qs.tab, trader: qs.trader, location: qs.location, progress: qs.progress, sort: qs.sort, dir: qs.dir, traderOrder: order });
     var nAct = all.filter(function (r) { return r.state === 'active'; }).length, nDone = all.length - nAct;
     function sel(key, label, opts) {
@@ -1010,19 +1039,29 @@ var Hub = (function () {
     ids.forEach(function (id) { var el = $(id); if (el) to.appendChild(el); });
   }
 
-  function onHub(e) {
+  // The QUESTS table's clicks (header sort, ACTIVE / FINISHED, CLEAR); redraw: what to draw again. True when it was one of them.
+  // Shared with the inventory's QUESTS tab in a raid (2026-11-27).
+  function questClick(e, redraw) {
     var hd = e.target.closest('th[data-qsort]'); // QUESTS: a header click sorts, again reverses
-    if (hd) { var k0 = hd.dataset.qsort; qs.dir = qs.sort === k0 ? -qs.dir : 1; qs.sort = k0; render(); return; }
+    if (hd) { var k0 = hd.dataset.qsort; qs.dir = qs.sort === k0 ? -qs.dir : 1; qs.sort = k0; redraw(); return true; }
+    var b = e.target.closest('button'); if (!b || b.disabled) return false;
+    var d = b.dataset;
+    if (d.qtab) { qs.tab = d.qtab; qs.trader = qs.location = qs.progress = 'all'; redraw(); return true; } // filters reset: the other tab has other values
+    if (d.qclear) { qs.trader = qs.location = qs.progress = 'all'; redraw(); return true; }
+    return false;
+  }
+  function questChange(e, redraw) { var f = e.target.closest && e.target.closest('select[data-qf]'); if (!f) return false; qs[f.dataset.qf] = f.value; redraw(); return true; }
+  function onHub(e) {
+    if (questClick(e, render)) return;
     var b = e.target.closest('button'); if (!b || b.disabled) return;
     var d = b.dataset, s = Save.current(); if (!s) return;
-    if (d.qtab) { qs.tab = d.qtab; qs.trader = qs.location = qs.progress = 'all'; render(); return; } // filters reset: the other tab has other values
-    if (d.qclear) { qs.trader = qs.location = qs.progress = 'all'; render(); return; }
     if (d.step) { step(+d.step); return; }
     if (d.tab) { goTab(d.tab); return; }
     if (d.left) { shop.left = d.left; shop.side = 'buy'; shop.qNote = ''; renderShop(); return; } // STOCK or QUESTS
     if (d.quest) { shop.quest = d.quest; shop.side = 'buy'; shop.qNote = ''; renderShop(); return; }
     if (d.qdo) { questDo(d.qdo); return; }
     if (d.right) { shop.right = d.right; shop.sell = null; shop.sure = null; renderShop(); return; }
+    if (d.shopclose) { shop.open = null; shop.sell = null; shop.sure = null; renderShop(); return; } // 2026-11-27: the open storage item shut
     if (d.trader) { shop.who = d.trader; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; render(); return; }
     if (b.id === 'shopBuyBtn') { shop.side = 'buy'; doBuy(); return; }
     if (b.id === 'shopSellBtn') { shop.side = 'sell'; doSell(); return; }
@@ -1125,5 +1164,5 @@ var Hub = (function () {
     if (Save.current() && v && v.indexOf('hub:') === 0) { shopBack(); open(v.slice(4) || 'character'); }
   }
 
-  return { questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
+  return { questsHtml: quests, questClick: questClick, questChange: questChange, questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
 })();

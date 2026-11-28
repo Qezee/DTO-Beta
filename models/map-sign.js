@@ -7,11 +7,14 @@
 //   Map prop: { type, x, z, floor, w, d, h, y (wall only), facing }. The plan is drawn from the loaded map (MapLoader.rawMap()),
 //   once per floor and shared by that floor's signs; the ring is its own mesh, at the prop's map position (found by id).
 //   Hidden-wing spaces (and their doors, walls, stairs, lifts) are left off the plan (CONFIG.propModels.mapSign.showHidden).
+//   Airlocks are always shown and named (2026-11-27): airlock rooms outlined, an exit door from an ordinary room gets a box outside.
 //   MapSignPlan.base(map, floor) -> { canvas, tex, X, Z, sc } (cached).
 var MapSignPlan = (function () {
   function S() { return (typeof CONFIG !== 'undefined' && CONFIG.propModels && CONFIG.propModels.mapSign) || {}; }
   function fl(o) { return o.floor == null ? 1 : o.floor; }
   function polys(s) { return s.parts ? s.parts.map(function (p) { return p.poly[0]; }) : [[[s.x0, s.z0], [s.x1, s.z0], [s.x1, s.z1], [s.x0, s.z1]]]; }
+  function inPoly(pg, x, z) { var c = false; for (var i = 0, j = pg.length - 1; i < pg.length; j = i++) { var a = pg[i], b = pg[j]; if ((a[1] > z) != (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
+  function inSpace(s, x, z) { return polys(s).some(function (pg) { return inPoly(pg, x, z); }); }
   function inRect(s, x, z) { return x > s.x0 + 1e-6 && x < s.x1 - 1e-6 && z > s.z0 + 1e-6 && z < s.z1 - 1e-6; }
   var cache = {};
 
@@ -25,8 +28,19 @@ var MapSignPlan = (function () {
     if (!sp.length) return null;
     function isHidden(x, z) { return hidden.some(function (s) { return inRect(s, x, z); }); }
     var hiddenIds = {}; hidden.forEach(function (s) { hiddenIds[s.id] = 1; });
-    var x0 = Math.min.apply(null, sp.map(function (s) { return s.x0; })), x1 = Math.max.apply(null, sp.map(function (s) { return s.x1; }));
-    var z0 = Math.min.apply(null, sp.map(function (s) { return s.z0; })), z1 = Math.max.apply(null, sp.map(function (s) { return s.z1; }));
+    // airlocks (2026-11-27, Laurent: "signage includes airlock on both maps"): an exit door whose room is not itself an airlock
+    // (The RIG: the airlock is the door in the outer wall) gets a box drawn outside the wall, named "Airlock" and its set
+    var AB = cfg.airlockBox || [5, 3], byId = {}; all.forEach(function (s) { byId[s.id] = s; });
+    var locks = (M.doors || []).filter(function (d) { return fl(d) == floor && d.exit && !d.fake && !hiddenIds[d.a] && byId[d.a] && byId[d.a].kind !== 'airlock'; }).map(function (d) {
+      var s = byId[d.a], o = d.axis === 'x' ? [1, 0] : [0, 1];
+      if (inSpace(s, d.x + o[0] * 0.5, d.z + o[1] * 0.5)) o = [-o[0], -o[1]];          // o: the way out
+      var a = AB[0] / 2, r = d.axis === 'x' ? { x0: d.x, x1: d.x + o[0] * AB[1], z0: d.z - a, z1: d.z + a } : { x0: d.x - a, x1: d.x + a, z0: d.z, z1: d.z + o[1] * AB[1] };
+      return { x0: Math.min(r.x0, r.x1), x1: Math.max(r.x0, r.x1), z0: Math.min(r.z0, r.z1), z1: Math.max(r.z0, r.z1), kind: 'airlock', box: true,
+               label: d.label || ('Airlock' + (d.airlockSet ? ' ' + d.airlockSet : '')) };
+    });
+    var ext = sp.concat(locks);
+    var x0 = Math.min.apply(null, ext.map(function (s) { return s.x0; })), x1 = Math.max.apply(null, ext.map(function (s) { return s.x1; }));
+    var z0 = Math.min.apply(null, ext.map(function (s) { return s.z0; })), z1 = Math.max.apply(null, ext.map(function (s) { return s.z1; }));
     var PAD = cfg.pad || 40, HEAD = cfg.head || 64;
     var sc = Math.min(cfg.pxPerM || 16, (cfg.maxPx || 2048) / Math.max(x1 - x0, z1 - z0));
     var W = Math.round((x1 - x0) * sc + PAD * 2), H = Math.round((z1 - z0) * sc + PAD * 2 + HEAD);
@@ -60,6 +74,11 @@ var MapSignPlan = (function () {
       seg(w.x0, w.z0, w.x1, w.z1, col.line, LW);
       var len = Math.hypot(w.x1 - w.x0, w.z1 - w.z0), ux = (w.x1 - w.x0) / len, uz = (w.z1 - w.z0) / len;
       (w.doors || []).forEach(function (d) { var a = d.at - d.w / 2, b = d.at + d.w / 2; seg(w.x0 + ux * a, w.z0 + uz * a, w.x0 + ux * b, w.z0 + uz * b, col.door, LW + 2.5); });
+    });
+    // airlocks: the boxes outside the wall, and every airlock (box or room) outlined in the airlock colour
+    locks.forEach(function (b) { g.fillStyle = col.airlock; g.fillRect(X(b.x0), Z(b.z0), (b.x1 - b.x0) * sc, (b.z1 - b.z0) * sc); });
+    locks.concat(sp.filter(function (s) { return s.kind === 'airlock'; })).forEach(function (s) {
+      polys(s).forEach(function (pg) { path(pg); g.strokeStyle = col.airlockLine || col.line; g.lineWidth = LW + 1; g.stroke(); });
     });
     // doors: gaps in the line (no colours, no key names); none into a hidden wing
     (M.doors || []).filter(function (d) { return fl(d) == floor && !d.fake && !hiddenIds[d.a] && !hiddenIds[d.b]; }).forEach(function (d) {
@@ -103,7 +122,7 @@ var MapSignPlan = (function () {
     });
     // names only (one per name: the biggest space that carries it), sized to fit, turned in tall thin spaces
     var seen = {};
-    ord.forEach(function (s) {
+    ord.filter(function (s) { return s.kind !== 'airlock'; }).concat(ord.filter(function (s) { return s.kind === 'airlock'; }), locks).forEach(function (s) {
       var name = s.label; if (!name || seen[name]) return; seen[name] = true;
       var w = (s.x1 - s.x0) * sc, h = (s.z1 - s.z0) * sc, cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
       if (s.parts) { // shaped: the point deepest inside, sized to the free span there (as sketches/floor-plans/floor-plan.js)
@@ -117,10 +136,11 @@ var MapSignPlan = (function () {
       }
       var rot = h > w * 1.6 && w < 60, room = rot ? [h, w] : [w, h];
       var fs = Math.min(cfg.labelMax || 17, (room[0] - 8) / (name.length * 0.62), room[1] * 0.4);
-      if (fs < (cfg.labelMin || 7)) return;
+      if (s.kind === 'airlock') fs = Math.max(fs, cfg.airlockLabel || 13); // an airlock is always named, even past its walls
+      else if (fs < (cfg.labelMin || 7)) return;
       g.save(); g.translate(X(cx), Z(cz)); if (rot) g.rotate(-Math.PI / 2);
       g.font = 'bold ' + fs.toFixed(1) + 'px Verdana, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 4; g.strokeStyle = fillOf(s); g.strokeText(name, 0, 0); g.fillStyle = col.text; g.fillText(name, 0, 0);
+      g.lineWidth = s.kind === 'airlock' ? 5 : 4; g.strokeStyle = s.kind === 'airlock' ? col.bg : fillOf(s); g.strokeText(name, 0, 0); g.fillStyle = col.text; g.fillText(name, 0, 0);
       g.restore();
     });
     // route key, top right

@@ -161,7 +161,7 @@
     Cola.init(camera, scene); // 2026-11-21: Epsis Cola
     throwVisuals();
     initGrenades(); // 2026-11-17 (R446 to R454)
-    InvUI.init({ close: function () { closeInv(); }, take: takeWeapon, changed: function () {}, use: useMedFromGrid, equip: equipFromGrid, discard: discard, hold: holdItem,
+    InvUI.init({ close: function () { closeInv(); }, take: takeWeapon, changed: function () {}, questLive: function () { return run.hub && window.QuestRaid && QuestRaid.liveProgress ? QuestRaid.liveProgress(inv, Object.assign({}, run.killsBy, run.questKills)) : null; }, // 2026-11-27: the inventory's QUESTS tab in a raid use: useMedFromGrid, equip: equipFromGrid, discard: discard, hold: holdItem,
       hands: function () { return Weapons.hudInfo().hands; }, loadAmmo: loadAmmo,
       hasLighter: function () { return hasLighter(); }, lighterLook: function () { return lighterLook().id; }, // 2026-11-24: its colour // 2026-11-24: the LIGHTER slot is empty until the quest gives it
       gear: function () { return gear; }, equipGear: equipGear, unequipGear: unequipGear, isLight: isLight,
@@ -465,10 +465,20 @@
     // at one picked with equal chance (Set A, or either set with the map rule spawnEitherSet); opts.airlock or ?airlock=<door id>
     // forces one (tests). LEVEL.airRoles says which set is sealed and which is open; LEVEL.airCalled is where extraction was called.
     var qa = /[?&]airlock=([^&]+)/.exec(location.search);
-    var sd = AirlockRules.roll(LEVEL, Math.random, (opts && opts.airlock) || (qa && decodeURIComponent(qa[1])));
+    // 2026-11-27 (Laurent): a save's first raid on The RIG starts facing the map sign (CONFIG.firstRaidSign, save.signStarts)
+    var mf = typeof MapPick !== 'undefined' && MapPick.current ? MapPick.current() : null, fr = (CONFIG.firstRaidSign || {})[mf] || null;
+    var sv = Save.live() ? Save.current() : null;
+    if (fr && !/[?&]firstraid\b/.test(location.search) && !(sv && !(sv.signStarts || {})[mf])) fr = null;
+    if (fr && opts && opts.airlock) fr = null;
+    if (fr && sv) { sv.signStarts = sv.signStarts || {}; sv.signStarts[mf] = true; Save.write(); }
+    var sd = AirlockRules.roll(LEVEL, Math.random, (fr && fr.airlock) || (opts && opts.airlock) || (qa && decodeURIComponent(qa[1])));
     LEVEL.airRoles = AirlockRules.roles(LEVEL, sd); LEVEL.airCalled = null;
     if (sd) LEVEL.playerStart = AirlockRules.spawnSpot(LEVEL, sd, CONFIG.airlocks.spawnInset);
     Player.reset(player, LEVEL.playerStart);
+    if (fr) { // turn to the sign (a wall sign is a fixture; the loader moved it onto the wall face)
+      var sg = (LEVEL.fixtures || []).concat(LEVEL.props || []).filter(function (p) { return p.id === fr.sign; })[0];
+      if (sg) { player.yaw = Math.atan2(-(sg.x - player.x), -(sg.z - player.z)); player.pitch = 0; }
+    }
     // Locked, Blocked and Disabled doors are fixed in the level (2026-11-22: no Disabled door is rolled any more,
     // CONFIG.doors.lockedChance 0; the Torch and the Welder Disable doors in play). opts.types: [{ id, type, level }] forces them all; opts.locked: [ids] (old tests) makes those doors Disabled
     var C = CONFIG.doors;
@@ -706,12 +716,21 @@
     var mnt = headCover().mount; UI.toast((mnt === 'helmet' ? 'LIGHT ON HELMET: ' : mnt === 'face' ? 'LIGHT ON MASK: ' : 'FLASHLIGHT: ') + it.name.toUpperCase()); Sfx.swap(); // 2026-11-21
     return true;
   }
+  // Where an item taken off an equipment slot goes. to: 'floor' (the caller drops it), { x, y, rot } a spot in your grid, { fn } the
+  // inventory screen places it (2026-11-27, Laurent: gear moved anywhere: into a Storage item, an open case, the container, the
+  // stash; fn(it) returns false when it does not fit), or nothing (first free spot)
+  function slotOut(it, to) {
+    if (to === 'floor') return true;
+    if (to && to.fn) return !!to.fn(it);
+    if (to && to.x !== undefined) return InvRules.place(inv, it, to.x, to.y, to.rot);
+    return InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+  }
   // The light out of the slot. to: { x, y, rot } a grid spot, 'floor', or nothing (first free spot). Returns false when it can't go there.
   function unequipGear(to) {
     if (!gear || player.using) { Sfx.deny(); return false; }
     var it = gear;
     setGear(null);
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { setGear(it); UI.toast('NO ROOM'); Sfx.deny(); return false; }
     if (to === 'floor') discard(it); else Sfx.swap();
     if (invOpen) InvUI.render();
@@ -756,7 +775,7 @@
     if (!armour || player.using) { Sfx.deny(); return false; }
     var it = armour;
     setArmour(null);
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { setArmour(it); UI.toast('NO ROOM'); Sfx.deny(); return false; }
     if (to === 'floor') discard(it); else Sfx.swap();
     if (invOpen) InvUI.render();
@@ -851,7 +870,7 @@
     var t = target || helmet, it = t && !isMask(t) ? t.mask || null : null;
     if (!it || player.using || (target && !invLive())) { Sfx.deny(); return false; }
     delete t.mask;
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { t.mask = it; UI.toast('NO ROOM'); Sfx.deny(); headChanged(); return false; }
     if (to === 'floor') discard(it); else Sfx.swap();
     headChanged();
@@ -864,7 +883,7 @@
     var carries = !!headCover().mount;
     helmet = null;
     if (carries && gear) it.headLight = takeLight();
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) {
       helmet = it;
       if (it.headLight) { setGear(it.headLight); delete it.headLight; }
@@ -895,7 +914,7 @@
     if (!inv.worn || player.using) { Sfx.deny(); return false; }
     var it = inv.worn;
     inv.worn = null;
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { inv.worn = it; UI.toast('NO ROOM'); Sfx.deny(); return false; }
     if (to === 'floor') discard(it); else Sfx.swap();
     if (invOpen) InvUI.render();
@@ -919,16 +938,20 @@
     if (invOpen) InvUI.render();
     return true;
   }
-  // to: { x, y, rot } a grid spot, 'floor', or nothing (first free spot). Never the last weapon (the hands need one) [CLAUDE].
+  // to: { x, y, rot } a grid spot, 'floor', { fn } (slotOut), or nothing (first free spot). 2026-11-27 (Laurent: "should let the
+  // player have no weapon"): the last weapon may go too; the hands are empty then (weapons.js handsSlot).
   function stowWeapon(i, to) {
     if (player.using || !invLive()) { Sfx.deny(); return false; }
-    if (Weapons.count() < 2) { UI.toast('KEEP ONE WEAPON IN HAND'); Sfx.deny(); return false; }
-    if (Weapons.thrownAt(i)) { Sfx.deny(); return false; }
-    var h = Weapons.hudInfo().hands[i], probe = LootRules.weaponItem(CONFIG.loot, h.id, h.mag);
-    var spot = to === 'floor' ? null : to && to.x !== undefined ? (InvRules.canPlace(inv, probe, to.x, to.y, to.rot) ? to : null) : InvRules.findSpot(inv, probe);
-    if (to !== 'floor' && !spot) { UI.toast('NO ROOM'); Sfx.deny(); return false; }
+    if (i >= Weapons.count() || Weapons.thrownAt(i)) { Sfx.deny(); return false; }
+    var h = Weapons.hudInfo().hands[i], probe = LootRules.weaponItem(CONFIG.loot, h.id, h.mag), byFn = !!(to && to.fn);
+    var spot = to === 'floor' || byFn ? null : to && to.x !== undefined ? (InvRules.canPlace(inv, probe, to.x, to.y, to.rot) ? to : null) : InvRules.findSpot(inv, probe);
+    if (to !== 'floor' && !byFn && !spot) { UI.toast('NO ROOM'); Sfx.deny(); return false; }
     var it = weaponItemOf(Weapons.take(i));
-    if (to === 'floor') discard(it); else { InvRules.place(inv, it, spot.x, spot.y, spot.rot); Sfx.swap(); }
+    if (byFn) { // the inventory screen checked it fits; if it still does not, back in hand
+      if (!to.fn(it)) { Weapons.give(it.weapon, it.mag || 0, it.rounds, it.favour, it.attach); Sfx.deny(); if (invOpen) InvUI.render(); return false; }
+      Sfx.swap();
+    }
+    else if (to === 'floor') discard(it); else { InvRules.place(inv, it, spot.x, spot.y, spot.rot); Sfx.swap(); }
     if (invOpen) InvUI.render();
     return true;
   }
@@ -969,7 +992,7 @@
     if (!invLive()) return false;
     var r = AttachRules.take(Weapons.attachAt(i), att, CONFIG.attachments); if (!r.id) return false;
     var it = attachItem(r.id, r.charge); if (!it) return false;
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { UI.toast('NO ROOM'); Sfx.deny(); return false; }
     Weapons.setAttach(i, r.attach); giveBackReturned();
     if (to === 'floor') discard(it); else Sfx.swap();
@@ -1022,7 +1045,7 @@
     var it = inv.quick[i];
     if (!it || player.using) { Sfx.deny(); return false; }
     inv.quick[i] = null;
-    var ok = to === 'floor' ? true : to && to.x !== undefined ? InvRules.place(inv, it, to.x, to.y, to.rot) : InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit);
+    var ok = slotOut(it, to);
     if (!ok) { inv.quick[i] = it; UI.toast('NO ROOM'); Sfx.deny(); return false; }
     if (to === 'floor') discard(it); else Sfx.swap();
     if (invOpen) InvUI.render();

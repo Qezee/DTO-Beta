@@ -1024,3 +1024,106 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #questNod i::after { content: ''; position: absolute; left: 4px; top: 1.5px; width: 3px; height: 6px; border: solid var(--txt); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
 #questNod.goal i, #questNod.quest i { background: var(--amber); box-shadow: none; }
 #questNod.goal i::after, #questNod.quest i::after { border-color: var(--black); }
+
+/* 2026-11-27 (Laurent: "make the number indicating stacks on items more obvious"): the stack count as a badge in the bottom-right corner */
+.item b.stk, .item.pic b.stk { position: absolute; right: 2px; bottom: 5px; font-family: var(--mono); font-size: 14px; font-weight: 700; line-height: 1; letter-spacing: 0.5px;
+  color: #fff; background: rgba(0,0,0,0.82); padding: 2px 4px 1px; border-left: 2px solid var(--rc, #9a9a9a); text-shadow: none; z-index: 2; }
+.item.small b.stk { font-size: 12px; padding: 1px 3px 0; }
+.item.cur b.stk { color: var(--cc); }
+/* 2026-11-27: SORT on the stash's title bar */
+#invStashSort { float: right; width: auto; margin: 0 0 0 12px; padding: 1px 9px 0; font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; line-height: 1.3;
+  color: var(--kAmber); background: var(--kInk); border: none; border-radius: 0; cursor: pointer; text-shadow: none; }
+#invStashSort:hover { background: #000; color: #fff; }
+
+/* 2026-11-27: the inventory's QUESTS tab in a raid wears the HUB QUESTS tab's look (rules copied from the #hub ones above, generated) */
+#invQuests button.lit { background: rgba(var(--uiR),0.18); border-color: var(--amber); color: var(--txt); }
+#invQuests button:disabled { opacity: 0.35; cursor: default; }
+#invQuests .box2 { border: 1.5px solid var(--amber-dim); border-radius: 5px; background: var(--panel); padding: 14px; box-shadow: inset 0 0 18px rgba(var(--uiR),0.05); }
+#invQuests .xpBar { height: 14px; border: 1px solid var(--amber-dim); background: var(--amber-off); }
+#invQuests .xpBar div { height: 100%; background: var(--amber); box-shadow: 0 0 8px rgba(var(--uiR),0.5); }
+#invQuests .hubNote { font-family: var(--mono); font-size: 12px; color: rgba(var(--txtR),0.7); margin-top: 12px; letter-spacing: 0.5px; }
+#invQuests .tabbed { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#invQuests .tabbed > .box2 { flex: 1; min-height: 0; border-top-left-radius: 0; }
+#invQuests .tabRow { display: flex; gap: 4px; align-items: flex-end; position: relative; z-index: 1; }
+#invQuests .tabRow .fTab { width: auto; min-width: 128px; margin: 0; padding: 5px 16px 4px; font-family: var(--label); font-weight: 700; font-size: 14px; letter-spacing: 2px; text-align: center;
+  color: rgba(var(--txtR),0.6); border: 1.5px solid var(--amber-lo); border-bottom: none; border-radius: 6px 6px 0 0; background: rgba(8,6,3,0.92); box-shadow: none; }
+#invQuests .tabRow .fTab:hover { color: var(--txt); }
+#invQuests .tabRow .fTab.lit { color: var(--txt); border-color: var(--amber-dim); background: #0d0a05; margin-bottom: -1.5px; padding-bottom: 5.5px; text-shadow: var(--glow); }
+#invQuests .tabRow small { margin-left: auto; font-family: var(--mono); font-size: 11px; letter-spacing: 1px; color: rgba(var(--txtR),0.7); padding-bottom: 5px; }
+#invQuests .qWrap { flex: 1; min-height: 360px; }
+#invQuests .qBox { display: flex; flex-direction: column; gap: 10px; }
+#invQuests .tabRow .fTab small { font-family: var(--mono); font-size: 11px; opacity: 0.75; margin-left: 6px; letter-spacing: 1px; }
+#invQuests .qFilters { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--txt); }
+#invQuests .qFilters select { font-family: var(--mono); font-size: 12px; letter-spacing: 1px; color: var(--txt); background: #0d0a05; border: 1.5px solid var(--amber-dim); border-radius: 3px; padding: 3px 6px; margin-left: 6px; }
+#invQuests .qFilters button { width: auto; padding: 3px 12px; font-size: 12px; margin-left: auto; }
+#invQuests .qScroll { flex: 1; min-height: 0; overflow: auto; }
+#invQuests .qTable { width: 100%; border-collapse: separate; border-spacing: 0 4px; font-family: var(--mono); color: var(--ink); }
+#invQuests .qTable th { position: sticky; top: 0; background: #0d0a05; font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 2px; color: rgba(var(--txtR),0.75); text-align: left; padding: 6px 12px; border-bottom: 1.5px solid var(--amber-dim); white-space: nowrap; }
+#invQuests .qTable th.qs { cursor: pointer; }
+#invQuests .qTable th.qs:hover, #invQuests .qTable th.on { color: var(--txt); }
+#invQuests .qTable td { background: rgba(var(--uiR),0.04); border-top: 1px solid var(--amber-lo); border-bottom: 1px solid var(--amber-lo); padding: 8px 12px; font-size: 14px; letter-spacing: 1px; }
+#invQuests .qTable td:first-child { border-left: 1px solid var(--amber-lo); }
+#invQuests .qTable td:last-child { border-right: 1px solid var(--amber-lo); }
+#invQuests .qTr { white-space: nowrap; width: 1%; }
+#invQuests .qTr span:last-child { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 1.5px; color: var(--txt); vertical-align: middle; margin-left: 10px; }
+#invQuests .qPic { display: inline-flex; width: 44px; height: 44px; border: 1.5px solid; border-radius: 3px; padding: 4px 4px 0; vertical-align: middle; background: rgba(0,0,0,0.35); align-items: flex-end; }
+#invQuests .qPic svg { width: 100%; height: 100%; fill: currentColor; display: block; }
+#invQuests .qName { width: 40%; color: var(--txt); }
+#invQuests .qLoc { white-space: nowrap; }
+#invQuests .qSt { white-space: nowrap; text-align: center; font-family: var(--label); font-weight: 700; letter-spacing: 2px; font-size: 13px; width: 1%; }
+#invQuests .qSt.active { color: var(--txt); background: rgba(var(--uiR),0.16); text-shadow: var(--glow); }
+#invQuests .qSt.done { color: rgba(var(--txtR),0.6); }
+#invQuests .qPr { width: 180px; text-align: center; }
+#invQuests .qPr b { font-weight: 400; color: var(--txt); font-size: 15px; }
+#invQuests .qPr .xpBar { height: 8px; margin-top: 4px; }
+#invQuests .box2 {
+  --c1: 0px; --c2: 22px; --c3: 0px; --c4: 10px; --bc: var(--kOut);
+  border: none !important; border-radius: 0 !important;
+  clip-path: polygon(var(--c1) 0, calc(100% - var(--c2)) 0, 100% var(--c2), 100% calc(100% - var(--c3)), calc(100% - var(--c3)) 100%, var(--c4) 100%, 0 calc(100% - var(--c4)), 0 var(--c1));
+  box-shadow: inset 0 0 0 1.5px var(--bc) !important;
+  background:
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left top / var(--c1) var(--c1) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right top / var(--c2) var(--c2) no-repeat,
+    linear-gradient(to bottom right, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) right bottom / var(--c3) var(--c3) no-repeat,
+    linear-gradient(to bottom left, transparent calc(50% - 1px), var(--bc) calc(50% - 1px), var(--bc) calc(50% + 0.6px), transparent calc(50% + 0.6px)) left bottom / var(--c4) var(--c4) no-repeat,
+    linear-gradient(var(--kHi), var(--kHi)) calc(var(--c1) + 12px) 0 / 70px 3px no-repeat,
+    repeating-linear-gradient(90deg, var(--kAccDim) 0 3px, transparent 3px 6px) calc(100% - 22px) calc(100% - 5px) / 33px 3px no-repeat,
+    var(--kFill) !important;
+}
+#invQuests .box2 > .hbar:first-child { margin: -14px -14px 10px; }
+#invQuests button { border: none !important; border-radius: 0 !important; background: linear-gradient(90deg, var(--kLo), rgba(var(--uiR),0.03)); box-shadow: inset 3px 0 0 var(--kAcc);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); font-family: var(--label); font-weight: 700; letter-spacing: 2px; }
+#invQuests button:hover, #invQuests button.padFocus { background: rgba(var(--uiR),0.3); outline: none; }
+#invQuests button.big { background: var(--kAmber) !important; color: var(--kInk) !important; text-shadow: none; box-shadow: 0 0 18px rgba(var(--uiR),0.45); }
+#invQuests button.big::before, #invQuests button.big::after { content: none; }
+#invQuests button:disabled { background: repeating-linear-gradient(-45deg, rgba(var(--uiR),0.07) 0 4px, transparent 4px 8px); box-shadow: inset 3px 0 0 rgba(var(--uiR),0.25); }
+#invQuests .qBox { --c1: 0px; --c2: 28px; --c3: 14px; --c4: 0px; }
+#invQuests .tabRow .fTab { border: none !important; border-radius: 0 !important; margin: 0 0 2px; min-width: 120px; padding: 4px 30px 2px 12px; font-size: 15px; letter-spacing: 3px; color: var(--txt);
+  background: none !important; box-shadow: inset 0 -2px 0 var(--kAmber) !important; clip-path: none; text-shadow: var(--glow); }
+#invQuests .tabRow .fTab.lit { background: var(--tc, var(--kAmber)) !important; color: var(--kInk); text-shadow: none; box-shadow: none !important; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); padding-bottom: 2px; margin-bottom: 2px; }
+#invQuests .tabbed > .box2 { --c1: 0px; }
+#invQuests .xpBar { border: none; height: 9px; background: var(--kOff); -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px); }
+#invQuests .qTable td { border-radius: 0; }
+#invQuests .qSt.failed { color: #e05a4a; }
+/* 2026-11-27 (Laurent: "Quest in inventory tab while in raid"): INVENTORY / QUESTS over the raid's inventory screen */
+#invTabs { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; z-index: 4; }
+#invTabs button { width: auto; min-width: 150px; margin: 0; padding: 4px 30px 2px 12px; font-family: var(--label); font-weight: 700; font-size: 15px; letter-spacing: 3px; color: var(--txt);
+  border: none; border-radius: 0; background: rgba(8,6,3,0.92); box-shadow: inset 0 0 0 1.5px var(--amber-lo); cursor: pointer; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+#invTabs button:hover { background: #2a1f0c; }
+#invTabs button.lit { background: var(--kAmber); color: var(--kInk); clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
+#inv.hubMode #invTabs, #inv.shopMode #invTabs { display: none; }
+#invQuests { display: none; }
+#inv.questsOn > #invSideL, #inv.questsOn > #invMain, #inv.questsOn > #invSideR { visibility: hidden; }
+#inv.questsOn #invQuests { display: flex; position: absolute; left: 50%; top: 64px; bottom: 40px; transform: translateX(-50%); width: min(1100px, calc(100% - 48px)); z-index: 3;
+  flex-direction: column; font-family: var(--mono); color: var(--txt); }
+#invQuests .qWrap { min-height: 0; height: 100%; }
+#invQuests .qRaidNote { font-family: var(--mono); font-size: 12px; letter-spacing: 0.5px; color: rgba(var(--txtR),0.7); margin: 0 0 8px; }
+#inv.questsOn { background: rgba(4,3,2,0.94); }
+/* 2026-11-27 (Laurent): a storage item opened in the shop's STASH tab, its grid over the stash's */
+#hub .shopCase { margin: 10px 0 0; border: 1.5px solid var(--amber-dim); background: rgba(0,0,0,0.35); padding: 0 0 8px; }
+#hub .shopCase.hidden { display: none; }
+#hub .shopCaseHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--kAmber); color: var(--kInk); font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 2px; padding: 2px 4px 1px 10px; }
+#hub .shopCaseHead button { width: auto; margin: 0; padding: 1px 10px 0; font-size: 11px; letter-spacing: 2px; background: var(--kInk) !important; color: var(--kAmber); }
+#hub .shopCaseScroll { max-height: 34vh; overflow: auto; padding: 8px 8px 0; }
+#hub .shopCase .shopGrid { margin: 0 auto; }
+#hub .shopGrid .item.opened { outline: 2px solid var(--amber-hi); outline-offset: -2px; }
