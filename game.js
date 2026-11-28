@@ -2014,7 +2014,8 @@
     var rec = Weapons.update(dt, a, {
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y, forceLow: out,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.current() && Save.current().mode === 'easy'),
-      sprinting: !!player.sprinting, runPhase: player.bobPhase || 0, move: weaponMove(), pitch: player.pitch, // move, pitch: 2026-11-28 recoil review
+      sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, move: weaponMove(), pitch: player.pitch, // move, pitch: 2026-11-28 recoil review
+      climb: player.pull, // 2026-11-28: the pull-up seen from your eyes (hands on the ledge, anim/climb-hands.js)
       boxes: boxes, near: null, targets: [], onNoise: none,
       feed: function (type, n, prefer) { return RangeRules.feed(CONFIG.ammoKinds, type, n, prefer); },
       feedCell: function (type, n, prefer) { return RangeRules.cell(CONFIG.ammoKinds, type, n, prefer); },
@@ -2617,6 +2618,9 @@
   }
   // F2 (v1.67): one fusebox per floor. on = the player's floor (the ambient bed, lamp hum); powerAt(x) = the floor at x
   function myFloor() { return LevelGraph.floorOf(LEVEL, player.x); }
+  // 2026-11-28 (Laurent): a room you have walked into this raid is cleared; Pirate batches never spawn in it (CONFIG.director.cleared, SpawnRules.notCleared)
+  function clearedMark(sp) { var K = CONFIG.director.cleared; if (!sp || !K || !K.on || (K.kinds || []).indexOf(sp.kind) < 0) return; (run.clearedRooms = run.clearedRooms || {})[sp.id] = true; }
+  function clearedRoom(id) { return !!(run.clearedRooms && run.clearedRooms[id]); }
   function powerAt(x) { return Power.on(LevelGraph.floorOf(LEVEL, x)); }
   function applyPower() { var on = Power.on(myFloor()); Look.setPower(on, powerAt); Doors.setPower(on, powerAt); Hazards.setPower(on, powerAt); Sfx.bedPower(on); if (typeof PropLook !== 'undefined' && PropLook.setPower) PropLook.setPower(powerAt); } // R733: prop glows (surgical lamp lenses) on their floor's power
 
@@ -3080,6 +3084,7 @@
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.live() && Save.current().mode === 'easy'), // 2026-11-27 (Laurent): Easy reloads on an empty trigger pull
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, // sprint pose, sprint cancels a reload; v1.67: lowered during a pull-up too
+      climb: player.pull, // 2026-11-28: the pull-up seen from your eyes (hands on the ledge, anim/climb-hands.js)
       move: weaponMove(), pitch: player.pitch, // 2026-11-28 (recoil review): moving and jumping widen the cone, crouching cuts recoil; a pull-down counts
       boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Whipfins.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
       onNoise: onNoise,
@@ -3250,10 +3255,11 @@
     Director.atmosphere(dt, { piratesAlive: Pirates.state().filter(function (q) { return q.hp > 0; }).length,
       failLamp: function (minDist, share) { return Look.failLamp(player.x, player.z, minDist, share, seen); }, alarm: falseAlarm }); // D6: lamps fail out of sight, far-off sounds
     var rl = Weapons.state().reloading > 0; if (rl && !wasReloading) onNoise('reload', CONFIG.noise.reload); wasReloading = rl; // R356: reloading is heard at 4 m
+    clearedMark(sp); // 2026-11-28 (Laurent): rooms you walked into are cleared, no Pirate batch spawns there (CONFIG.director.cleared)
     // Pirates (2026-11-13): sense, move, loot, fight; spawn at 7:00 then every 7 to 10 minutes (CONFIG.pirates)
     Pirates.update(dt, { t: run.time, player: player, boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), sightNear: CONFIG.pirates.fastLookups === false ? null : pirateSightNear, shotNear: CONFIG.pirates.fastLookups === false ? null : pirateShotNear, solids: blocking, passable: Doors.passable, seen: seen, blockers: Astropods.blockers(),
       onNoise: onNoise, hurtPlayer: hurtByPirate, playerArmour: armourLevel, playerHead: playerHeadLevel, lamps: Look.lamps(), flashLevel: Look.beam().level, flashShape: Look.beam(), flares: Weapons.flares(), sticks: LightSticks.points(), fires: Weapons.fireZones(),
-      openBox: openBox, powerOn: Power.on(myFloor()), powerAt: powerAt, fuseboxes: Power.all(), flipPower: pirateFlipPower, noSpawn: noSpawn, raid: Director.pirateCtx(player),
+      openBox: openBox, powerOn: Power.on(myFloor()), powerAt: powerAt, fuseboxes: Power.all(), flipPower: pirateFlipPower, noSpawn: noSpawn, raid: Director.pirateCtx(player), cleared: clearedRoom,
       smoking: SmokeRules.lit(Smoking.state()), smokeLight: Smoking.detectLight(), trust: trust, playerSpace: sp ? sp.id : null }); // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
     if (!noSpawn) Director.confront(dt, player, sp ? sp.id : null); // D8 (2026-11-27): Peaks tip off Pirates near you to where you are
     if (ring.visible) { ring.userData.t -= dt; ring.material.opacity = Math.max(0, ring.userData.t) * 0.9; if (ring.userData.t <= 0) ring.visible = false; }
@@ -3680,7 +3686,10 @@
     if (!r) return null;
     var nx = pod.x - d.def.x, nz = pod.z - d.def.z, l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
     if (typeof BulletFX !== 'undefined') BulletFX.impact({ x: d.def.x + nx * 0.15, y: 1.0 + Math.random() * 0.6, z: d.def.z + nz * 0.15, kind: 'metal', n: { x: nx, y: 0, z: nz }, d: { x: -nx, y: 0, z: -nz }, floor: 0 });
-    if (!manglerRec('door', { x: d.def.x, z: d.def.z, size: pod.size }, CONFIG.audio.mangler.doorRange)) Sfx.from({ x: d.def.x, z: d.def.z }, CONFIG.audio.mangler.doorRange).mDoorHit(1); // M4: Laurent's door bang, one per hit
+    // 2026-11-28 fix (Laurent: the Mangler opened the door with no bang): the bang is the door itself, so it comes from both of its rooms and is
+    // never muffled as a sound behind a closed door (it was low-passed at 600 Hz and 9 dB down, lost under the buzz on your side)
+    var bAt = { x: d.def.x, z: d.def.z, size: pod.size, spaces: [d.def.a, d.def.b].filter(Boolean) };
+    if (!manglerRec('door', bAt, CONFIG.audio.mangler.doorRange)) Sfx.from(bAt, CONFIG.audio.mangler.doorRange).mDoorHit(1); // M4: Laurent's door bang, one per hit
     if (r === 'broken') { Doors.refresh && Doors.refresh(d); Playtest.flag('mangler broke door ' + id); }
     return r;
   }
@@ -3895,7 +3904,7 @@
     var L = CONFIG.playerLegs, D = L && L.stand, now = performance.now() / 1000, dt = gaitL.t ? Math.min(0.1, now - gaitL.t) : 0;
     gaitL.t = now;
     var show = !hide && !!(D && D.on && L.on && scene && typeof PlayerLegs !== 'undefined' && PlayerLegs.buildStanding) && !player.seat &&
-      !player.swimming && !player.climbing && !player.pull && player.hp > 0 && (state === 'playing' || state === 'walk' || state === 'hub');
+      !player.swimming && (!(player.climbing || player.pull) || climbLegsOn()) && player.hp > 0 && (state === 'playing' || state === 'walk' || state === 'hub');
     if (!show) { if (standObj) standObj.visible = false; gaitL.x = null; return; }
     var key = PlayerLegs.lookOf(L.look);
     if (!standObj || standKey !== key) { if (standObj) scene.remove(standObj); standObj = PlayerLegs.buildStanding(L.look); standKey = key; scene.add(standObj); }
@@ -3925,6 +3934,7 @@
       if (!ground) { lift = D.air.lift; u = D.air.fwd * (i ? -1 : 1); }
       return { n: n, z: u * df, x: -u * ds, y: lift, toe: lift > 0 ? 0.25 * lift / D.lift : 0 }; // local +x is your left
     });
+    if (climbLegsOn()) climbFeet(feet, D, fx, fz, rx, rz);
     var cb = (D.crouchBack || 0) * gaitL.c; // 2026-11-27: crouched, the hips sit further back (the torso leans over them); the feet stay put
     feet.forEach(function (f) { f.z += cb; });
     var H = d.H0 - gaitL.c * D.crouch, reach = d.L1 + d.L2 - 0.004;
@@ -3943,6 +3953,53 @@
     }
     standObj.position.set(player.x - fx * (D.back + cb), player.y, player.z - fz * (D.back + cb));
     standObj.rotation.y = player.yaw + Math.PI; standObj.visible = true;
+  }
+  // 2026-11-28 (Laurent: "When mantling, the legs shouldn't disappear from body"): the legs through a ledge grab's pull-up
+  // (CONFIG.climb.view.legs). Rising, they hang under you and the lead (right) knee comes up toward the top; going over, the
+  // lead foot plants on the top past the edge (held there in the world while you move over it) and the trailing leg swings up
+  // and over after it; at the end both ease to their standing spots. A foot over the ledge's box never goes under its top.
+  function climbLegsOn() { var V = CONFIG.climb && CONFIG.climb.view; return !!(V && V.on && V.legs && player.pull && player.pull.edge); }
+  function climbFeet(feet, D, fx, fz, rx, rz) {
+    var pull = player.pull, CC = CONFIG.climb, LG = CC.view.legs, e = pull.edge, B = e.box, top = pull.to.y;
+    var u = Math.max(0, Math.min(1, pull.t / pull.time)), rp = CC.risePart;
+    function sm(a, b) { var t = Math.max(0, Math.min(1, (u - a) / (b - a))); return t * t * (3 - 2 * t); }
+    var back = D.back + (D.crouchBack || 0) * gaitL.c, bx = player.x - fx * back, bz = player.z - fz * back;
+    function toLocal(wx, wz) { var dx = wx - bx, dz = wz - bz; return { z: dx * fx + dz * fz, x: -(dx * rx + dz * rz) }; } // rig +x is your left
+    function onBox(f) { // the foot's world spot is over the ledge's top: keep it on the top
+      if (!B) return;
+      var wx = bx + fx * f.z - rx * f.x, wz = bz + fz * f.z - rz * f.x;
+      if (wx > B.minX - 0.05 && wx < B.maxX + 0.05 && wz > B.minZ - 0.05 && wz < B.maxZ + 0.05) f.y = Math.max(f.y, top - player.y);
+    }
+    var settle = sm(LG.settle, 1);
+    feet.forEach(function (f) {
+      var x = 0, y = 0, z = 0;
+      if (f.n === 'R') { // lead: knee up, then the foot onto the top
+        var k = sm(LG.knee[0], LG.knee[1]), pl = sm(rp, rp + 0.12);
+        y = LG.kneeUp[0] * k; z = LG.kneeUp[1] * k;
+        if (pl > 0) {
+          var q = toLocal(e.x + e.nx * LG.plant, e.z + e.nz * LG.plant), py = top - player.y;
+          x = q.x * pl; y = y + (py - y) * pl; z = z + (q.z - z) * pl;
+        }
+      } else { // trailing: hangs, drags lower as you top out, then swings over
+        var drop = sm(rp * 0.7, rp), sw = sm(LG.trail[0], LG.trail[1]);
+        y = -LG.trailDrop * drop * (1 - sw) + LG.trailLift * Math.sin(Math.PI * sw); z = -0.05 * (1 - sw);
+      }
+      x *= 1 - settle; y *= 1 - settle; z *= 1 - settle;
+      f.x = x; f.y = y; f.z = z; f.toe = y > 0.02 ? 0.25 : 0;
+      onBox(f);
+      if (f.n === 'R' && Math.abs(f.y) < 1e-3) f.y = 0; // planted: the hips may drop so it reaches
+    });
+  }
+  // The head through the pull-up (CONFIG.climb.view.head): tips down to the hands as they land, rolls toward the lead knee,
+  // comes back up as you top out, dips a little as you push over the edge
+  function climbHead() {
+    var V = CONFIG.climb && CONFIG.climb.view, pull = player.pull;
+    if (!V || !V.on || !V.head || !pull || !pull.edge) return { pitch: 0, roll: 0 };
+    var u = Math.max(0, Math.min(1, pull.t / pull.time)), rp = CONFIG.climb.risePart, K = V.legs.knee;
+    function hump(a, b) { var t = Math.max(0, Math.min(1, (u - a) / (b - a))); return Math.sin(Math.PI * t); }
+    function sm(a, b) { var t = Math.max(0, Math.min(1, (u - a) / (b - a))); return t * t * (3 - 2 * t); }
+    var HD = V.head, look = sm(0, HD.lookIn) * (1 - sm(HD.lookOut[0], HD.lookOut[1]));
+    return { pitch: -(pull.nod || 0) * look + HD.push * hump(rp, 1), roll: HD.roll * hump(K[0], Math.min(1, K[1] + 0.25)) }; // pull.nod: anim/climb-hands.js
   }
   function legsUpdate() {
     var L = CONFIG.playerLegs, st = player.seat, f = st ? Math.min(1, st.t / CONFIG.seats.blend) : 0;
@@ -3982,6 +4039,7 @@
     underwaterView(ep); // 2026-11-27 Whipfins (R1696)
     var swv = player.swimView || { pitch: 0, roll: 0 }; // 2026-11-27: the stroke rocks the view
     var wv = player.whipView; if (wv) { swv = { pitch: swv.pitch + wv.pitch, roll: swv.roll + wv.roll }; camera.position.y += wv.y; } // 2026-11-27: the Whipfin's grab
+    var chv = climbHead(); swv = { pitch: swv.pitch + chv.pitch, roll: swv.roll + chv.roll }; // 2026-11-28: the pull-up tips and rolls the view
     camera.rotation.set(player.pitch + bo.pitch + gk.pitch + ck.pitch + swv.pitch, player.yaw + bo.yaw + gk.yaw, sink * 0.6 + bo.roll + gk.roll + ck.roll + lr + swv.roll);
     shaftView(); // F3: in the pit under a hole the camera is on the lower floor; near a shaft the other floor is drawn through it
     // 2026-11-18: draw only as far as the fog reaches (CONFIG.look.viewPastFog); nothing past it can be seen

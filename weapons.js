@@ -247,6 +247,7 @@ var Weapons = (function () {
     camera = cam; scene = sc;
     if (window.OffhandShiv && window.ShivModel) offRig = OffhandShiv.build(camera);
     if (window.Fists && window.Hands) fistRigs = Fists.build(camera);
+    if (window.ClimbHands && window.Hands) climbRigs = ClimbHands.build(camera); // 2026-11-28: both hands on the ledge during a pull-up
     if (window.Watch) Watch.build(camera); // 2026-11-18: the raised wrist watch (diegetic UI)
     flashLight = new THREE.PointLight(0xffc070, 0, 9); camera.add(flashLight); flashLight.position.set(0, 0, -0.6);
     makeFlareLights(); // 2026-11-26: the stuck flares' fixed light pool
@@ -523,6 +524,25 @@ var Weapons = (function () {
   function empty() { return slots.length === 1 && !!slots[0].ghost; }
   function realSlots() { return slots.filter(function (s) { return !s.ghost; }); }
   var holstered = false; // Round 49 step 3: put away while you hold an item
+  // 2026-11-28 (Laurent: the mantle seen from your eyes): during a ledge grab's pull-up (ctx.climb, with the edge the rules found)
+  // the weapon in hand goes out of sight (its parts hidden, so a gun light keeps shining from where it hangs) and both hands go onto
+  // the ledge (anim/climb-hands.js); after, it comes back up as from a swap, in CONFIG.climb.view.raise s
+  var climbRigs = null, climbHid = null;
+  function climbOn(ctx) { var V = CONFIG.climb && CONFIG.climb.view; return !!(climbRigs && V && V.on && ctx && ctx.climb && ctx.climb.edge); }
+  function climbStep(s, on) {
+    if (on && !climbHid) {
+      climbHid = s; cancelAttack(); s.state.reloading = 0; burstLeft = 0; charge = -1;
+      s.view.userData.climbVis = s.view.children.map(function (c) { return c.visible; });
+      s.view.children.forEach(function (c) { c.visible = false; });
+    } else if (!on && climbHid) {
+      var h = climbHid, vis = h.view.userData.climbVis || []; climbHid = null;
+      h.view.children.forEach(function (c, i) { c.visible = vis[i] !== false; });
+      if (h === slots[cur] && h.view.visible) {
+        switchT = Math.max(switchT, Math.min(CONFIG.weaponTest.switchTime, CONFIG.climb.view.raise));
+        h.view.position.copy(hipOf(h.view)).add(new THREE.Vector3(0, -0.12, 0)); h.view.userData.basePos = null; ViewAnim.reset(h.view);
+      }
+    }
+  }
   function showView() { slots.forEach(function (s, i) { s.view.visible = i === cur && !holstered && !s.thrown && !waterFists; }); if (slots[cur]) applyAttach(slots[cur]); }
   // 2026-11-27 (Whipfins, R1697, R1780 to R1782): grabbed in deep water, only melee works: a melee weapon among your held weapons comes
   // out (switched to); with none, your fists (the gun stays out of sight, nothing fires). Off (out of the water): the weapon you had before.
@@ -1666,7 +1686,8 @@ var Weapons = (function () {
   // ctx: { origin, dir, boxes, targets, aiming, onHit(target, part, damage, kind, src) -> killed, shove(target), onNoise(kind, radius, at) }
   // Returns { pitch, yaw }: the change to the camera this frame (recoil, then pitch recovery).
   function update(dt, a, ctx) {
-    var s = slots[cur];
+    var s = slots[cur], climbing = climbOn(ctx);
+    if (climbing) a = Object.assign({}, a, { slot: -1, cycle: 0 }); // 2026-11-28: no swap with both hands on the ledge
     // Switching: number keys pick a slot; the wheel / LB / RB cycle
     if (a.slot !== undefined && a.slot >= 0) equip(a.slot);
     else if (a.cycle) { for (var ci = 1; ci < slots.length; ci++) { var cj = ((cur + a.cycle * ci) % slots.length + slots.length) % slots.length; if (!slots[cj].thrown) { equip(cj); break; } } }
@@ -1674,6 +1695,8 @@ var Weapons = (function () {
     if (s.hydra) hydraView(s);
     var cfg = s.cfg, w = s.state, mode = cfg.fireMode;
     bindAmmo(s, ctx);
+    if (climbHid && climbHid !== s) climbStep(climbHid, false);
+    climbStep(s, climbing);
     lastCtx = ctx;
     laserStep(s, ctx, w); // Laser Tip
     gunLightStep(s, dt);  // 2026-11-21: a flashlight on the gun
@@ -1876,6 +1899,12 @@ var Weapons = (function () {
     if (dip > 0) { var up = Math.min(dip, dip * 10 * dt + 0.0005); pitchKick += up; dip -= up; } // a heavy blow dips the view, then it comes back
     expectPitch = ctx.pitch != null ? ctx.pitch + pitchKick : null; // where this frame leaves the view (recoil review 4)
     swing = Math.max(0, swing - dt / (swingTime || CONFIG.melee.cooldown));
+    if (climbing) { // 2026-11-28: only the hands on the ledge are drawn
+      OffhandShiv.place(offRig, -1); if (fistRigs) Fists.place(fistRigs, -1);
+      var cUp = ClimbHands.place(climbRigs, camera, ctx.climb, CONFIG.climb, dt); if (cUp) Hands.updateArms(cUp, camera, 1);
+      return { pitch: pitchKick, yaw: yawKick };
+    }
+    if (climbRigs) ClimbHands.place(climbRigs, camera, null);
     if (isMelee || offU < 0) OffhandShiv.place(offRig, -1);
     if (fistRigs) { var fUp = Fists.place(fistRigs, fists ? fistU : -1, fistSide, dt); if (fUp) Hands.updateArms(fUp, camera, 1); }
     if (fists) return { pitch: pitchKick, yaw: yawKick }; // empty hands: nothing else is drawn

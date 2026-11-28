@@ -174,11 +174,11 @@ var Pirates = (function () {
     // D5 (R356): a batch of 2 to 3 at separate out-of-sight spots, or one Raider group; what does not fit under the cap is dropped (at least minSize, else it waits)
     var batch = PirateSpawn.fitBatch(C, PirateSpawn.rollBatch(C, Math.random), C.maxAlive - units);
     if (!batch) { PirateSpawn.failed(spawnSt, C, ctx.t); lastSpawn = 'no room for a batch'; return; }
-    var seenFn = function (s) { return ctx.seen(s.x, 0.5, s.z); }, spots = [], made = [];
+    var seenFn = function (s) { return ctx.seen(s.x, 0.5, s.z); }, spots = [], made = [], pool = SpawnRules.notCleared(cands, ctx.cleared); // 2026-11-28: never in a room you cleared
     var near = spawnSt.near > 0 && rd && rd.dist ? { walk: spawnSt.near, target: 1, dist: rd.dist } : null; // D8: the batch a Peak brought in comes near you
     batch.forEach(function (type) {
       for (var k = 0; k < C.batch.tries; k++) {
-        var spot = near ? SpawnRules.pickNear(C.spawn, cands, ctx.player, false, seenFn, Math.random, near) : SpawnRules.pick(C.spawn, cands, ctx.player, false, seenFn, Math.random);
+        var spot = near ? SpawnRules.pickNear(C.spawn, pool, ctx.player, false, seenFn, Math.random, near) : SpawnRules.pick(C.spawn, pool, ctx.player, false, seenFn, Math.random);
         if (!spot) break;
         if (spots.some(function (q) { return dist2(q.x, q.z, spot.x, spot.z) < C.batch.minSpacing; })) continue; // not on top of each other
         spots.push(spot); made = made.concat(spawn(type, spot.x, spot.z, {}).map(function (m) { return { p: m, type: type, space: spot.space }; }));
@@ -713,7 +713,7 @@ var Pirates = (function () {
     var at = { x: p.x, z: p.z, spaces: [p.space] };
     if (hz) { // R266: it trips the hazard: the same step noise as the player's, crouched or not (R233)
       radius = HazardRules.stepNoise(CONFIG.hazards, hz.type, cls === 'sprint' ? 'sprintStep' : cls === 'crouch' ? 'crouchStep' : 'walkStep');
-      Sfx.from(at, C.stepSoundRange).hazardStep(hz.type, cls === 'crouch' ? 0.55 : cls === 'sprint' ? 1.2 : 0.85, cls === 'sprint' ? 'sprintStep' : 'walkStep');
+      Sfx.from(at, C.stepSoundRange, C.stepSound).hazardStep(hz.type, cls === 'crouch' ? 0.55 : cls === 'sprint' ? 1.2 : 0.85, cls === 'sprint' ? 'sprintStep' : 'walkStep');
     } else { var SS = C.stepSound; if (SS) Sfx.from(at, C.stepSoundRange, SS).pirateStep(v); else Sfx.from(at, C.stepSoundRange).step(v); } // 2026-11-23 (Laurent): heavy, ringing on the hull, carries through doors
     if (radius > 0) ctx.onNoise('pirateStep', radius, { x: p.x, z: p.z, spaces: [p.space], pirate: p });
   }

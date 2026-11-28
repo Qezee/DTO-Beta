@@ -63,7 +63,7 @@ var Sfx = (function () {
       if (pl.muffled) { var fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = CONFIG.floorLinks.sound.floorMuffleHz; fl.connect(master); head = fl; }
       var pn0 = panner(pl.x, pl.z); pn0.connect(head); g0.connect(pn0); return g0;
     }
-    if (range) { var dx = at.x - lis.x, dz = at.z - lis.z; k = SoundKit.falloff(Math.sqrt(dx * dx + dz * dz), range); }
+    if (range) { var dx = at.x - lis.x, dz = at.z - lis.z, dd = Math.sqrt(dx * dx + dz * dz); k = mo && mo.falloffPow ? (dd >= range ? 0 : Math.pow(1 - dd / range, mo.falloffPow)) : SoundKit.falloff(dd, range); } // mo.falloffPow (2026-11-28): a gentler fade (Pirate steps)
     if (blocked(at)) {
       var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = (mo && mo.doorMuffleHz) || M.doorMuffleHz; lp.connect(master); head = lp;
       k *= SoundKit.dbToGain(mo && mo.doorMuffleDb != null ? mo.doorMuffleDb : M.doorMuffleDb);

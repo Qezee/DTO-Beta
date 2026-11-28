@@ -35,7 +35,7 @@ var ClimbRules = (function () {
       if (ux * mx + uz * mz < C.facing) continue;             // not moving toward this edge
       var tx = cx + ux * C.inset, tz = cz + uz * C.inset;    // where you stand once up
       if (!standable(solids, tx, tz, top, C, P, opts)) continue;
-      if (d < bestD - 1e-6 || (Math.abs(d - bestD) < 1e-6 && best && top < best.top)) { best = { top: top, x: tx, z: tz, box: b }; bestD = d; }
+      if (d < bestD - 1e-6 || (Math.abs(d - bestD) < 1e-6 && best && top < best.top)) { best = { top: top, x: tx, z: tz, box: b, ex: cx, ez: cz, nx: ux, nz: uz }; bestD = d; } // ex, ez: the edge point; nx, nz: into the top (2026-11-28: the hands grip there)
     }
     return best;
   }
@@ -57,9 +57,12 @@ var ClimbRules = (function () {
     return true;
   }
 
-  // A pull-up in progress: { t, time, from: {x, y, z}, to: {x, y, z} }. Rise first (risePart of the time), then over the edge.
+  // A pull-up in progress: { t, time, from: {x, y, z}, to: {x, y, z}, edge: {x, z, nx, nz, box} }. Rise first (risePart of the time), then over the edge.
   function startPull(s, ledge, C) {
-    return { t: 0, time: C.time, from: { x: s.x, y: s.y, z: s.z }, to: { x: ledge.x, y: ledge.top, z: ledge.z } };
+    var p = { t: 0, time: C.time, from: { x: s.x, y: s.y, z: s.z }, to: { x: ledge.x, y: ledge.top, z: ledge.z } };
+    // 2026-11-28 (Laurent: the mantle seen from your eyes): where the hands grip, for the first-person climb (anim/climb-hands.js)
+    if (ledge.ex !== undefined) { var B = ledge.box; p.edge = { x: ledge.ex, z: ledge.ez, nx: ledge.nx, nz: ledge.nz, box: B ? { minX: B.minX, maxX: B.maxX, minZ: B.minZ, maxZ: B.maxZ } : null }; }
+    return p;
   }
 
   function ease(u) { return u * u * (3 - 2 * u); }
