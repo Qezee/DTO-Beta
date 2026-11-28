@@ -32,7 +32,13 @@ var LightRules = (function () {
   function place(level, C, doorWidth, wallT) {
     var out = mapLamps(level, C, wallT);
     if (level.mapLamps) return out;
+    // 2026-11-27 (Laurent, R1791, Depot Floor 1: "only from the lights on the bridge and walkway, the larva is mostly in the dark"):
+    // map rule railLamps { spaces: [space id or group], every (m) }: those spaces get no ceiling or wall lamps; a small lamp sits on
+    // their railings instead (level railings only, not the stairs'), one about every `every` m, just over the top rail
+    var RL = level.railLamps, railLit = function (sp) { return !!(RL && sp && (RL.spaces || []).some(function (id) { return sp.id === id || sp.group === id; })); };
+    if (RL) railLamps(level, RL, C, railLit).forEach(function (d) { out.push(d); });
     level.spaces.forEach(function (sp) {
+      if (railLit(sp)) return;
       var w = sp.x1 - sp.x0, d = sp.z1 - sp.z0, cx = (sp.x0 + sp.x1) / 2, cz = (sp.z0 + sp.z1) / 2;
       var corr = sp.kind === 'corridor', spots;
       if (sp.poly) { // 2026-11-18: a slanted piece gets its ceiling lamps along its longest wall, through its middle, and no wall lamps
@@ -84,6 +90,22 @@ var LightRules = (function () {
     return out;
   }
 
+  function railLamps(level, RL, C, railLit) {
+    var out = [], every = RL.every || 10, n = 0;
+    (level.rails || []).forEach(function (r) {
+      if (Math.abs((r.y1 || 0) - (r.y0 || 0)) > 0.05) return; // a stair's rail
+      var L = Math.hypot(r.bx - r.ax, r.bz - r.az); if (L < 2) return;
+      var mx = (r.ax + r.bx) / 2, mz = (r.az + r.bz) / 2;
+      if (!railLit(LevelGraph.spaceAt(level, mx, mz))) return;
+      var k = Math.max(1, Math.round(L / every));
+      for (var i = 0; i < k; i++) {
+        var f = (i + 0.5) / k, x = r.ax + (r.bx - r.ax) * f, z = r.az + (r.bz - r.az) * f, sp = LevelGraph.spaceAt(level, x, z);
+        if (!sp) continue;
+        out.push({ id: 'rail' + (n++), space: sp.id, kind: 'wall', stand: true, rail: true, x: x, y: (r.y0 || 0) + (r.h || 1) + 0.12, z: z, nx: 0, nz: 0 });
+      }
+    });
+    return out;
+  }
   function gridOf(rule, C) {
     var D = C.grid || { step: 10, minArea: 650 };
     return { step: (rule && rule.step) || D.step, minArea: (rule && rule.minArea) || D.minArea };

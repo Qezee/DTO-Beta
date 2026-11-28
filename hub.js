@@ -174,7 +174,7 @@ var Hub = (function () {
   }
   function step(dir) { var i = TABS.map(function (t) { return t[0]; }).indexOf(tab); goTab(TABS[(i + dir + TABS.length) % TABS.length][0]); if (window.Sfx && Sfx.tabSwitch) Sfx.tabSwitch(); } // 2026-11-25: Q / E play the tab sound
   function back() { // back to walking the ship, whatever is open on the menu (Esc; Tab on the STASH tab, game.js)
-    if (trade) tradeClose(false); if ($('questPop')) closePop();
+    if (trade) tradeClose(false); if ($('questPop') && popOk()) return; // 2026-11-28: a pop-up after this one (the Shooting Range's) shows first
     stashOff(); if (typeof Dossier !== 'undefined') Dossier.hide(); handlers.walk();
   }
   function shown() { var h0 = $('hub'); return !!(h0 && !h0.classList.contains('hidden') && Save.current()); }
@@ -619,7 +619,7 @@ var Hub = (function () {
     var scr = $('hub'); if (tab !== 'traders' || !scr || scr.classList.contains('hidden') || !Save.current()) return;
     var k = e.key;
     if ($('tradePop')) return; // tradeKey has the keys
-    if ($('questPop')) { if (k === 'Enter' || k === 'Escape' || k === ' ') { e.preventDefault(); closePop(); } return; } // the quest pop-up takes the keys while it is up
+    if ($('questPop')) { if (k === 'Enter' || k === 'Escape' || k === ' ') { e.preventDefault(); popOk(); } return; } // the quest pop-up takes the keys while it is up
     if (shop.left === 'quests' && shop.side === 'buy' && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'Enter')) { e.preventDefault(); questKey(k); return; } // the QUESTS tab: step the list, ENTER accepts or completes
     if ((k === 'ArrowLeft' || k === 'ArrowRight') && shop.left === 'quests') { e.preventDefault(); return; } // 2026-11-27 (R1816): no sell side on QUESTS
     if (k === 'ArrowLeft' || k === 'ArrowRight') { shop.side = k === 'ArrowLeft' ? 'buy' : 'sell'; e.preventDefault(); pickUi(); return; }
@@ -910,7 +910,8 @@ var Hub = (function () {
     if (typeof Onboarding !== 'undefined') Onboarding.finished(d.id); // 2026-11-27: the Prologue handed in ends the onboarding
     say('Quest done: ' + (d.name || d.id) + '.' + (held ? ' STASH FULL: ' + HubRules.trader(H, d.trader).name.toUpperCase() + ' IS HOLDING YOUR REWARD IN A GIFT BOX.' : '') + (opened.length ? ' ' + opened.join(' and ') + ' want to talk.' : '')); Save.write();
     var rw = d.rewards || {}, unl = (rw.unlock || []).map(function (id) { var u = HubRules.trader(H, id); return u ? u.name : id; }).concat(opened);
-    questPop({ kind: 'done', quest: d.name || d.id, who: d.trader, items: got, xp: rw.xp || 0, credits: held ? 0 : rw.credits || 0, unlock: unl, levelFrom: lv0, levelTo: s.level, say: rw.complete || '' }); // 2026-11-21: rewards and XP in the pop-up; 2026-11-23 (R1398): the giver's line
+    questPop({ kind: 'done', quest: d.name || d.id, who: d.trader, items: got, xp: rw.xp || 0, credits: held ? 0 : rw.credits || 0, unlock: unl, levelFrom: lv0, levelTo: s.level, say: rw.complete || '',
+      next: CONFIG.hubWalk && CONFIG.hubWalk.range && CONFIG.hubWalk.range.on && d.id === CONFIG.hubWalk.range.quest ? { kind: 'range', who: d.trader } : null }); // 2026-11-28: then the Shooting Range's own pop-up // 2026-11-21: rewards and XP in the pop-up; 2026-11-23 (R1398): the giver's line
     if (mapSig(s) !== flags0) { rebuild(); return; } // a world flag set or a quest's doors gone: rebuild the map (R958)
     renderShop();
   }
@@ -933,10 +934,12 @@ var Hub = (function () {
   function questPop(p) { try { sessionStorage.setItem(POP, JSON.stringify(p)); } catch (e) {} showPop(); }
   function popData() { try { return JSON.parse(sessionStorage.getItem(POP) || 'null'); } catch (e) { return null; } }
   function closePop() { try { sessionStorage.removeItem(POP); } catch (e) {} var el = $('questPop'); if (el) el.remove(); }
+  function popOk() { var p = popData(); closePop(); if (p && p.next) { questPop(p.next); return true; } return false; } // 2026-11-28: OK shows the next pop-up (true) if there is one
   function showPop() {
     var p = popData(), scr = $('hub'); if (!p || !scr || scr.classList.contains('hidden') || tab !== 'traders') return;
     var old = $('questPop'); if (old) old.remove();
     var t = HubRules.trader(H, p.who) || HubRules.trader(H, 'oldMan'), done = p.kind === 'done';
+    if (p.kind === 'range') { rangePop(scr, t); return; }
     var el = document.createElement('div'); el.id = 'questPop'; el.className = 'qPopBack';
     var lines = [];
     // 2026-11-27 (Laurent): no XP line when a quest gives none (the Prologue)
@@ -965,6 +968,19 @@ var Hub = (function () {
     if (lbx) { var lc = document.createElement('div'); lc.className = 'qPopItem'; var lt = InvUI.itemEl({ kind: 'lighter', rarity: 'common', name: 'Lighter', look: typeof LighterRules !== 'undefined' ? LighterRules.look(CONFIG.smoking.colours, Save.current()).id : null }, 2, 1, c);
       lt.style.position = 'relative'; lt.style.left = lt.style.top = '0'; lt.innerHTML = ''; lc.appendChild(lt);
       var ln = document.createElement('span'); ln.textContent = 'LIGHTER'; lc.appendChild(ln); lbx.appendChild(lc); }
+    $('questPopOk').onclick = function () { if (window.Sfx && Sfx.menuClick) Sfx.menuClick(); popOk(); };
+    if (window.Sfx && Sfx.menuClick) Sfx.menuClick();
+  }
+  // 2026-11-28 (Laurent: "Make sure a popup clearly states to the player the shooting range is opened"): its own box after the
+  // Firearm Specialist's QUEST COMPLETE, in the giver's colour, until OK / ENTER / ESC (words in CONFIG.hubWalk.range.pop)
+  function rangePop(scr, t) {
+    var P = CONFIG.hubWalk.range.pop, el = document.createElement('div'); el.id = 'questPop'; el.className = 'qPopBack';
+    el.innerHTML = '<div class="box2 qPop" style="border-color:' + t.credit + ';--bc:' + t.credit + '">' +
+      '<div class="qPopHead" style="color:' + t.credit + '">' + esc(P.head) + '</div>' +
+      '<div class="qPopName">' + esc(P.name) + '</div>' +
+      P.lines.map(function (l, i) { return '<div class="qPopLine' + (i === 0 ? ' lit' : '') + '">' + esc(l) + '</div>'; }).join('') +
+      '<button id="questPopOk" class="big lit">OK</button></div>';
+    scr.appendChild(el);
     $('questPopOk').onclick = function () { if (window.Sfx && Sfx.menuClick) Sfx.menuClick(); closePop(); };
     if (window.Sfx && Sfx.menuClick) Sfx.menuClick();
   }

@@ -32,15 +32,17 @@ var Hazards = (function () {
   // and a solid murk layer seeDepth under it, so anything lower than that (dropped items, the smallest Astropods, a body
   // lying on the floor) is hidden, and what is just under the surface shows dimly. The open edges (doorways, a dry room
   // beside it) get the same two layers as a side face. Colours CLAUDE (CONFIG.hazards.flood.look).
-  var floodMats = null;
-  function floodMaterials() {
-    if (floodMats) return floodMats;
-    var L = H().flood.look;
-    floodMats = {
+  // 2026-11-27: deep (swum-in) water takes CONFIG.hazards.flood.deepLook (Depot Floor 2: dark grey over black, Laurent)
+  var floodMats = {};
+  function floodMaterials(deep) {
+    var key = deep && H().flood.deepLook ? 'deep' : 'shallow';
+    if (floodMats[key]) return floodMats[key];
+    var L = key === 'deep' ? H().flood.deepLook : H().flood.look;
+    floodMats[key] = {
       surface: new THREE.MeshPhongMaterial({ color: L.surface, specular: L.specular, shininess: L.shininess, transparent: true, opacity: L.surfaceOpacity, depthWrite: false, side: THREE.DoubleSide }),
       murk: new THREE.MeshLambertMaterial({ color: L.murk, side: THREE.DoubleSide })
     };
-    return floodMats;
+    return floodMats[key];
   }
   // The stretches of a piece's edge that no other flooded piece touches (side faces only go there)
   function openEdges(r, all) {
@@ -63,7 +65,7 @@ var Hazards = (function () {
   }
   var floodMeshes = [];
   function buildFlood(h, all) {
-    var F = H().flood, M = floodMaterials(), grp = new THREE.Group(), fy = h.floorY || 0, murkY = Math.max(fy + 0.01, h.depth - F.seeDepth); // 2026-11-18: floorY below 0 in a sunk room
+    var F = H().flood, M = floodMaterials(h.deep), grp = new THREE.Group(), fy = h.floorY || 0, murkY = Math.max(fy + 0.01, h.depth - F.seeDepth); // 2026-11-18: floorY below 0 in a sunk room
     h.parts.forEach(function (r) {
       var w = r.x1 - r.x0, d = r.z1 - r.z0, cx = (r.x0 + r.x1) / 2, cz = (r.z0 + r.z1) / 2;
       var top = new THREE.Mesh(new THREE.PlaneGeometry(w, d), M.surface); top.rotation.x = -Math.PI / 2; top.position.set(cx, h.depth, cz); top.renderOrder = 1; grp.add(top);

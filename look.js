@@ -219,11 +219,16 @@ var Look = (function () {
     if (flash) applyFlash();
     if (!on) return;
     // R370b: a lit + Range light pushes the fog's far end back (x range, scaled by the battery level); it eases there and back
-    var g = gear || {}, lit = flashOn && batLevel > 0 && !g.nightVision, want = L.fogFar * (lit ? 1 + ((g.range || 1) - 1) * batLevel : 1);
-    if (gunBeam) want = Math.max(want, L.fogFar * (1 + ((gunBeam.stats.range || 1) - 1) * gunBeam.level)); // 2026-11-21: a + Range light on the gun too
+    // 2026-11-27 (R1784): a fog zone (Depot's Larva deck) sets its own near and far ends while you are in it; lights push from there
+    var baseFar = fogZone ? fogZone.far : L.fogFar, baseNear = fogZone ? fogZone.near : L.fogNear;
+    var g = gear || {}, lit = flashOn && batLevel > 0 && !g.nightVision, want = baseFar * (lit ? 1 + ((g.range || 1) - 1) * batLevel : 1);
+    if (gunBeam) want = Math.max(want, baseFar * (1 + ((gunBeam.stats.range || 1) - 1) * gunBeam.level));
+    if (scene.fog) scene.fog.near += (baseNear - scene.fog.near) * Math.min(1, dt * CONFIG.flashlights.fogRate); // 2026-11-21: a + Range light on the gun too
     fogFar += (want - fogFar) * Math.min(1, dt * CONFIG.flashlights.fogRate);
     if (scene.fog) scene.fog.far = fogFar;
   }
+  var fogZone = null;
+  function setFogZone(z) { fogZone = z || null; } // 2026-11-27: { near, far } or null (the map's own fog)
   function toggleFlash() { if (on && gear) setFlash(!flashOn); }
 
   // Weapon pass: the weapon and hands (CONFIG.weaponModels.layer) draw after the world with a fresh depth buffer,
@@ -542,7 +547,7 @@ var Look = (function () {
   function pw(x) { return powerFn ? powerFn(x) : power; }
   function setPower(v, fn) { power = !!v; if (fn !== undefined) powerFn = fn; }
 
-  return { init: init, reset: reset, update: update, render: render, setPortal: setPortal, setWeaponFov: setWeaponFov, setOutline: setOutline, setScope: setScope, warmUp: warmUp, warmShadowNow: warmShadowNow, toggleFlash: toggleFlash, setFlash: setFlash, setGunBeam: setGunBeam, setGear: setGear, gear: function () { return gear; }, beam: beam, fogFar: function () { return fogFar; },
+  return { setFogZone: setFogZone, init: init, reset: reset, update: update, render: render, setPortal: setPortal, setWeaponFov: setWeaponFov, setOutline: setOutline, setScope: setScope, warmUp: warmUp, warmShadowNow: warmShadowNow, toggleFlash: toggleFlash, setFlash: setFlash, setGunBeam: setGunBeam, setGear: setGear, gear: function () { return gear; }, beam: beam, fogFar: function () { return fogFar; },
     flashOn: function () { return flashOn; },
     // 2026-11-27 (Fear Factor): is a flashlight giving light now, the head light (helmet or TACTICAL slot) or the gun's? nv: Night Vision counts too
     lit: function (nv) { return !!(flashOn && batLevel > 0 && gear && (nv || !gear.nightVision)) || !!gunBeam; }, battery: battery, charge: function (v) { if (v !== undefined) bat.charge = Math.max(0, Math.min(1, v)); return { charge: +bat.charge.toFixed(4), level: +batLevel.toFixed(3) }; }, lamps: list, failLamp: failLamp, info: info, setGrain: setGrain, setPower: setPower, enabled: function () { return on; } };

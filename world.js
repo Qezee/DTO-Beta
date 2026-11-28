@@ -774,6 +774,8 @@ var World = (function () {
           addProp(PropLook.build({ type: 'server', x: cx + jr * (SS.jitter || 0), z: cz - jr * (SS.jitter || 0), w: w - 0.02, d: d - 0.02, h: rh, base: pb + ri * rh,
             facing: p.facing || 'e' }, null).group);
         }
+      } else if (p.look === 'gargantuan') {
+        // 2026-11-27: the Gargantuan Larva's collision; the model (models/gargantuan-model.js) is drawn by game.js
       } else if (p.round && p.run) {
         roundStep(p, pb);
       } else {
@@ -788,13 +790,14 @@ var World = (function () {
         addBox(group, w, 0.02, d, cx, p.top + 0.01, cz, mm.floorCorridor);
       }
       p = pc; w = p.x1 - p.x0; d = p.z1 - p.z0;
-      var sb = { minX: p.x0, maxX: p.x1, minZ: p.z0, maxZ: p.z1, top: p.top, mat: 'metal', raised: true };
+      var sb = { minX: p.x0, maxX: p.x1, minZ: p.z0, maxZ: p.z1, top: p.top, mat: p.look === 'gargantuan' ? 'gargantuan' : 'metal', raised: true };
       if (p.stair) sb.stepUp = WC.stepUp || 0.25;
       if (p.sunk && p.top - pb <= 0.6) sb.aiStepUp = p.top - pb + 0.05; // Pirates and Astropods step up out of the water onto it
       // 2026-11-20 (The RIG: no Pirate could climb the stairs to the raised Office): Pirates walk up map stairs like you (aiStepUp = stepUp)
       // and stand on a raised floor (a room-sized one, over 4 m; it is reached from its stairs' top step, never from the floor below it).
       // Small raised boxes stay props they walk round.
       if (p.stair) { sb.aiStepUp = Math.max(sb.aiStepUp || 0, sb.stepUp); sb.aiFree = true; }
+      else if (p.look === 'gargantuan') { /* nobody walks on it */ }
       else if (Math.max(w, d) > 4 || stairMeets(p)) { sb.aiStepUp = Math.max(sb.aiStepUp || 0, 0.05); sb.aiFree = true; }
       solids.push(sb);
     });
@@ -855,7 +858,8 @@ var World = (function () {
           face = new THREE.Mesh(new THREE.BoxGeometry(corr ? 0.38 : 1.1, 0.02, corr ? 0.38 : 0.28), faceMat);
           face.position.set(def.x, cy0 - 0.11, def.z);
         } else if (def.stand) { // 2026-11-23 HUB: a standing lamp's prop is its fixture; only a small glowing bulb where the light is
-          face = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), faceMat);
+          if (def.rail) addBox(group, 0.16, 0.12, 0.16, def.x, def.y - 0.08, def.z, mm.metal); // 2026-11-27 (R1791): a lamp on a railing: a small housing under its bulb
+          face = new THREE.Mesh(new THREE.SphereGeometry(def.rail ? 0.07 : 0.035, 8, 6), faceMat);
           face.position.set(def.x, def.y, def.z);
         } else {
           var nx = def.nx, nz = def.nz, px = def.x + nx * 0.08, pz = def.z + nz * 0.08;

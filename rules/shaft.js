@@ -41,6 +41,13 @@ var ShaftRules = (function () {
     return null;
   }
 
+  // 2026-11-27 (S3): is (x, z) over a hole in a floor (the upper side of a shaft), m metres of margin round it. A stairwell's
+  // hole fills most of its room, so spawn and wander points must skip it (before, only small climbing shafts had holes)
+  function inHole(shafts, x, z, m) {
+    for (var i = 0; i < (shafts || []).length; i++) if (inRect(hi(shafts[i]), x, z, m || 0)) return true;
+    return false;
+  }
+
   // Ceiling over (x, z) inside a shaft (the lower room's ceiling has a hole there), or null outside every shaft
   function ceilAt(shafts, x, z) {
     var w = at(shafts, x, z);
@@ -68,7 +75,10 @@ var ShaftRules = (function () {
       upper.push({ minX: b[0], maxX: b[1], minZ: b[2], maxZ: b[3], top: 0, rim: true, noShot: true, shaft: sh.id });
     });
     (sh.ledges || []).forEach(function (l) {
-      upper.push({ minX: l.x0 + sh.dx, maxX: l.x1 + sh.dx, minZ: l.z0, maxZ: l.z1, top: l.top - sh.H, noShot: true, pit: true, shaft: sh.id });
+      var b = { minX: l.x0 + sh.dx, maxX: l.x1 + sh.dx, minZ: l.z0, maxZ: l.z1, top: l.top - sh.H, noShot: true, pit: true, shaft: sh.id };
+      // 2026-11-27 (S2): a stairwell's steps under the hole step up like the stairs they copy (world.js sets the same on map stairs)
+      if (l.stair && sh.stepUp) { b.stepUp = sh.stepUp; b.aiStepUp = sh.stepUp; b.aiFree = true; }
+      upper.push(b);
     });
     return { lower: lower, upper: upper };
   }
@@ -137,6 +147,63 @@ var ShaftRules = (function () {
     out.push(rim);
     return out;
   }
+  // ---- Stairwells (2026-11-27, stairwell-link-build-plan.md S2): the way up is walked, not climbed ----
+  // walk(sh, stepUp): from the ground at the foot (sh.base) up the stairwell's steps and landings (sh.ledges, each rising at most
+  // stepUp from one it touches) to one whose top is level with the floor above (within stepUp) at the rectangle's edge, with the
+  // upper room past that edge (sh.upRoom, lower floor coordinates). Returns the points to walk [{ x, z, top }] (lower floor
+  // coordinates; the first on the ground beside the first step, the last just past the edge, on the floor above) or null.
+  function walk(sh, stepUp) {
+    var L = sh.ledges || [], r = sh.lo, base = sh.base || 0, E = 1e-3, H = sh.H;
+    function contact(a, b) { // length the two boxes share (touching or overlapping), or -1 when apart
+      var ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oz = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+      if (ox < -0.05 || oz < -0.05) return -1;
+      return Math.max(ox, oz);
+    }
+    function exitOf(l) { // where it leaves the rectangle onto the floor above: { x, z } just past the edge, or null
+      var o = 0.45, c = { x: (l.x0 + l.x1) / 2, z: (l.z0 + l.z1) / 2 }, cand = [];
+      if (Math.abs(l.x0 - r.x0) < 0.05) cand.push({ x: r.x0 - o, z: c.z });
+      if (Math.abs(l.x1 - r.x1) < 0.05) cand.push({ x: r.x1 + o, z: c.z });
+      if (Math.abs(l.z0 - r.z0) < 0.05) cand.push({ x: c.x, z: r.z0 - o });
+      if (Math.abs(l.z1 - r.z1) < 0.05) cand.push({ x: c.x, z: r.z1 + o });
+      return cand.filter(function (p) { return !sh.upRoom || inRect(sh.upRoom, p.x, p.z); })[0] || null;
+    }
+    var prev = {}, q = [], end = -1, exit = null;
+    L.forEach(function (l, i) { if (l.top - base <= stepUp + E && l.top > base - E) { prev[i] = -1; q.push(i); } });
+    while (q.length && end < 0) {
+      var c = q.shift(), lc = L[c];
+      if (Math.abs(H - lc.top) <= stepUp + E && (exit = exitOf(lc))) { end = c; break; }
+      for (var j = 0; j < L.length; j++) {
+        if (j in prev) continue;
+        if (Math.abs(L[j].top - lc.top) > stepUp + E || contact(lc, L[j]) < 0.3) continue;
+        prev[j] = c; q.push(j);
+      }
+    }
+    if (end < 0) return null;
+    var ids = [], k = end;
+    while (k !== -1) { ids.unshift(k); k = prev[k]; }
+    function spot(l) { // the middle of a step's own tread (its box runs on to the top end), or of a landing
+      var x = (l.x0 + l.x1) / 2, z = (l.z0 + l.z1) / 2, t = l.tread;
+      if (l.run && t) {
+        if (l.run.axis === 'x') x = l.run.dir > 0 ? l.x0 + t / 2 : l.x1 - t / 2;
+        else z = l.run.dir > 0 ? l.z0 + t / 2 : l.z1 - t / 2;
+      }
+      return { x: x, z: z, top: l.top };
+    }
+    var pts = ids.map(function (i) { return spot(L[i]); });
+    // the ground point: in front of the first step, opposite its run (or beside a landing)
+    var f = L[ids[0]], g = { x: pts[0].x, z: pts[0].z, top: base }, o = 0.6;
+    if (f.run) { if (f.run.axis === 'x') g.x = (f.run.dir > 0 ? f.x0 : f.x1) - f.run.dir * o; else g.z = (f.run.dir > 0 ? f.z0 : f.z1) - f.run.dir * o; }
+    var out = [g].concat(pts), last = { x: exit.x, z: exit.z, top: H };
+    out.push(last);
+    // keep the corners only (points on one straight line in between are dropped)
+    return out.filter(function (p, i) {
+      if (i === 0 || i === out.length - 1) return true;
+      var a = out[i - 1], b = out[i + 1];
+      return Math.abs((p.x - a.x) * (b.z - a.z) - (p.z - a.z) * (b.x - a.x)) > 0.05;
+    });
+  }
+  function pathLength(pts) { var d = 0; for (var i = 1; i < pts.length; i++) d += Math.sqrt(Math.pow(pts[i].x - pts[i - 1].x, 2) + Math.pow(pts[i].z - pts[i - 1].z, 2) + Math.pow(pts[i].top - pts[i - 1].top, 2)); return d; }
+
   function clampIn(v, a, b, m) { return Math.max(a + m, Math.min(b - m, v)); }
   function nearestEdge(r, x, z) {
     var d = { W: x - r.x0, E: r.x1 - x, N: z - r.z0, S: r.z1 - z }, best = 'W';
@@ -177,5 +244,5 @@ var ShaftRules = (function () {
     return cam;
   }
 
-  return { hi: hi, inRect: inRect, at: at, cross: cross, ceilAt: ceilAt, mirror: mirror, colliders: colliders, wallSegs: wallSegs, upSeg: upSeg, chain: chain, view: view };
+  return { hi: hi, inRect: inRect, at: at, cross: cross, ceilAt: ceilAt, mirror: mirror, colliders: colliders, wallSegs: wallSegs, upSeg: upSeg, chain: chain, walk: walk, pathLength: pathLength, inHole: inHole, view: view };
 })();

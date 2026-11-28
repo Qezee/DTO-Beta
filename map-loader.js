@@ -677,17 +677,20 @@ var MapLoader = (function () {
 
   function buildFloods(floods, spaces, pieces) {
     var F = (typeof CONFIG !== 'undefined' && CONFIG.hazards && CONFIG.hazards.flood) || {}, depth = num(F.depth, 0.45), dryAbove = num(F.dryAbove, depth);
+    var SW = (typeof CONFIG !== 'undefined' && CONFIG.swim) || { minDepth: 1.4 };
     return floods.map(function (f) {
+      // 2026-11-27 (swimming): a space with a Water depth holds that much water; deep (swum in) from SW.minDepth
+      var fd = f.water > 0 ? f.water : depth, deep = f.water > 0 && f.water >= SW.minDepth, dryTop = Math.max(dryAbove, fd);
       // 2026-11-20 (Laurent: "the water doesnt cover the entire area it should"): + the pieces a drawn wall split off the room
       // (buildWalls gives them splitOf); before, only the first piece was flooded (The RIG's Crew Quarters, Pantry)
       var parts = spaces.filter(function (sp) { return sp.id === f.id || sp.group === f.id || sp.splitOf === f.id; })
         .map(function (sp) { return { x0: sp.x0, x1: sp.x1, z0: sp.z0, z1: sp.z1 }; });
       if (!parts.length) return null;
       function overlaps(b) { return parts.some(function (r) { return b.x0 < r.x1 && b.x1 > r.x0 && b.z0 < r.z1 && b.z1 > r.z0; }); }
-      var dry = pieces.platforms.concat(pieces.steps).filter(function (b) { return b.top >= dryAbove && overlaps(b); })
+      var dry = pieces.platforms.concat(pieces.steps).filter(function (b) { return b.top >= dryTop && overlaps(b); })
         .map(function (b) { return { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; });
       var big = parts.reduce(function (b, r) { return (r.x1 - r.x0) * (r.z1 - r.z0) > (b.x1 - b.x0) * (b.z1 - b.z0) ? r : b; }, parts[0]);
-      return { id: 'flood-' + f.id, type: 'flood', space: f.id, label: f.label, parts: parts, dry: dry, depth: depth,
+      return { id: 'flood-' + f.id, type: 'flood', space: f.id, label: f.label, parts: parts, dry: dry, depth: fd, deep: deep || undefined,
         x: q((big.x0 + big.x1) / 2), z: q((big.z0 + big.z1) / 2) };
     }).filter(Boolean);
   }
@@ -772,7 +775,7 @@ var MapLoader = (function () {
         if (num(s.bevel, 0) > 0) o.bevel = num(s.bevel, 0);
       }
       var centi = !!s.centipede; // 2026-11-17 Centipede C3: the space's "Centipede zone" tick box in BluuPrints (R499); every piece keeps it
-      if (s.flooded) floods.push({ id: s.id, label: base.label }); // 2026-11-17 (R574): "Shallow water" tick box: built as one 'flood' hazard below
+      if (s.flooded) floods.push({ id: s.id, label: base.label, water: num(s.water, 0) }); // 2026-11-27 (swimming, R1680): water = BluuPrints Water depth (m over the floor); blank = shallow // 2026-11-17 (R574): "Shallow water" tick box: built as one 'flood' hazard below
       var rects = piecesOf(s, warnings, (map.doors || []).filter(function (d) { return on(d) && (d.a === s.id || d.b === s.id); }), DW / 2);
       if (s.corners && (Array.isArray(s.corners) ? s.corners.length : Object.keys(s.corners).length)) warnings.push('space ' + s.id + ' has rounded or bevelled corners: drawn square for now');
       if (!rects) {
@@ -886,6 +889,21 @@ var MapLoader = (function () {
         sp.cellLook = true;
       });
     });
+    // 2026-11-27 (brief v3.72): the Gargantuan Larva (map.rules.gargantuan { floor, space }): its body becomes raised-floor boxes
+    // in that space (GargantuanRules.boxes, deck coordinates from the space's north-west corner, look 'gargantuan': world.js
+    // draws the model, not boxes), and level.gargantuan says where the model goes
+    var GR = map.rules && map.rules.gargantuan, garg = [];
+    if (GR && typeof GargantuanRules !== 'undefined' && typeof CONFIG !== 'undefined' && CONFIG.gargantuan && (GR.floor || 1) === floor) {
+      var gsp = (map.spaces || []).filter(function (s) { return s.id === GR.space; })[0];
+      if (!gsp) warnings.push('gargantuan: no space ' + GR.space + ' on floor ' + floor + ': skipped');
+      else {
+        var gx = Math.min(gsp.x0, gsp.x1), gz = Math.min(gsp.z0, gsp.z1);
+        garg.push({ x: gx, z: gz, y: -Math.max(0, num(gsp.sink, 0)), space: gsp.id });
+        map = Object.assign({}, map, { platforms: (map.platforms || []).concat(GargantuanRules.boxes(CONFIG.gargantuan).map(function (b, i) {
+          return { id: 'gargantuan' + (i + 1), floor: floor, x0: gx + b.x0, x1: gx + b.x1, z0: gz + b.z0, z1: gz + b.z1, top: b.top, rail: false, look: 'gargantuan' };
+        })) });
+      }
+    }
     var pieces = buildPieces(map, on, spaces, warnings, { stairRise: num(WC.stairRise, 0.18), rampStep: num(WC.rampStep, 0.06), railH: num(WC.railH, 1.0) });
     var nw = (map.weapons || []).filter(on).length;
     if (nw) warnings.push(nw + ' weapons on the floor not loaded yet: skipped');
@@ -935,6 +953,7 @@ var MapLoader = (function () {
       windows: built.windows.concat(propPanes(mapProps), portholes(map, on), barWindows(map, on, spaces)), // glass panes (glass.js); edge ones replace that stretch of a room's wall (world.js); + cover props' windows (2026-11-19)
       wallBoxes: built.boxes,       // free-standing wall stretches and lintels (world.js)
       platforms: pieces.platforms,  // raised floors as boxes with a top
+      gargantuan: garg,             // 2026-11-27: [{ x, z, y, space }] where the Gargantuan Larva model goes (deck's north-west corner, floor height)
       steps: pieces.steps,          // stairs and ramps as rising boxes (stepUp)
       rails: pieces.rails,          // railing bars
       ammo: mapAmmo,
@@ -962,8 +981,9 @@ var MapLoader = (function () {
     if (map.rules && map.rules.noDisabledDoors) level.noDisabled = true;
     if (map.rules && map.rules.spawnEitherSet) level.spawnEitherSet = true; // 2026-11-20 (R903): a run may start at Set B airlocks too
     if (map.hub && map.rules && map.rules.hub) level.hub = JSON.parse(JSON.stringify(map.hub)); // 2026-11-22 walkable HUB (hub-walk-plan.md): traders, blockers, interaction points (hub-walk.js)
-    if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164, Asclepius): a lamp grid in big rooms (rules/lights.js)
+    if (map.rules && map.rules.railLamps) level.railLamps = map.rules.railLamps; // 2026-11-27 (R1791, Depot Floor 1): lit only by lamps on the railings (rules/lights.js)
     if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27 (Asclepius Chemistry Lab): railed raised floors take their room's lower-wall skin on their sides (world.js)
+    if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164, Asclepius): a lamp grid in big rooms (rules/lights.js)
     // 2026-11-23 (Laurent, HUB: "lights ... come from real light sources, so wall fixtures and standing lamps"): map.lamps lists the
     // map's own lamps; with map.rules.mapLamps only these light it (no automatic ceiling or wall lamps; rules/lights.js)
     if (map.lamps) level.lamps = copy(map.lamps);
@@ -1025,7 +1045,7 @@ var MapLoader = (function () {
         var A = info.stops[i], B = info.stops[i + 1];
         level.links.push({ id: 'elev-' + E.id + '-' + A.floor + '-' + B.floor, kind: 'elevator', elevator: E.id, a: A.space, b: B.space,
           ax: (A.rect.x0 + A.rect.x1) / 2, az: (A.rect.z0 + A.rect.z1) / 2, bx: (B.rect.x0 + B.rect.x1) / 2, bz: (B.rect.z0 + B.rect.z1) / 2, cost: EC.routeCost,
-          soundCost: (level.floorGap || 8) * Math.abs(B.floor - A.floor) }); // F5: sound up an open car's shaft (FloorSound.hearPass)
+          soundCost: Math.abs(floorRise(level, A.floor, B.floor)) }); // S1: each floor's own height // F5: sound up an open car's shaft (FloorSound.hearPass)
       }
     });
   }
@@ -1035,6 +1055,17 @@ var MapLoader = (function () {
   // so no two floors ever share a spot: room lookups, distances, hearing and spawning keep working unchanged, and the
   // camera (120 m far plane) never sees the other floor. The start (airlock) floor keeps the map's own coordinates.
   // The floors are drawn stacked where they meet (shaft, elevator: F3, F4). LevelGraph.floorOf(level, x) gives the floor.
+  // 2026-11-27 (S1, R1672): the height of floor f's 0 in m. map.floors[].y when it is a number (BluuPrints Map settings),
+  // else (f - 1) x floorGap as before, so a map that sets no heights gives the same numbers as it always did.
+  function floorHeight(map, f) {
+    var e = (map.floors || []).filter(function (o) { return o && o.id === f; })[0];
+    return e && typeof e.y === 'number' && isFinite(e.y) ? e.y : (f - 1) * num(map.floorGap, 8);
+  }
+  // Metres from floor a up to floor b on a converted level (negative when b is below a)
+  function floorRise(level, a, b) {
+    function y(f) { var e = (level.floors || []).filter(function (o) { return o.floor === f; })[0]; return e && typeof e.y === 'number' ? e.y : (f - 1) * (level.floorGap || 8); }
+    return y(b) - y(a);
+  }
   var FLOOR_SHIFT = 1000;   // m between floors in game coordinates [CLAUDE]; BluuPrints coordinates must stay within +-450 m
   var SHIFT_KEYS = { x: 1, x0: 1, x1: 1, ax: 1, bx: 1 }; // fields that are x coordinates (rx, nx, w, at... are not)
 
@@ -1043,6 +1074,9 @@ var MapLoader = (function () {
     if (!o || typeof o !== 'object') return;
     // Wall stretches and glass panes: { fixed: 'x' | 'z', at, from, to }; at is x when fixed is 'x', else from / to are
     if (o.fixed === 'x' && typeof o.at === 'number') o.at += dx;
+    // 2026-11-27: a stair step's run ({ axis, dir, front }): front is an x when the stair climbs along x (it was left unshifted,
+    // so on any floor but the start floor those treads were drawn 1000 m away; world.js treadOnly)
+    if (o.axis === 'x' && typeof o.dir === 'number' && typeof o.front === 'number') o.front += dx;
     else if (o.fixed === 'z' && typeof o.from === 'number') { o.from += dx; o.to += dx; }
     Object.keys(o).forEach(function (k) {
       var v = o[k];
@@ -1086,7 +1120,8 @@ var MapLoader = (function () {
         else if (k === 'playerStart') level.playerStart = L[k];
       });
     });
-    level.floors = floors.map(function (f) { return { floor: f, shift: (f - start) * FLOOR_SHIFT }; });
+    // 2026-11-27 (stairwell-link-build-plan.md S1, R1672, R1679): each floor's height (y, m) from map.floors[].y, else (f - 1) x floorGap
+    level.floors = floors.map(function (f) { return { floor: f, shift: (f - start) * FLOOR_SHIFT, y: floorHeight(map, f) }; });
     level.startFloor = start;
     level.floorShift = FLOOR_SHIFT;
     level.floorGap = num(map.floorGap, 8); // m between floors as drawn stacked (F3, F4)
@@ -1094,8 +1129,9 @@ var MapLoader = (function () {
     // 2026-11-22 (Laurent, R1253): one named key per map unlocks its elevators (map.rules.elevatorKey, BluuPrints Map settings)
     if ((map.elevators || []).length) level.elevatorKey = elevatorKeyOf(map);
     if (map.hub && map.rules && map.rules.hub) level.hub = JSON.parse(JSON.stringify(map.hub)); // 2026-11-22 walkable HUB (hub-walk-plan.md): traders, blockers, interaction points (hub-walk.js)
-    if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164): see convert
+    if (map.rules && map.rules.railLamps) level.railLamps = map.rules.railLamps; // 2026-11-27 (R1791): see convert
     if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27: see convert
+    if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164): see convert
     // each floor's neverLock (map list + its hangar doors) was joined above; keep each id once
     if (map.neverLock || level.neverLock) level.neverLock = (map.neverLock || []).concat(level.neverLock || []).filter(function (id, i, a) { return a.indexOf(id) === i; });
     buildShafts(map, level, floors, start, warnings);
@@ -1120,17 +1156,42 @@ var MapLoader = (function () {
       var lsp = roomOver(lf, sl), usp = roomOver(uf, su);
       if (!lsp) { warnings.push(name + ' is not inside one room on floor ' + lf + ': skipped'); return; }
       if (!usp) { warnings.push(name + ' has no room above it on floor ' + uf + ' (the hole must be inside one room): skipped'); return; }
-      var H = level.floorGap * (uf - lf);
-      if (lsp.h >= H) warnings.push(name + ': the room ' + lsp.id + ' is ' + lsp.h + ' m high, as high as the floor above (' + H + ' m)');
-      var ledges = (level.platforms || []).filter(function (p) {
-        var px = (p.x0 + p.x1) / 2, pz = (p.z0 + p.z1) / 2;
-        return px > lo.x0 && px < lo.x1 && pz > lo.z0 && pz < lo.z1;
-      }).map(function (p) { return { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, top: p.top }; });
-      var sh = { id: s.id, lower: lf, upper: uf, lowerSpace: lsp.id, upperSpace: usp.id, lo: lo, dx: su - sl, H: H, roomH: lsp.h, topH: H + usp.h, ledges: ledges,
-        room: { x0: lsp.x0, x1: lsp.x1, z0: lsp.z0, z1: lsp.z1 } };
+      var H = floorRise(level, lf, uf); // S1: each floor's own height (was floorGap x (uf - lf))
+      if (!(H > 0)) { warnings.push(name + ': floor ' + uf + ' is not higher than floor ' + lf + ': skipped'); return; }
+      // 2026-11-27 (S2): a room sunk below its floor's 0 has its ceiling at h - sink (Depot's Flooded Hall: 13.7 m from a floor 10 m down)
+      var roomH = q(lsp.h - (lsp.sink || 0)), stairs = !!s.stairs;
+      if (roomH >= H) warnings.push(name + ': the room ' + lsp.id + ' is ' + roomH + ' m high, as high as the floor above (' + H + ' m)');
+      function inLo(p) { var px = (p.x0 + p.x1) / 2, pz = (p.z0 + p.z1) / 2; return px > lo.x0 && px < lo.x1 && pz > lo.z0 && pz < lo.z1; }
+      function covers(p) { return p.x0 <= lo.x0 + 1e-3 && p.x1 >= lo.x1 - 1e-3 && p.z0 <= lo.z0 + 1e-3 && p.z1 >= lo.z1 - 1e-3; }
+      // a stairwell's raised floor under the whole rectangle is the ground at its foot (Depot's north landing), not a ledge
+      var ledges = (level.platforms || []).filter(function (p) { return inLo(p) && !(stairs && covers(p)); }).map(function (p) { return { x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, top: p.top }; });
+      // 2026-11-27 (stairwell-link-build-plan.md S2, R1671): a stairwell (BluuPrints Shaft, "Stairs" ticked): its way up is the
+      // stairs and ramps drawn inside the rectangle on the lower floor, with any raised floors there as landings
+      var WC = (typeof CONFIG !== 'undefined' && CONFIG.walls) || {}, stepUp = num(WC.stepUp, 0.25);
+      if (stairs) (level.steps || []).filter(inLo).forEach(function (p) {
+        ledges.push({ x0: p.x0, x1: p.x1, z0: p.z0, z1: p.z1, top: p.top, stair: p.stair, run: p.run ? { axis: p.run.axis, dir: p.run.dir } : null, tread: p.tread });
+      });
+      // the ground at the foot: a raised floor under the whole rectangle that is not one of its ledges (Depot: the north landing), else the room's floor
+      var base = -(lsp.sink || 0);
+      (level.platforms || []).forEach(function (p) { if (covers(p) && p.top > base) base = p.top; });
+      var sh = { id: s.id, lower: lf, upper: uf, lowerSpace: lsp.id, upperSpace: usp.id, lo: lo, dx: su - sl, H: H, roomH: roomH, topH: H + usp.h, ledges: ledges,
+        room: { x0: lsp.x0, x1: lsp.x1, z0: lsp.z0, z1: lsp.z1 }, upRoom: { x0: usp.x0 - (su - sl), x1: usp.x1 - (su - sl), z0: usp.z0, z1: usp.z1 } };
+      if (stairs) { sh.stairs = true; sh.base = q(base); sh.stepUp = stepUp; }
       level.shafts.push(sh);
       var link = { id: 'shaft-' + s.id, kind: 'shaft', shaft: s.id, a: lsp.id, b: usp.id, ax: cx + sl, az: cz, bx: cx + su, bz: cz, cost: H };
       level.links.push(link);
+      if (stairs) {
+        link.stairs = true;
+        var walk = typeof ShaftRules !== 'undefined' ? ShaftRules.walk(sh, stepUp) : null;
+        if (!walk) {
+          warnings.push(name + ' (stairs) cannot be walked: from the floor to the hole\'s edge each step must rise at most ' + stepUp + ' m, the top step level with the floor above, at the rectangle\'s edge, with the upper room past it');
+          link.downOnly = true;
+        } else {
+          sh.walk = walk; link.cost = q(ShaftRules.pathLength(walk));
+          link.ax = walk[0].x; link.az = walk[0].z; var e = walk[walk.length - 1]; link.bx = e.x + sh.dx; link.bz = e.z;
+        }
+        return;
+      }
       var C = (typeof CONFIG !== 'undefined' && CONFIG.climb) || { maxLedge: 1.5 };
       if (typeof ShaftRules !== 'undefined' && !ShaftRules.chain(sh, C.maxLedge, SHAFT_GAP)) {
         warnings.push(name + ' cannot be climbed: each ledge must be at most ' + C.maxLedge + ' m above the one before and ' + SHAFT_GAP + ' m away, the top one ' + C.maxLedge + ' m under the floor above and ' + SHAFT_GAP + ' m from the shaft edge');
@@ -1238,7 +1299,7 @@ var MapLoader = (function () {
     return objCache[name];
   }
 
-  return { rawMap: function () { return RAW; }, objectivesOf: objectivesOf, elevatorKeyOf: elevatorKeyOf, keyNamesOf: keyNamesOf, convert: convert, convertMap: convertMap, guideLines: guideLines, FLOOR_SHIFT: FLOOR_SHIFT, SHAFT_GAP: SHAFT_GAP, carId: carId, carDoorId: carDoorId, lockOf: lockOf, fromAddress: fromAddress,
+  return { rawMap: function () { return RAW; }, objectivesOf: objectivesOf, elevatorKeyOf: elevatorKeyOf, keyNamesOf: keyNamesOf, convert: convert, convertMap: convertMap, guideLines: guideLines, FLOOR_SHIFT: FLOOR_SHIFT, SHAFT_GAP: SHAFT_GAP, floorHeight: floorHeight, floorRise: floorRise, carId: carId, carDoorId: carDoorId, lockOf: lockOf, fromAddress: fromAddress,
     loaded: function () { return loaded; }, rules: function () { return rulesInfo; }, flags: function () { return flagInfo; }, questDoors: function () { return questDoors.slice(); }, warnings: function () { return warnings.slice(); }, error: function () { return error; } };
 })();
 

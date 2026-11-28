@@ -246,6 +246,7 @@ var Player = (function () {
       gaitBefore: 0, gaitResetT: 99, // R955: the level a sprint reset left, and s since (a double L3 toggles from it)
       gaitF: 1, // the walking level as 0 (crouch speed) .. 1 (full walk): game.js scales your footstep sound with it
       pull: null, climbing: false, climbDip: 0, airBase: 0, fallTop: 0, fallDrop: 0, lastFall: 0, // ledge grab and fall damage (rules/climb.js, v1.67)
+      water: null, swimming: false, swim: null, swimView: null, under: null, waterArmed: false, // under: 2026-11-27 Whipfins (dragged down or floating up); waterArmed: melee out in the water // 2026-11-27: the deep flood under you (game.js), on its surface, the stroke state, the stroke's view offsets
       seat: null // 2026-11-22: sitting (rules/seat.js spot + phase 'down' | 'sit' | 'up', t, out: where you stood); game.js seatStep
     };
   }
@@ -305,6 +306,8 @@ var Player = (function () {
     p.gaitF = gait ? gait.f : 1;
     p.crouchAmt +=((crouching ? 1 : 0) - p.crouchAmt) * Math.min(1, C.crouchBlendSpeed * dt);
     if (p.pull) { pullStep(p, dt, emit); return; } // v1.67: pulling up onto a ledge, no walking or jumping meanwhile
+    if (!p.water && p.swimming) p.swimming = false; // 2026-11-27: out of the deep water's reach (a shaft crossing, a teleport)
+    if (p.water && CONFIG.swim && CONFIG.swim.on && typeof SwimRules !== 'undefined' && swimStep(p, a, dt, solids, emit, stam)) return; // 2026-11-27 (Depot): swimming
     var moving = Math.abs(a.moveX) + Math.abs(a.moveZ) > 0.05;
     var sprinting = a.sprint && !crouching && a.moveZ > 0.2 && !(p.wading && !CONFIG.hazards.flood.sprint); // 2026-11-17 (Laurent): sprinting in shallow water is allowed again (CONFIG.hazards.flood.sprint; was R575)
     var sprintSpeed = stam ? stam.sprintSpeed(C.walkSpeed, C.sprintSpeed) : C.sprintSpeed;
@@ -383,6 +386,69 @@ var Player = (function () {
     p.noise = Math.max(0, p.noise - dt * 6); // meter decay
   }
 
+  // 2026-11-27 (Depot, swim-build-plan.md W2, R1680 to R1689): one step on deep water's surface. p.water: the deep flood under you
+  // (game.js sets it from SwimRules.deepFloor). Returns false when you are not swimming (still falling toward the water, or the
+  // ground under you too high to swim), so the walk step runs instead. On the surface: no gravity, the surface holds you at the
+  // float line (a fall in dips you and bobs you back up, no fall damage), slow strokes, the crawl on Sprint paid in stamina, no
+  // jumping or crouching; the ledge grab reaches edges up to CONFIG.swim.climb.reachAbove over the water to climb out.
+  function swimStep(p, a, dt, solids, emit, stam) {
+    var S = CONFIG.swim, C = CONFIG.player, f = p.water, step = C.stepTolerance;
+    var ground = PropRules.groundAt(solids, p.x, p.z, C.radius, p.y, step), fy = SwimRules.floatY(f, C.eyeHeight, S);
+    if (f.depth - ground < S.minDepth - 1e-6) { if (p.swimming) { p.swimming = false; p.onGround = false; p.vy = 0; p.airTime = 0; p.airBase = p.fallTop = p.y; } return false; }
+    if (!p.swimming) {
+      if (p.y > fy + 1e-3) return false; // still in the air over the water: fall on until the float line
+      var impact = Math.max(0, -p.vy);
+      p.swimming = true; p.swim = { y: p.y, vy: -Math.min(impact, 8) * 0.5, phase: 0, splash: impact, style: 'breast', moving: false, t: 0 };
+      p.onGround = false; p.vy = 0; p.airTime = 0; p.fallDrop = 0; p.airBase = p.fallTop = fy; p.stepTimer = 0; // the water ends a fall: no fall damage
+      p.crouchAmt = 0;
+      emit('splashIn', S.noise.splashIn * Math.min(1, 0.35 + impact / 9));
+    }
+    var sw = p.swim;
+    sw.t += dt;
+    // 2026-11-27 (Whipfins, R1695 A, R1698): held, you are dragged down to the bottom; freed, you float back up to the surface.
+    // game.js sets p.under = { mode: 'drag' | 'rise' }. No strokes, no climbing out meanwhile; you can still look and swing.
+    if (p.under && typeof WhipfinRules !== 'undefined') {
+      var W = CONFIG.whipfins;
+      p.vx *= Math.max(0, 1 - 4 * dt); p.vz *= Math.max(0, 1 - 4 * dt);
+      p.x += p.vx * dt; p.z += p.vz * dt; collide(p, solids);
+      if (p.under.mode === 'drag') p.y = WhipfinRules.dragY(p.y, ground + (W.hold.floorGap || 0), dt, W); // it stops over the floor: its body hangs under you
+      else { p.y = WhipfinRules.riseY(p.y, fy, dt, W); if (p.y >= fy - 1e-6) { p.under = null; sw.vy = 0; } }
+      sw.y = p.y; sw.moving = false; sw.phase = 0;
+      p.sprinting = false; p.wading = false;
+      p.noise = Math.max(0, p.noise - dt * 6);
+      return true;
+    }
+    var moving = Math.abs(a.moveX) + Math.abs(a.moveZ) > 0.05;
+    var stamOk = !stam || !stam.empty(), crawl = !!a.sprint && a.moveZ > 0.2 && stamOk;
+    sw.style = crawl ? 'crawl' : 'breast'; sw.moving = moving;
+    var spd = SwimRules.speed(crawl, true, S) * SwimRules.surge(sw.phase, S);
+    var mz = a.moveZ < 0 ? a.moveZ * S.backMul : a.moveZ, mx = a.moveX * S.backMul;
+    var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    var tx = (fx * mz + rx * mx) * spd, tz = (fz * mz + rz * mx) * spd, k = Math.min(1, S.accel * dt);
+    p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
+    var ox = p.x, oz = p.z;
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    collide(p, solids);
+    var moved = Math.sqrt((p.x - ox) * (p.x - ox) + (p.z - oz) * (p.z - oz));
+    p.distance += moved;
+    SwimRules.bob(sw, fy, dt, S); p.y = sw.y;
+    if (crawl && moved > 1e-4 && stam) stam.drain(S.sprintDrain, dt);
+    p.sprinting = false; p.wading = false; // the weapon is put away (game.js); nothing reads a sprint here
+    if (SwimRules.strokeStep(sw, dt, moving, sw.style, S)) emit(crawl ? 'swimCrawl' : 'swimStroke', crawl ? S.noise.crawl : S.noise.stroke);
+    // Climbing out (R1680): the ledge grab from the surface, reaching up to reachAbove over the water
+    if (CONFIG.climb && CONFIG.climb.on && typeof ClimbRules !== 'undefined' && moving && a.moveZ > 0.2) {
+      var hy = SwimRules.reachFrom(f, S);
+      var ledge = ClimbRules.findLedge(solids, { x: p.x, y: hy, z: p.z, vy: 0, base: hy }, { x: fx * a.moveZ + rx * a.moveX, z: fz * a.moveZ + rz * a.moveX },
+        CONFIG.climb, { radius: C.radius, gravity: C.gravity, step: step }, { ceilAt: ceilAt });
+      if (ledge) {
+        p.pull = ClimbRules.startPull(p, ledge, CONFIG.climb); p.pull.time = S.climb.time; p.pull.dip = S.climb.eyeDip; p.pull.fromWater = true;
+        p.climbing = true; p.swimming = false; p.vx = p.vz = p.vy = 0; p.stepTimer = 0; emit('grab', 0);
+      }
+    }
+    p.noise = Math.max(0, p.noise - dt * 6);
+    return true;
+  }
+
   // Ceiling height at (x, z), or null outside the level (for the ledge grab's headroom)
   function ceilAt(x, z) {
     if (typeof LevelGraph === 'undefined' || typeof LEVEL === 'undefined') return 99;
@@ -394,7 +460,7 @@ var Player = (function () {
     var CC = CONFIG.climb;
     p.pull.t += dt;
     var q = ClimbRules.pullPos(p.pull, CC);
-    p.x = q.x; p.y = q.y; p.z = q.z; p.climbDip = q.dip;
+    p.x = q.x; p.y = q.y; p.z = q.z; p.climbDip = p.pull.dip != null ? q.dip * p.pull.dip / CC.eyeDip : q.dip; // 2026-11-27: out of the water, a deeper dip
     p.vx = p.vz = p.vy = 0; p.sprinting = false; p.stepTimer = 0;
     if (q.done) {
       p.pull = null; p.climbing = false; p.climbDip = 0;
@@ -425,6 +491,7 @@ var Player = (function () {
     var C = CONFIG.player;
     if (p.seat) { var k = seatK(p.seat), stand = p.y + C.eyeHeight; return stand + (p.seat.y + CONFIG.seats.eye - stand) * k; }
     var bob = p.onGround ? Math.sin(p.bobPhase) * C.headBob * (1 - p.crouchAmt * 0.5) : 0;
+    if (p.swimming && p.swimView) bob += p.swimView.y; // 2026-11-27: the stroke's bob (anim/swim-anim.js)
     return p.y + C.eyeHeight + (C.crouchEyeHeight - C.eyeHeight) * p.crouchAmt + bob - (p.climbDip || 0);
   }
 

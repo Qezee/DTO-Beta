@@ -115,6 +115,11 @@ var UI = (function () {
     $('dbgCentiSkip').onclick = function () { h.centipedeSkip(); };
     $('dbgCentiLog').onchange = function () { h.centipedeDebug(this.checked); };
     $('dbgLeechSpawn').onclick = function () { h.leech(); };          // Leech L3
+    if ($('dbgWhipSpawn')) { // 2026-11-27 Whipfins
+      $('dbgWhipSpawn').onclick = function () { h.whipfin(); }; $('dbgWhipGrab').onclick = function () { h.whipfinGrab(); };
+      $('dbgWhipPeek').onclick = function () { h.whipfinPeek(); }; $('dbgWhipClear').onclick = function () { h.whipfinClear(); };
+      $('dbgWhipLog').onchange = function () { h.whipfinDebug(this.checked); };
+    }
     $('dbgEggFront').onclick = function () { h.eggFront(); };         // Egg Clusters E3
     $('dbgEggBurst').onclick = function () { h.eggBurst(); };
     $('dbgEggOnYou').onclick = function () { h.eggOnYou(); };
@@ -358,7 +363,7 @@ var UI = (function () {
   }
   // HUB H3 (2026-11-20): the end of a HUB raid. r = null (a Test run: nothing kept) or { died, mode, xp: ProgressRules.raidXp,
   // levelBefore, level, levelsUp, xpNow, need } on extract, { died, mode, lost, kept, reset } on death. Made here (no index.html change).
-  var KILL_NAMES = { astropod: 'Astropods', mangler: 'Manglers', pirate: 'Pirates', boss: 'Bosses', centipede: 'Centipedes', leech: 'Leeches', roach: 'Roaches', hatchling: 'Tiny Centipedes', moth: 'Moths', egg: 'Egg Clusters' };
+  var KILL_NAMES = { astropod: 'Astropods', mangler: 'Manglers', pirate: 'Pirates', boss: 'Bosses', centipede: 'Centipedes', leech: 'Leeches', whipfin: 'Whipfins', roach: 'Roaches', hatchling: 'Tiny Centipedes', moth: 'Moths', egg: 'Egg Clusters' };
   function modeName(m) { var N = CONFIG.hub.modeNames; return String((N && N[m]) || m).toUpperCase(); } // 2026-11-27 (Laurent): Easy, Hard, Lethal
   function hubEnd(r) {
     var ex = $('extracted'), box = $('exHub');

@@ -87,7 +87,7 @@
    "label": "Sealed",
    "sector": "residential",
    "floor": 1,
-   "x0": -13,
+   "x0": -2,
    "x1": 13,
    "z0": -48,
    "z1": -37.5,
@@ -100,11 +100,7 @@
      "poly": [
       [
        [
-        -13,
-        -46.8
-       ],
-       [
-        -11.8,
+        -2,
         -48
        ],
        [
@@ -120,67 +116,8 @@
         -37.5
        ],
        [
-        -13,
+        -2,
         -37.5
-       ]
-      ]
-     ],
-     "h": 3.2
-    }
-   ]
-  },
-  {
-   "id": "sealedW1",
-   "kind": "room",
-   "label": "Sealed",
-   "sector": "residential",
-   "floor": 1,
-   "x0": -13,
-   "x1": -2,
-   "z0": -37.5,
-   "z1": -32,
-   "h": 3.2,
-   "roomKind": "bedroom",
-   "sink": 0.72,
-   "bevel": 0.35
-  },
-  {
-   "id": "sealedW2",
-   "kind": "room",
-   "label": "Sealed",
-   "sector": "residential",
-   "floor": 1,
-   "x0": -13,
-   "x1": -2,
-   "z0": -32,
-   "z1": -22,
-   "h": 3.2,
-   "roomKind": "bedroom",
-   "sink": 0.72,
-   "bevel": 0.35,
-   "parts": [
-    {
-     "poly": [
-      [
-       [
-        -13,
-        -32
-       ],
-       [
-        -2,
-        -32
-       ],
-       [
-        -2,
-        -22
-       ],
-       [
-        -12,
-        -22
-       ],
-       [
-        -13,
-        -23
        ]
       ]
      ],
@@ -202,6 +139,54 @@
    "roomKind": "bedroom",
    "sink": 0.72,
    "bevel": 0.35
+  },
+  {
+   "id": "range",
+   "kind": "room",
+   "label": "Shooting Range",
+   "sector": "residential",
+   "floor": 1,
+   "x0": -13,
+   "x1": -2,
+   "z0": -48,
+   "z1": -22,
+   "h": 3.2,
+   "roomKind": "service",
+   "sink": 0.72,
+   "bevel": 0.35,
+   "parts": [
+    {
+     "poly": [
+      [
+       [
+        -13,
+        -46.8
+       ],
+       [
+        -11.8,
+        -48
+       ],
+       [
+        -2,
+        -48
+       ],
+       [
+        -2,
+        -22
+       ],
+       [
+        -12,
+        -22
+       ],
+       [
+        -13,
+        -23
+       ]
+      ]
+     ],
+     "h": 3.2
+    }
+   ]
   },
   {
    "id": "sealedE2",
@@ -757,22 +742,8 @@
  ],
  "doors": [
   {
-   "id": "dSternW",
-   "a": "sealedW1",
-   "b": "matronHall",
-   "x": -2,
-   "z": -34.75,
-   "axis": "x",
-   "floor": 1,
-   "lock": {
-    "type": "locked",
-    "level": 1,
-    "unique": "Sealed"
-   }
-  },
-  {
    "id": "dW2",
-   "a": "sealedW2",
+   "a": "range",
    "b": "matronHall",
    "x": -2,
    "z": -27,
@@ -2090,6 +2061,366 @@
    "z": -16.1,
    "floor": 1,
    "facing": "w"
+  },
+  {
+   "id": "rg-bar1",
+   "type": "coverTable",
+   "w": 1.8,
+   "d": 0.85,
+   "h": 1.0,
+   "x": -3.1,
+   "z": -29.3,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-bar2",
+   "type": "coverTable",
+   "w": 1.8,
+   "d": 0.85,
+   "h": 1.0,
+   "x": -4.97,
+   "z": -29.45,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-bar3",
+   "type": "coverTable",
+   "w": 1.8,
+   "d": 0.85,
+   "h": 1.0,
+   "x": -6.84,
+   "z": -29.35,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-bar4",
+   "type": "coverTable",
+   "w": 1.8,
+   "d": 0.85,
+   "h": 1.0,
+   "x": -8.71,
+   "z": -29.5,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-bar5",
+   "type": "coverTable",
+   "w": 1.8,
+   "d": 0.85,
+   "h": 1.0,
+   "x": -10.58,
+   "z": -29.3,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-barDrums",
+   "type": "coverDrums",
+   "w": 1.3,
+   "d": 0.65,
+   "h": 0.95,
+   "x": -12.15,
+   "z": -29.4,
+   "floor": 1,
+   "facing": "n"
+  },
+  {
+   "id": "rg-desk",
+   "type": "workDesk",
+   "w": 0.7,
+   "d": 1.4,
+   "h": 0.76,
+   "x": -2.6,
+   "z": -24.2,
+   "floor": 1,
+   "facing": "w",
+   "contents": "sparse"
+  },
+  {
+   "id": "rg-chair",
+   "type": "officeChair",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 1,
+   "x": -3.4,
+   "z": -24.3,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-shelfNW",
+   "type": "shelf",
+   "w": 0.6,
+   "d": 2,
+   "h": 2.2,
+   "x": -12.5,
+   "z": -24.9,
+   "floor": 1,
+   "facing": "e",
+   "contents": "part"
+  },
+  {
+   "id": "rg-cabW",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": -12.5,
+   "z": -27.1,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-ext",
+   "type": "extinguisher",
+   "w": 0.2,
+   "d": 0.25,
+   "h": 0.6,
+   "x": -2.12,
+   "z": -23.6,
+   "floor": 1,
+   "facing": "w",
+   "y": 1.63
+  },
+  {
+   "id": "rg-clock",
+   "type": "clock",
+   "w": 0.36,
+   "d": 0.05,
+   "h": 0.15,
+   "x": -11.4,
+   "z": -22.12,
+   "floor": 1,
+   "facing": "n",
+   "y": 2.4
+  },
+  {
+   "id": "rg-crW1",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -12.2,
+   "z": -31.4,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-crW1t",
+   "type": "crate",
+   "w": 0.8,
+   "d": 0.8,
+   "h": 0.7,
+   "x": -12.25,
+   "z": -31.35,
+   "floor": 1,
+   "facing": "e",
+   "base": 1.2
+  },
+  {
+   "id": "rg-drW1",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -12.45,
+   "z": -32.65,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-shW",
+   "type": "shelf",
+   "w": 0.6,
+   "d": 2,
+   "h": 2.2,
+   "x": -12.5,
+   "z": -35.6,
+   "floor": 1,
+   "facing": "e",
+   "contents": "part"
+  },
+  {
+   "id": "rg-cdW",
+   "type": "coverDrums",
+   "w": 0.65,
+   "d": 1.3,
+   "h": 0.95,
+   "x": -12.4,
+   "z": -38.6,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-cabW2",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": -12.5,
+   "z": -41.1,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-cabW3",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": -12.5,
+   "z": -42.05,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-crW2",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -12.2,
+   "z": -44.2,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-drW2",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -12.45,
+   "z": -45.5,
+   "floor": 1,
+   "facing": "e"
+  },
+  {
+   "id": "rg-pile",
+   "type": "coverPile",
+   "w": 2.4,
+   "d": 1.3,
+   "h": 1.2,
+   "x": -9,
+   "z": -47.25,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "rg-drE1",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -2.55,
+   "z": -30.5,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-crE1",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -2.8,
+   "z": -32,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-shE",
+   "type": "shelf",
+   "w": 0.6,
+   "d": 2,
+   "h": 2.2,
+   "x": -2.5,
+   "z": -35.8,
+   "floor": 1,
+   "facing": "w",
+   "contents": "part"
+  },
+  {
+   "id": "rg-cabE",
+   "type": "tallCabinet",
+   "w": 0.6,
+   "d": 0.9,
+   "h": 2,
+   "x": -2.5,
+   "z": -38.3,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-cabFallen",
+   "type": "coverCabinet",
+   "w": 0.75,
+   "d": 2,
+   "h": 0.95,
+   "x": -2.6,
+   "z": -41.3,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-drE2",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -2.55,
+   "z": -43.4,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-drE3",
+   "type": "drum",
+   "w": 0.6,
+   "d": 0.6,
+   "h": 0.9,
+   "x": -3.15,
+   "z": -43.6,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-crE2",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -2.8,
+   "z": -45.3,
+   "floor": 1,
+   "facing": "w"
+  },
+  {
+   "id": "rg-crE3",
+   "type": "crate",
+   "w": 1.2,
+   "d": 1.2,
+   "h": 1.2,
+   "x": -3.0,
+   "z": -47.2,
+   "floor": 1,
+   "facing": "s"
+  },
+  {
+   "id": "rg-crE3t",
+   "type": "crate",
+   "w": 0.8,
+   "d": 0.8,
+   "h": 0.7,
+   "x": -3.0,
+   "z": -47.2,
+   "floor": 1,
+   "facing": "s",
+   "base": 1.2
   }
  ],
  "containers": [],
@@ -2511,9 +2842,180 @@
     "z": -11.2,
     "yaw": 0.4
    }
-  ]
+  ],
+  "range": {
+   "space": "range",
+   "door": "dW2",
+   "matron": {
+    "x": 0,
+    "z": -29.8
+   },
+   "block": {
+    "id": "matronDoor",
+    "minX": -2,
+    "maxX": 2,
+    "minZ": -30.8,
+    "maxZ": -28.6
+   },
+   "targets": [
+    {
+     "id": "rt1",
+     "x": -10.5,
+     "z": -33,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt2",
+     "x": -6.5,
+     "z": -33,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt3",
+     "x": -8.5,
+     "z": -36,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt4",
+     "x": -4.5,
+     "z": -36,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt5",
+     "x": -10.5,
+     "z": -39.5,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt6",
+     "x": -6.5,
+     "z": -39.5,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt7",
+     "x": -8.5,
+     "z": -43,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt8",
+     "x": -4.5,
+     "z": -43,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt9",
+     "x": -10.5,
+     "z": -45.8,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt10",
+     "x": -7.5,
+     "z": -45.8,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    },
+    {
+     "id": "rt11",
+     "x": -4.5,
+     "z": -45.8,
+     "w": 0.6,
+     "h": 0.9,
+     "y": 1.3
+    }
+   ],
+   "barrier": {
+    "id": "rangeBarrier",
+    "minX": -13,
+    "maxX": -2,
+    "minZ": -29.95,
+    "maxZ": -28.85,
+    "top": 4
+   },
+   "racks": [
+    {
+     "id": "rr1",
+     "x": -10.4,
+     "z": -22.275,
+     "w": 1.2,
+     "d": 0.15,
+     "h": 1.85,
+     "facing": "n",
+     "weapons": [
+      "simplePistol",
+      "whisper",
+      "p9"
+     ]
+    },
+    {
+     "id": "rr2",
+     "x": -8.4,
+     "z": -22.275,
+     "w": 1.2,
+     "d": 0.15,
+     "h": 1.85,
+     "facing": "n",
+     "weapons": [
+      "bullpup",
+      "smg",
+      "carbine"
+     ]
+    },
+    {
+     "id": "rr3",
+     "x": -6.4,
+     "z": -22.275,
+     "w": 1.2,
+     "d": 0.15,
+     "h": 1.85,
+     "facing": "n",
+     "weapons": [
+      "torch",
+      "rifle",
+      "carbineQ"
+     ]
+    },
+    {
+     "id": "rr4",
+     "x": -4.4,
+     "z": -22.275,
+     "w": 1.2,
+     "d": 0.15,
+     "h": 1.85,
+     "facing": "n",
+     "weapons": [
+      "muncher",
+      "bulkhead",
+      "pocketShotgun"
+     ]
+    }
+   ]
+  }
  },
- "notes": "Walkable HUB (hub-walk-plan.md). Written once by sketches/hub/build-hub.py on 2026-11-22; edit this file (or in BluuPrints) from now on. verticality pass 2026-11-23 (sketches/hub/verticality-pass.js; before-copy sketches/hub/hub-ship-before-verticality.json). porthole pass 2026-11-23 (sketches/hub/porthole-pass.js; before-copy sketches/hub/hub-ship-before-porthole.json). lamps and bank pass 2026-11-23 (sketches/hub/lamps-bank-pass.js; before-copy sketches/hub/hub-ship-before-lamps-bank.json). ship look pass 2026-11-23 (sketches/hub/ship-look-pass.js; before-copy sketches/hub/hub-ship-before-look.json). hall rework pass 2026-11-23 (sketches/hub/hall-rework-pass.js; before-copy sketches/hub/hub-ship-before-hall-rework.json). hall widen pass 2026-11-23 (sketches/hub/hall-widen-pass.js; before-copy sketches/hub/hub-ship-before-hall-widen.json). cell window pass 2026-11-23 (sketches/hub/cell-window-pass.js; before-copy sketches/hub/hub-ship-before-cell-window.json).",
+ "notes": "Walkable HUB (hub-walk-plan.md). Written once by sketches/hub/build-hub.py on 2026-11-22; edit this file (or in BluuPrints) from now on. verticality pass 2026-11-23 (sketches/hub/verticality-pass.js; before-copy sketches/hub/hub-ship-before-verticality.json). porthole pass 2026-11-23 (sketches/hub/porthole-pass.js; before-copy sketches/hub/hub-ship-before-porthole.json). lamps and bank pass 2026-11-23 (sketches/hub/lamps-bank-pass.js; before-copy sketches/hub/hub-ship-before-lamps-bank.json). ship look pass 2026-11-23 (sketches/hub/ship-look-pass.js; before-copy sketches/hub/hub-ship-before-look.json). hall rework pass 2026-11-23 (sketches/hub/hall-rework-pass.js; before-copy sketches/hub/hub-ship-before-hall-rework.json). hall widen pass 2026-11-23 (sketches/hub/hall-widen-pass.js; before-copy sketches/hub/hub-ship-before-hall-widen.json). cell window pass 2026-11-23 (sketches/hub/cell-window-pass.js; before-copy sketches/hub/hub-ship-before-cell-window.json). range pass 2026-11-28 (sketches/hub/range-pass.py; before-copy sketches/hub/hub-ship-before-range.json). range pass 2 2026-11-28 (sketches/hub/range-pass-2.py; before-copy sketches/hub/hub-ship-before-range-2.json). range pass 3 2026-11-28 (sketches/hub/range-pass-3.py; before-copy sketches/hub/hub-ship-before-range-3.json).",
  "portholes": [
   {
    "id": "phNook",
@@ -2715,6 +3217,60 @@
    "z": -15.4,
    "h": 1.3,
    "prop": "hr-lamp2"
+  },
+  {
+   "id": "lpRangeFire",
+   "floor": 1,
+   "kind": "wall",
+   "x": -13,
+   "z": -25.6,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpRangeTargetsW",
+   "floor": 1,
+   "kind": "wall",
+   "x": -13,
+   "z": -33.5,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpRangeTargetsE",
+   "floor": 1,
+   "kind": "wall",
+   "x": -2,
+   "z": -34.5,
+   "facing": "w",
+   "h": 2.3
+  },
+  {
+   "id": "lpRangeFarW",
+   "floor": 1,
+   "kind": "wall",
+   "x": -13,
+   "z": -42.5,
+   "facing": "e",
+   "h": 2.3
+  },
+  {
+   "id": "lpRangeBack",
+   "floor": 1,
+   "kind": "wall",
+   "x": -6.5,
+   "z": -48,
+   "facing": "s",
+   "h": 2.3
+  },
+  {
+   "id": "lpRangeRacks",
+   "floor": 1,
+   "kind": "wall",
+   "x": -7.4,
+   "z": -22,
+   "facing": "n",
+   "h": 2.4
   }
  ],
  "barWindows": [

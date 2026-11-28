@@ -785,7 +785,9 @@ var Astropods = (function () {
     var tr = C.turnRate * p.speedMul;
     p.heading += clamp(err, -tr * dt, tr * dt);
     var sp = speed * clamp(Math.cos(err), 0.15, 1), step = Math.min(sp * dt, dist);
-    setUV(p, c[0] + Math.sin(p.heading) * step, c[1] + Math.cos(p.heading) * step);
+    var nu = c[0] + Math.sin(p.heading) * step, nv = c[1] + Math.cos(p.heading) * step;
+    if (p.surf === 'floor' && deepWater(nu, nv) && !deepWater(p.x, p.z)) { p.moving = 0; return dist; } // 2026-11-27 (R1686): never into deep water
+    setUV(p, nu, nv);
     p.moving = speed;
     return dist - step;
   }
@@ -891,6 +893,7 @@ var Astropods = (function () {
     }
   }
 
+  function deepWater(x, z) { var H = LEVEL.hazards; return !!(H && H.length && typeof SwimRules !== 'undefined' && SwimRules.deepFloor(H, x, z)); } // 2026-11-27 (R1686)
   function randomPointIn(spaceId, cx, cz, radius) {
     var s = spaceById[spaceId], m = 1.2;
     if (!s) return { x: cx || 0, z: cz || 0 }; // a body outside every space (a debug spawn): stay put instead of throwing every frame
@@ -900,7 +903,12 @@ var Astropods = (function () {
     }
     var x0 = s.x0 + m, x1 = s.x1 - m, z0 = s.z0 + m, z1 = s.z1 - m;
     if (radius) { x0 = Math.max(x0, cx - radius); x1 = Math.min(x1, cx + radius); z0 = Math.max(z0, cz - radius); z1 = Math.min(z1, cz + radius); }
-    return { x: x0 + Math.random() * Math.max(0, x1 - x0), z: z0 + Math.random() * Math.max(0, z1 - z0) };
+    var pt = null;
+    for (var t = 0; t < 12; t++) { // 2026-11-27 (Depot stairwells): not over a hole in the floor (a stairwell's fills most of its room)
+      pt = { x: x0 + Math.random() * Math.max(0, x1 - x0), z: z0 + Math.random() * Math.max(0, z1 - z0) };
+      if (!ShaftRules.inHole(LEVEL.shafts, pt.x, pt.z, 0.5) && !deepWater(pt.x, pt.z)) break; // 2026-11-27: nor on deep water (R1686)
+    }
+    return pt;
   }
 
   // A wander target in its space on the floor, a wall or the ceiling (CONFIG.astropods.surfaces.wander weights)

@@ -217,6 +217,38 @@ var CONFIG = {
     eyeDip: 0.25             // m the eye sinks mid pull-up, the body bent over the edge [CLAUDE]
     // Noise: heard like a landing (CONFIG.noise.jumpLand) [CLAUDE: decisions 2026-11-17]; the shaft's 12 m (R622) comes in F3.
   },
+  // Swimming (2026-11-27, Depot; swim-build-plan.md, R1680 to R1689 on defaults). A flooded space with a Water depth in BluuPrints
+  // (`water`, m over its floor) is deep water where that depth is at least minDepth over the ground under you: you swim on the
+  // surface (no diving, R1681 A), weapon put away and no items (R1683 A, R1685), breaststroke at swim pace, front crawl on Sprint
+  // (R1684 A), climb out onto a landing or raft by the ledge grab (R1680). Pirates and Astropods never go into it (R1686); no Leeches (R1687).
+  swim: {
+    on: true,
+    minDepth: 1.4,           // m of water over the ground under you to swim (chest height on the 1.8 m body) [CLAUDE]
+    eyeAbove: 0.22,          // m: your eyes ride this far over the surface [CLAUDE]
+    speed: 1.8,              // m/s breaststroke [FIXED: R1682]
+    sprintSpeed: 2.8,        // m/s front crawl on Sprint, paid in stamina [FIXED: R1682]; an empty bar falls back to speed
+    sprintDrain: 14,         // stamina per second while crawling (sprinting on foot is CONFIG.stamina.sprintPerSec 12) [CLAUDE]
+    backMul: 0.6,            // backward and sideways strokes are this share of the speed [CLAUDE]
+    accel: 2.2,              // how quickly you reach stroke speed (water is slow to start and stop; on foot it is CONFIG.player.acceleration) [CLAUDE]
+    surge: 0.35,             // share of the speed that rises and falls with each stroke (the push of the pull, the glide after) [CLAUDE]
+    spring: 18, damp: 6,     // the surface's hold on you after a fall in: how hard it pulls you to the float line, how quickly the bob dies [CLAUDE]
+    sinkMax: 1.2,            // m: the deepest a fall in takes you under the float line (no diving) [CLAUDE]
+    stroke: { breast: 1.25, crawl: 0.7 }, // s per stroke (crawl: per arm) [CLAUDE]
+    climb: { reachAbove: 0.85, time: 1.1, eyeDip: 0.35 }, // climbing out: an edge up to reachAbove m over the surface; the pull-up's time and dip [CLAUDE]
+    noise: { stroke: 6, crawl: 12, splashIn: 14 }, // m heard: a breaststroke, a crawl stroke, falling in [CLAUDE, like the wading step 7 m]
+    sound: { stroke: 0.55, crawl: 0.95, splashIn: 1.3 }, // volume of the splash recordings (Sfx.swim) [CLAUDE: Laurent picks by ear]
+    // First-person stroke (anim/swim-anim.js): two gloved forearms (models/hands.js) on the camera, hand positions in camera space (m,
+    // x right, y up, z forward is -z). Breaststroke: together in front, push out, sweep wide and back, tuck under, glide. Crawl: one arm
+    // reaches high in front while the other pulls down and out of view. View: bob, pitch and roll per stroke [CLAUDE]
+    anim: {
+      breast: { glide: [0.05, -0.15, -0.62], sweep: [0.33, -0.2, -0.44], tuck: [0.12, -0.27, -0.22], start: [0.08, -0.17, -0.32], bob: 0.06, pitch: 0.035 }, // the hands skim the surface (-0.22 here); the tuck dips under it
+      crawl: { reach: [0.18, -0.02, -0.68], pull: [0.14, -0.5, -0.12], over: [0.32, 0.0, -0.38], bob: 0.04, roll: 0.07 },
+      idle: { pos: [0.17, -0.2, -0.42], tread: 0.05, bob: 0.025, period: 2.2 }, // treading water: hands slowly sculling in front
+      blend: 6,              // how fast the arms come in and go out (1/s)
+      scale: 1.0,            // forearm size
+      waterY: -0.2           // camera-space height of the surface (eyeAbove under the eye): under it the hands sit in the murk
+    }
+  },
   // Fall damage (brief v1.67, R627): none up to `safe` m, then a straight line through refBars bars at ref m, rising past it.
   // The drop is measured from the highest point of the fall (a jump's peak counts) to where you land; a ledge grab ends a fall.
   fall: {
@@ -1012,6 +1044,23 @@ var CONFIG = {
              soleY: -0.36, feetX: 0.2, feetZ: 0.56, elbow: [0.16, 0.2, 0.27], wrist: [0.05, 0.17, 0.46], hand: [0.9, 0, -0.5] }
     },
     plate: { width: 0.9, above: 0.22 },                        // m: the name plate over each trader, in the trader's credit colour
+    // 2026-11-28 (Laurent): the Shooting Range, the west room behind the Matron (map hub.range, sketches/hub/range-pass.py; rules
+    // rules/range.js, drawn by hub-walk.js, run by game.js rangeStep). Opens when the Firearm Specialist quest (id weaponSpecialist) is
+    // done: a pop-up says so, the Matron stands back behind its door, the door stays open. Inside, the gun comes up; reloads take
+    // nothing from the inventory (the magazines are put back as they were when you walk out); pointing out of the doorway holds the
+    // gun low and stops the trigger (no trader can be aimed at), and an unseen box across the doorway stops every round.
+    range: {
+      on: true,
+      quest: 'weaponSpecialist',
+      inStep: 0.6,       // m past the door line before the gun comes up [CLAUDE]
+      aimMargin: 0.5,    // m the aim box spreads past the doorway each way (shotgun spread, the gun's offset) [CLAUDE]
+      pool: 999,         // spare rounds the gun sees in the range, every frame (never taken from the inventory) [CLAUDE]
+      board: { colour: 0x8a8d90, ring: 0x2a2c2e, stand: 0x3a3d40, depth: 0.04, legW: 0.05 }, // placeholder grey boards (Laurent: "Placeholder boards") [CLAUDE]
+      holes: { max: 240, r: 0.012, colour: 0x0c0c0c }, // bullet holes on the boards, oldest reused past max [CLAUDE]
+      // the pop-up when the quest is handed in [CLAUDE words]
+      pop: { head: 'SHOOTING RANGE OPEN', name: 'THE SHOOTING RANGE IS OPEN',
+             lines: ['In the Stern Corridor, behind the Matron.', 'Your weapon comes up as you walk in.', 'Ammo used in the range is free: nothing is taken from your inventory.'] }
+    },
     // 2026-11-23 (Laurent R1386: "a window seat, with an actual window porthole the player can see through"): the nook's porthole
     // (world.js) and what you see through it (hub-walk.js space): stars on a far sphere round the ship, and the ice planet Bastion
     // (the system's planet, CONFIG.hub.spaceMap) off the starboard side [CLAUDE: the view, the planet's look and every number].
@@ -1061,7 +1110,7 @@ var CONFIG = {
         { id: 'ring',        name: 'Ring Station',  file: 'ring-station', x: -82, z: 48,  y: 9, model: 'ring', lock: ['hub.soilJarGiven', 'accepted:rogueSignal'] }, // 2026-11-27 (Laurent, Rogue Signal): also opens when that quest is accepted; 2026-11-26 (Laurent, R1569, R1570): opens when the Old Man is given a Jar of Soil (his giftItems); was quest:TODO_QUEST_RING_STATION       // R1204: far out, set apart from the rest
         { id: 'prison',      name: 'Prison',        file: null,           x: 22,  z: -30, y: 6 },
         { id: 'grand',       name: 'Grand Station', file: null,           x: 14,  z: 32,  y: 8 },
-        { id: 'battlecruiser', name: 'Battlecruiser', file: null,         x: 34,  z: -6,  y: 10 }
+        { id: 'flagship',      name: 'Flagship',      file: null,         x: 34,  z: -6,  y: 10 } // 2026-11-27 (Laurent, R1590): was Battlecruiser
       ],
       planet: { name: 'Bastion', r: 7 },            // R1204 (Laurent): the ice planet everything happens round
       moon: { r: 2.2, orbit: 15, turn: 0.05 },      // its one small moon (no name given); turn = radians a second
@@ -3476,6 +3525,13 @@ var CONFIG = {
         surface: 0x2a261e, surfaceOpacity: 0.85, specular: 0x8a8a7a, shininess: 70, // dirty brown-grey with a wet sheen (0x4a4436 read as sand in the flashlight)
         murk: 0x2c2820         // the solid murk at seeDepth under the surface
       },
+      // Deep water (swum in; today only Depot's Floor 2 pool and its flooded rooms), 2026-11-27, Laurent: "Make the water in 2nd floor of
+      // depot dark grey, with the more opaque colour below the surface being black. player can't see very far underwater" [FIXED: dark grey,
+      // black under; CLAUDE: the shades]. Under the water: CONFIG.whipfins.under.
+      deepLook: {
+        surface: 0x2b2c2d, surfaceOpacity: 0.82, specular: 0x7a7c7e, shininess: 70, // dark grey with a wet sheen
+        murk: 0x030303         // black
+      },
       // Floating trash (2026-11-20, Laurent: "Add trash floating in shallow water when set in administration or residential
       // sectors"). Built by water-fx.js, placed by rules/water-fx.js. Look only: it blocks nothing, hides nothing, is never
       // picked up. Which Sectors [FIXED: Laurent]; the kinds, colours and numbers below are CLAUDE placeholders (no wood).
@@ -3791,7 +3847,7 @@ var CONFIG = {
     // Manglers M4 (2026-11-22): where and how often the Mangler cues play in the game (the takes are in foley mBuzz ... mBlast) [CLAUDE]
     mangler: {
       buzzEvery: 0.38,       // s between buzz stretches (each 0.5 s long, so they overlap into one sound); placed where it is each time
-      buzzRange: 20,         // m: the buzz carries 20 m (R1235); through a closed door, muffled (the R280 muffle)
+      buzzRange: 40,         // m: the buzz carries 40 m (Laurent 2026-11-28, was 20, R1235); through a closed door, muffled (the R280 muffle)
       stepRange: 16,         // m: its footfalls, as far as an Astropod's legs (CONFIG.astropods.skitterSoundRange)
       stepGap: [0.12, 0.55], // s between footfalls (x 1 at walking pace, shorter when it rushes): uneven, tripping over itself
       screechRange: 30,      // m
@@ -4219,6 +4275,11 @@ var CONFIG = {
       bite: { count: 2, spread: 0.3, bunch: 1, vol: 0.45, fall: 0.4, rate: [0.9, 1.3], skip: [0.05, 0.3], len: [0.2, 0.4], fade: 0.12, hp: 150, lp: 12000, drive: 0 },
       wade: { count: 1, spread: 0, bunch: 1, vol: 0.55, fall: 0, rate: [0.95, 1.35], skip: [0.05, 0.3], len: [0.25, 0.4], fade: 0.15, hp: 150, lp: 10000, drive: 0 },
       sprint: { count: 4, spread: 0.22, bunch: 1.2, vol: 0.5, fall: 0.5, rate: [0.85, 1.2], skip: [0, 0.2], len: [0.3, 0.5], fade: 0.15, hp: 100, lp: 12000, drive: 0 },
+      // 2026-11-27 (Depot swimming) [CLAUDE, Laurent tunes by ear]: swim = one breaststroke (a slow double swish), crawl = one arm's
+      // stroke (quicker, brighter), splashIn = falling into deep water (a big burst; scaled by how hard you hit it)
+      swim: { count: 2, spread: 0.35, bunch: 1.2, vol: 0.5, fall: 0.4, rate: [0.8, 1.1], skip: [0.05, 0.3], len: [0.35, 0.6], fade: 0.2, hp: 120, lp: 9000, drive: 0 },
+      crawl: { count: 2, spread: 0.18, bunch: 1.2, vol: 0.55, fall: 0.35, rate: [0.9, 1.25], skip: [0, 0.2], len: [0.25, 0.45], fade: 0.15, hp: 130, lp: 11000, drive: 0 },
+      splashIn: { count: 8, spread: 0.7, bunch: 1.4, vol: 0.8, fall: 0.7, rate: [0.7, 1.0], skip: [0, 0.2], len: [0.4, 0.8], fade: 0.25, hp: 60, lp: 12000, drive: 0 },
       die: { count: 10, spread: 1.1, bunch: 1.3, vol: 0.7, fall: 0.75, rate: [0.75, 1.1], skip: [0, 0.25], len: [0.4, 0.8], fade: 0.25, hp: 60, lp: 12000, drive: 0 } }, // thrashing, weaker and weaker
     sampleHits: {
       on: true,
@@ -6614,10 +6675,32 @@ var CONFIG = {
       stride: { min: 0.22, perMs: 0.07, max: 0.5 }, // m half a stride: min + perMs x speed (m/s), at most max
       lift: 0.11,            // m a swinging foot rises
       turn: 0.18,            // m of stepping per radian turned on the spot (the feet shuffle round)
-      crouch: 0.36,          // m the hips drop fully crouched (the knees bend forward)
+      crouch: 0.44,          // m the hips drop fully crouched (the knees bend forward). 2026-11-27: was 0.36, deeper with the torso
+      crouchBack: 0.22,      // m the hips move back fully crouched (2026-11-27, the torso leans forward over them; the feet stay put)
       air: { lift: 0.12, fwd: 0.06 }, // feet tucked while off the floor
       blend: 8,              // 1/s: how fast the stride starts and settles
-      leeched: 0             // a leg a Leech holds stays planted where it wraps (it drags)
+      leeched: 0,            // a leg a Leech holds stays planted where it wraps (it drags)
+      // 2026-11-27 (Laurent: "make looking down show a torso, not floating waist"): the torso above the hips, in the sleeve
+      // colour, up to the chest (shoulders and arms are the viewmodel's). Its top is kept neck m under the eye: crouching bends
+      // it forward up to maxBend, then shortens it; leaning rolls it toward the eye. [CLAUDE: every number]
+      torso: {
+        on: true,
+        len: 0.36,           // m waist to the top of the chest, standing
+        z: -0.04,            // m the spine sits behind the hips' middle (the chest well behind the eye)
+        width: 0.36, depth: 0.22, // m
+        neck: 0.27,          // m the top of the chest stays under the eye
+        maxBend: 0.8,        // rad it leans forward fully crouched
+        leanShare: 0.6, maxRoll: 0.45, // a lean rolls it this share of the way toward the eye, at most maxRoll rad
+        squash: [0.75, 1.1], // it stretches or shortens within these to keep the chest under the eye
+        jacket: null         // colour; null = the trouser / sleeve colour
+      }
+    },
+    // 2026-11-27 (Laurent: yes to a torso on the seated legs too): the standing torso (stand.torso) on the seated legs [CLAUDE: every number]
+    seatTorso: {
+      on: true,
+      waist: 0.07,           // m the waist sits over the seat top
+      z: -0.06,              // m the waist from the hips' spot (behind, toward the seat back)
+      lean: 0.25             // rad the torso leans back
     },
     colours: {
       trouser: 0x4a4d48,     // the sleeve colour
@@ -8296,10 +8379,358 @@ CONFIG.keycards = {
       options: ['rugged:A', 'rugged:B', 'rugged:C', 'flat:A', 'flat:B'], // loop 1 (2026-11-22): rugged B, C and flat B added
       keys: [],
       spare: [{ colour: 'Safety Orange', hex: '#f06c00' }, { colour: 'Warden Blue', hex: '#1d4f91' }, { colour: 'Cell Grey', hex: '#7d8288' }, { colour: 'Alarm Red', hex: '#b5121b' }, { colour: 'Mustard', hex: '#c99a06' }, { colour: 'Olive', hex: '#6b7a2a' }] },
-    battlecruiser: { name: 'Battlecruiser', maps: ['battlecruiser'], prefixes: ['battlecruiser-'], logo: null, family: 'sd', look: 'A', picked: true, // R1274 (Laurent 2026-11-22): the SD-card frame
+    flagship: { name: 'Flagship', maps: ['flagship'], prefixes: ['flagship-'], // 2026-11-27 (R1590): was battlecruiser
+                 logo: null, family: 'sd', look: 'A', picked: true, // R1274 (Laurent 2026-11-22): the SD-card frame
       options: ['sd:A', 'tether:A'],
       keys: [],
       spare: [{ colour: 'Command Red', hex: '#c8102e' }, { colour: 'Navy', hex: '#14284b' }, { colour: 'Gunmetal', hex: '#5a6470' }, { colour: 'Brass', hex: '#b08d3c' }, { colour: 'Signal Green', hex: '#3f9e4d' }, { colour: 'Ice White', hex: '#dfe7ee' }] }
   },
   noSet: '#8a8f94' // a key on a map with no set (the cycle 1 ship, other test maps): the old plain card
 };
+
+// Gargantuan Larva (Depot Floor 1), brief section 4 "Gargantuan Larva" (v3.72, R1704 to R1710). Model: models/gargantuan-model.js,
+// viewer: tools/gargantuan-viewer.html. Coordinates are the deck's: x east, z south, y up from the deck floor (map Floor 1 sunk 14 m).
+CONFIG.gargantuan = {
+  look: 'B',                      // B Plated [FIXED: Laurent 2026-11-27, R1711] (A Ringed, C Petal hood kept in the viewer)
+  radius: 6,                      // m, body 12 m thick [FIXED: R1704, his sketch]
+  belly: 0.78,                    // lying parts: underside flattened to this (the body rests on the deck) [CLAUDE]
+  tailTip: 0.12, tailLen: 0.12,   // tail tip radius (x radius) and the share of the body over which it tapers [CLAUDE]
+  neck: 0.86,                     // neck radius (x radius) just behind the hood [CLAUDE]
+  sides: 28,                      // ring sides (seam on the underside) [CLAUDE]
+  // Centre line, tail to head, after his sketch and the stand-in boxes. The head is coiled in low, tucked against the west coil
+  // with the head level (R1713, "neutral") and turned north toward the bridge, clear of its own coils (R1714), never above the walkways (14 m) [FIXED: Laurent 2026-11-27, R1712; replaces the raised head of R1704].
+  path: [[5.5, 1.4, 82], [6, 4.2, 73], [8, 4.7, 63], [15, 4.7, 55.5], [25, 4.7, 52.5], [33, 4.7, 57], [35, 4.7, 66],
+         [40, 4.7, 74], [49, 4.7, 76], [51.5, 4.7, 67], [50, 4.7, 58], [46, 5.4, 50], [42.5, 6.9, 44.5], [40.5, 6.9, 38]],
+  looks: {
+    A: { name: 'Ringed', ridge: 'groove', ridgeLen: 1.1, ridgeDepth: 0.055, ringsPerRidge: 4,
+         hood: { r: 9.5, len: 4.2, shape: 'heart', amt: 0.2 }, mouth: 3.4,
+         teeth: [{ n: 24, at: 1.2, len: 1.95 }, { n: 20, at: -0.4, len: 1.65 }, { n: 16, at: -2.2, len: 1.35 }] },
+    B: { name: 'Plated', ridge: 'plate', ridgeLen: 2.0, ridgeDepth: 0.07, ringsPerRidge: 5,
+         hood: { r: 9, len: 3.6, shape: 'round', amt: 0.05, squash: 0.66 }, mouth: 3.6, // squash: hood 9 m wide but about 6.6 m high, so it clears the deck and stays under the walkways (R1715)
+         teeth: [{ n: 30, at: 1.3, len: 1.35 }, { n: 26, at: 0.2, len: 1.2 }, { n: 22, at: -1.0, len: 1.05 }, { n: 18, at: -2.3, len: 0.9 }, { n: 14, at: -3.6, len: 0.75 }] },
+    C: { name: 'Petal hood', ridge: 'hose', ridgeLen: 1.5, ridgeDepth: 0.075, ringsPerRidge: 4,
+         hood: { r: 9, len: 4.8, shape: 'petal', amt: 0.24, petals: 5 }, mouth: 3.2,
+         teeth: [{ n: 18, at: 1.0, len: 2.4 }, { n: 15, at: -1.0, len: 1.95 }, { n: 12, at: -3.0, len: 1.5 }] }
+  },
+  colours: { skin: 0xa3adb5, groove: 0x56606a, hoodInner: 0x7a6672, throat: 0x1a1418, teeth: 0xd9d2c2, glow: 0x9a6cd8 },
+  finish: { roughness: 0.38, metalness: 0.0, glow: 0 },   // wet sheen [FIXED: R1708]; glow = throat emissive strength, 0: no glow [FIXED: Laurent 2026-11-27, R1790, "Remove the glow from inside the Larva's mouth"; was 1.6, R1707]
+  breath: { period: [6, 8], amp: 0.28, wave: 2.5 },       // s per breath (each breath picks in the range), m swell, waves along the body [FIXED: R1705]
+  sway: { period: 11, yaw: 0.06, nod: 0.03, from: 0.82 }, // head sway: s, rad, rad; from = share of the body where it starts [FIXED: R1705]
+  // ---- In the game (2026-11-27, Laurent: "Yes, put it in") ----
+  // A map puts it in with rules.gargantuan = { floor, space } (Depot: Floor 1, the sunk 'deck'); the model sits at the space's
+  // north-west corner on its floor. The 36 stand-in boxes were taken out of depot.json (before-copy levels/maps/archive/depot-before-gargantuan.json).
+  deck: { w: 60, d: 85 },         // m, the deck the path is drawn on (rasterised for collision)
+  collision: { cell: 2, step: 1, min: 1 }, // raised-floor boxes under the skin: cell size, tops rounded down to step, none under min m [CLAUDE]
+  puff: { colour: 0x8e98a2, count: 7, size: [0.25, 0.5], speed: 0.9, life: [0.5, 0.9], alpha: 0.55, hitVol: 0.45 }, // R1709: a dull skin-coloured puff, no blood, no sparks; the muffled body-hit sound at this volume [CLAUDE]
+  sound: { range: 95, vol: 0.5, rumble: { lp: 70, vol: 0.55, wobble: 0.12, wobbleHz: 0.09 },  // R1710: heard on its floor only, falls off over range m from the nearest part of the body
+           breath: { bp: 260, q: 0.7, vol: 0.9, grit: 3.5 } },                                 // breath: band of noise following the swell (in on the swell, out as it settles), grit = saturator drive [CLAUDE]
+  // ---- The deck's light (brief v3.73, R1784 to R1788): shown in the viewer first, three looks; numbers [CLAUDE] ----
+  // fog: on the Larva deck only, pushed back from the game's 15 m (R356) so the coil reads from the bridge and the landing [FIXED: R1784]
+  // floods: about 4 cold-blue floodlights high on the deck walls aimed at the coil, no shadows [FIXED: R1785]; each { at: [x, y, z] where
+  // it hangs, aim: [x, y, z] what it points at (deck coordinates), angle (rad, half), intensity, range m }. The walkways keep the usual lamps (R1786).
+  lighting: {
+    pick: 'B',                    // B Deep blue pools [FIXED: Laurent 2026-11-27, R1789]
+    // R1791 (Laurent 2026-11-27): "Make the light in the Floor 1 of depot only from the lights on the bridge and walkway, the larva is mostly
+    // in the dark unless player uses its flashlight or other light sources to see": no floodlights in the game (the looks stay for the viewer);
+    // the deck is lit by lamps on its railings (map rule railLamps, rules/lights.js)
+    floods: false,
+    fog: { colour: 0x040506, near: 15, far: 75 }, // linear: half-faded at 45 m, black past 75 m (a 3 to 45 m fog was already 64% black at the bridge's 30 m)
+    looks: {
+      A: { name: 'Moonlight', colour: 0xa8c4ff, penumbra: 0.5, floods: [
+        { at: [0.6, 24, 48], aim: [24, 4, 58], angle: 0.5, intensity: 8, range: 60 },
+        { at: [59.4, 24, 42], aim: [43, 6, 50], angle: 0.5, intensity: 8, range: 60 },
+        { at: [0.6, 24, 70], aim: [22, 4, 64], angle: 0.5, intensity: 7.5, range: 60 },
+        { at: [59.4, 24, 74], aim: [44, 4, 72], angle: 0.5, intensity: 7.5, range: 60 }] },
+      B: { name: 'Deep blue pools', colour: 0x4f7fe8, penumbra: 0.25, floods: [
+        { at: [0.6, 25, 48], aim: [26, 4, 56], angle: 0.32, intensity: 13.75, range: 60 },
+        { at: [59.4, 25, 40], aim: [41, 7, 42], angle: 0.32, intensity: 13.75, range: 60 },
+        { at: [0.6, 25, 72], aim: [12, 4, 66], angle: 0.32, intensity: 12.5, range: 60 },
+        { at: [59.4, 25, 76], aim: [48, 4, 68], angle: 0.32, intensity: 12.5, range: 60 }] },
+      C: { name: 'From above', colour: 0x90b0f0, penumbra: 0.4, floods: [
+        { at: [40, 26.6, 24], aim: [40.5, 7, 40], angle: 0.42, intensity: 10.5, range: 45 },
+        { at: [20, 26.6, 46], aim: [20, 4, 57], angle: 0.42, intensity: 10, range: 45 },
+        { at: [50, 26.6, 56], aim: [50, 4, 64], angle: 0.42, intensity: 10, range: 45 },
+        { at: [32, 26.6, 80], aim: [36, 4, 70], angle: 0.42, intensity: 10, range: 45 }] }
+    },
+    walkLamp: { colour: 0xfff0dc, intensity: 1.3, distance: 5.5, height: 2.3, every: 12 } // R1786: the game's usual wall lamp (CONFIG.look lamps wall), along the gallery and walkways in the viewer
+  }
+};
+
+// Rain indoors (rain.js; brief v3.73, R1787: Depot Floor 1, from the ceiling under the pool's basin). Numbers [CLAUDE].
+CONFIG.rain = {
+  drops: 2400,                  // streaks at once over the room
+  speed: [8, 11],               // m/s falling
+  len: [0.45, 0.9],             // m, streak length
+  drift: 0.25,                  // m/s sideways, at most
+  colour: 0xb8cce0,             // the water's colour where it is lit
+  base: 0.06,                   // brightness of a streak out of every beam (near black: it shows in the lights)
+  lit: 0.9,                     // brightness a floodlight's beam adds
+  splash: { chance: 0.5, pool: 600, life: 0.16, size: 0.09, bright: 1.4, near: 40 }, // a dot where a drop lands (within near m of you, Manhattan)
+  // R1787 the rain's hiss (Sfx.rain): all noise, no tones (R309). level 1 in the rained-on space, side (share) in the other rooms of
+  // that floor, off elsewhere. hiss = high band (the rain in the air), patter = a lower band with a fast noise flutter (drops landing)
+  sound: { vol: 0.32, side: 0.3, fade: 0.8, hiss: { hp: 2200, lp: 7500 }, patter: { bp: 900, q: 0.8, vol: 0.7, flutter: 0.5, flutterRate: 9 }, grit: 2.2 }
+};
+
+// ---- Whipfin Shrimp (2026-11-27, Depot; whipfin-build-plan.md, Laurent R1690 to R1703, R1780 to R1783). Deep water only: idle deep
+// and unseen, an eye up over the surface every 100 to 140 s, spots you 1 s after you are in its water, drags you to the bottom; only
+// melee works in the water (no gun at all, R1697, R1700); two or more on you fade the screen to black in 2 s and kill you.
+// Rules: rules/whipfin.js (WhipfinRules). Game: whipfins.js. Model: models/whipfin-model.js. Motion: anim/whipfin-anim.js. ----
+CONFIG.whipfins = {
+  on: true,
+  length: 2.5,              // m nose to tail fan [FIXED: R1691]
+  hp: 60,                   // three Shiv stabs [FIXED: R1698]; no armour [CLAUDE]
+  look: 'L',                // L Tailed crab (Laurent 2026-11-27: "L, brown", R1800): crab shell with pits, K's jaws, pincer grabbers, one smooth tail; D to K and M stay in the viewer to compare
+  spawn: { bigArea: 1000, big: 3, small: 1 }, // per deep water space at the run's start: 3 in a pool of bigArea m2 or more, else 1; never put back [FIXED: R1692; CLAUDE: the area line]
+  idle: {
+    under: 3.5,             // m: the shallowest it idles under the surface (unseen in the murk) [CLAUDE]
+    floorGap: 0.9,          // m over the floor at the deepest [CLAUDE]
+    speed: 0.5,             // m/s slow wander between idle points [CLAUDE]
+    turn: 1.2,              // rad/s [CLAUDE]
+    arrive: 0.8             // m: near enough an idle point to pick the next (it swims where its head points, so it cannot stop on a dot) [CLAUDE]
+  },
+  peek: {
+    every: [100, 140],      // s between one Whipfin's peeks [FIXED: R1693]
+    first: [15, 140],       // s to its first peek in a run [CLAUDE: so a raid's first minutes can show one]
+    rise: 3.0,              // s up from its idle depth [CLAUDE]
+    up: 0.3,                // s the eye stays over the water: a skim (2026-11-27, Laurent: "only skim the surface before immediately diving back, only exposing the Whipfin for a moment"; was 1.5 s, R1693) [FIXED: a moment; CLAUDE: 0.3 s]
+    dive: 0.6,              // s: "quickly dive back" [FIXED; CLAUDE: the time]
+    eyeOver: 0.1,           // m the top of the eye clears the surface [CLAUDE]
+    roll: 0.6,              // rad it rolls to one side while it peeks, so only one eye is over the water [FIXED: R1693 "one of its eyes"; CLAUDE: the angle]
+    hear: 10,               // m: the bubble at the surface [FIXED: R1693]
+    // the rise swum head up (2026-11-27, Laurent: "a swimming animation for the peek, where it swims more vertically as it ascends"): the
+    // head tips up to risePitch rad in tipUp s, levels out over the last levelAt m under the eye's peek height; the tail swims at anim.snake.hz.rise [CLAUDE]
+    risePitch: 1.2, tipUp: 0.6, levelAt: 1.3,
+    skim: 1.8,              // m/s it glides forward over the top (rounding over, along the surface, easing off as it dives) [CLAUDE]
+    divePitch: 0.8          // rad head down at the middle of the dive (was 0.5) [CLAUDE]
+  },
+  spot: 1.0,                // s after you are in its water [FIXED: R1694]
+  hunt: { speed: 4.0, turn: 5, grab: 1.3, circle: 2.2, openAt: 3.5 }, // m/s [FIXED: R1694]; rad/s; m to grab; m it waits at when 3 hold you already; m from you its jaws start to open, wide at grab [CLAUDE]
+  // Swimming (2026-11-27, Laurent: "its head leads the motion, pointing in the direction of the displacement, and then the body follows"):
+  // it always swims where its head points; the head turns toward where it is going at the turn rates above (pitch too, up to maxPitch rad),
+  // and while the goal is well off its nose it slows to at least slowTurn of its speed [CLAUDE]
+  swim: { maxPitch: 1.25, slowTurn: 0.3 },
+  maxOn: 3,                 // at most on you [FIXED: R1699]
+  drag: 2.0,                // m/s down to the bottom [FIXED: R1695 A]
+  breath: 20,               // s under the water before you drown [FIXED: R1695 A]
+  breathBack: 4,            // s for an empty breath to fill again at the surface [CLAUDE]
+  rise: 1.5,                // m/s you float up once freed [FIXED: R1698]
+  fade: { time: 2.0, back: 0.6 }, // s to black with two or more on you [FIXED: R1699]; s it clears once fewer than two hold you [CLAUDE]
+  // The grab (2026-11-27, Laurent: "reuse its scythe appendages as grabbers, bending horizontally instead of vertically to grab the player
+  // from both sides. if the Whipfin comes at the player from the side instead of below, it immediately pivots to have its underside point
+  // towards the bottom after grabbing the player"; R1792 A: it ends hanging head up, tail down; R1793 A: no face lunge, it grabs from the
+  // way it came). At the grab it shuts its grabbers on your legs over clamp s: from below (coming up at you steeper than `below` rad) it
+  // is already in its hang; from the side it closes level, head at your legs, then swings head up about its head over pivot s. Held, it
+  // hangs head up on the side it came from, grabbers grip m over your feet, out m from you, tilt rad off upright per slot; a second or
+  // third holder keeps at least `apart` rad round you from the others. headAt: the middle of its grip as a share of the length from its
+  // middle. The view: pulled to look down (lookDown rad) while it shuts and pivots; a tug every tug s (tugKick) [CLAUDE]
+  hold: { clamp: 0.3, pivot: 0.35, below: 0.75, apart: 1.6, grip: 0.62, out: 0.15, tilt: [0.38, 0.6, 0.6], spread: 2.1, headAt: 0.3, // K's grip just past its short jaws' tips (J's 0.41, I's 0.39)
+    lookDown: -1.05, tug: 0.75, tugKick: 0.07, floorGap: 1.7 }, // floorGap: you stop this far over the floor (its body hangs under you) [CLAUDE, loop 2]
+  death: { rise: 1.6, bobs: 2, bobTime: 2.0, bobAmp: 0.12, sink: 3.0, sinkSpeed: 0.7 }, // [FIXED: R1702 bobs twice over 2 s, sinks 3 s fading]; m/s, m [CLAUDE]
+  // Surface bubbles (2026-11-27, Laurent: "add little bubbles that appear at the surface of the water over each whipfin every 8 seconds"): every
+  // `every` s each living Whipfin puts count little bubbles on the surface over itself (within spread m), size m across, each swelling in grow s,
+  // sitting life s with a wobble, then popping in pop s; first ones at a random point of its 8 s; look only, silent [FIXED: every 8 s; CLAUDE: the rest]
+  bubbles: { on: true, every: 8, count: [4, 7], spread: 0.35, size: [0.025, 0.06], grow: 0.15, life: [0.7, 1.6], pop: 0.08, stagger: 0.5,
+    colour: 0x9a9fa2, opacity: 0.55, rough: 0.15,
+    // the sound (2026-11-27, Laurent: "Yes, a quiet blub"): blubs a burst, ms between them, s each, volume, heard to range m; each a noise band
+    // from f0 Hz rising up x (Q q) over a low knock (knock share of vol, lowpass knockF Hz); noise only (R309) [FIXED: quiet blub; CLAUDE: numbers]
+    sound: { on: true, blubs: [2, 3], gap: [70, 240], dur: 0.07, vol: 0.14, range: 8, f0: [340, 520], up: 2.3, q: 6, knock: 0.45, knockF: 280 } },
+  director: true,           // a threat while it hunts or holds you, not idle [FIXED: R1703]
+  under: {                  // your view and ears with your eyes under the water [FIXED: R1696; CLAUDE numbers]
+    colour: 0x020202,       // near black (2026-11-27, Laurent: Depot's water black under the surface, "player can't see very far underwater"; was dark blue-green 0x0d2a2c)
+    fogNear: 0.2, fogFar: 4, // m (was 0.3 to 9): a Whipfin on your legs still shows, the pool past it is gone [CLAUDE]
+    tint: 0.45,             // overlay strength (#underwater)
+    lowpass: 500, gain: 0.65 // the ear's muffle under the water (stronger than the EVA Helmet's)
+  },
+  sound: {                  // gritty placeholders from the Leech and splash sets [FIXED: R1703 placeholders; Laurent picks by ear later]
+    peek: 0.45, spot: 0.8, grab: 1.0, drag: 0.6, die: 0.9, range: 16
+  },
+  // Model (models/whipfin-model.js): built 1 m long and scaled to `length`; head toward +z. Armoured, spined, serrated claws, small hard
+  // eyes [FIXED: Laurent 2026-11-27 second round, pictures sketches/depot/whipfin-refs/4 and 5]. Colours [CLAUDE after the pictures: olive and dark red; steel blue, pink and red; near black, bone and orange].
+  model: {
+    looks: { // 2026-11-27 second round (Laurent: "Forget about the big eyes ... should inspire fear and look like it would rip the player to shreds"); A to C retired
+      D: { name: 'D Raptor', body: 0x4a4a2a, belly: 0x6b6640, accent: 0x8a1a14, dark: 0x151510, eye: 0x24231c, eyeTop: 0.074, eyeX: 0.064 },
+      E: { name: 'E Sickle', body: 0x5d7085, belly: 0xc79a98, accent: 0xa01818, dark: 0x1a1418, eye: 0x1a0e0e, eyeGlow: 0x3a0000, eyeTop: 0.073, eyeX: 0.055 },
+      F: { name: 'F Shredder', body: 0x14161c, belly: 0x2a2a30, accent: 0xc8501a, bone: 0xb8a888, eye: 0x220800, eyeGlow: 0xff5a10, eyeTop: 0.069, eyeX: 0.057 },
+      G: { name: 'G Shredder loop 1', body: 0x1f1212, belly: 0x2e2422, accent: 0xa8421a, bone: 0xc8b8a0, boneGlow: 0.06, throat: 0x2a0606, eye: 0x220800, eyeGlow: 0xff5a10, eyeTop: 0.05, eyeX: 0.075 },
+      H: { name: 'H Shredder loop 2', body: 0x4a1612, belly: 0x2c343c, mandible: 0x3a4652, accent: 0x9a2a16, bone: 0xcdbfa6, boneGlow: 0.08, throat: 0x5a0a08, throatGlow: 0.35, eye: 0x220800, eyeGlow: 0xff5a10, eyeTop: 0.045, eyeX: 0.08 },
+      // I (2026-11-27, Laurent: "The whipfin should also be white/beige"): off-white armour over a beige underside, tan fin edges and fan, ivory spines and
+      // grabber blades, pale teeth round the dark red-lit throat [FIXED: white and beige; CLAUDE: the shades]
+      // J (2026-11-27, Laurent, picture of a huge-jawed creature: "It needs a big mouth"): I's colours; jaw: hinge z, length, half width, teeth a side,
+      // tooth length, open [upper lift, lower drop] rad; grab: the grabbers' shoulder, arm and blade lengths, poses; tail plates (shares of the 1 m build) [CLAUDE]
+      // K (2026-11-27, Laurent, picture sketches/depot/whipfin-refs/12: "Remove the eyes and make the face look more like this, while keeping the jaws
+      // shape, but much shorter"): J's colours, body and grabbers; no eyes, so the peek's "eye" point is the crown's side (eyeTop, eyeX, eyeZ: the top of
+      // its head clears the water on the skim); jaw: hinge, length 0.15 (0.375 m, J's 0.7 m), open wider; face: hooked fangs, drool colour, antennae [CLAUDE]
+      // 2026-11-27 (Laurent: "Remove the dorsal spikes and the antenna's. Make the Whipfin black"): black armour, a dark grey underside and blades; the
+      // teeth, fangs and drool stay pale and the mouth red-lit so the bite still reads [FIXED: black, no spines, no antennae; CLAUDE: the shades, pale teeth kept]
+      K: { name: 'K Eyeless', body: 0x121212, belly: 0x1e1e1f, accent: 0x262626, bone: 0xe2d8c0, boneGlow: 0.04, spine: 0x1a1a1a, blade: 0x202022, throat: 0x5a0a08, throatGlow: 0.45, eye: 0x220800, eyeTop: 0.075, eyeX: 0.04, eyeZ: 0.07, matte: 0.92,
+        // 2026-11-27 (Laurent: "flatten the head ... turn its tailfin sideways like a shark's and turn the side fins sideways, turning from the wrist. Make the
+        // black more matte"): skull (half sizes, height over the origin), fins (root, yaw out from straight back, pitch), a shark's tail (lobe lengths, angles,
+        // height, thickness), matte roughness above; eyeTop: the flat skull's side clears the water on the peek [FIXED: flat, shark fins, matte; CLAUDE: numbers]
+        jaw: { hinge: 0.14, len: 0.15, wide: 0.085, teeth: 8, tooth: 0.036, open: [-0.45, 1.15], spines: false,
+          skull: { w: 0.105, h: 0.065, l: 0.12, y: 0.015 },
+          fins: { at: [0.08, -0.035, -0.01], yaw: 0.45, pitch: -0.35, roll: 1.5708 }, // back and down as before, twisted a quarter turn at the root: upright like the tail (Laurent 2026-11-27: "in the same orientation as the tail fin")
+          tailFin: 'shark', shark: { up: 0.2, low: 0.12, upA: 0.75, lowA: 0.65, h: 0.026, w: 0.006 },
+          face: { fang: 0.07, fangX: 0.03, drool: 0xe6dcc8, antennae: false, antSegs: 7, antSeg: 0.085, antUp: 0.6 },
+          grab: { at: [0.1, -0.05, 0.1], arm: 0.17, blade: 0.2, rest: [3.0, -2.75], open: [1.1, -0.5], shut: [0.5, -1.5] },
+          tail: { n: 8, seg: 0.062, w0: 0.074, w1: 0.024, h0: 0.068, h1: 0.024, at: -0.07 },
+          legs: { n: 3, z0: 0.08, dz: -0.03, len: [0.15, 0.13, 0.11], x: [0.035, 0.048, 0.061], y: -0.072, r: 0.01, out: 0.06, curve: 0.12 } } },
+      J: { name: 'J Big jaws', body: 0xddd5c4, belly: 0xc9b896, accent: 0xa48e6c, bone: 0xece2c8, boneGlow: 0.04, spine: 0xcdbb94, blade: 0xbfa97e, throat: 0x5a0a08, throatGlow: 0.45, eye: 0x220800, eyeGlow: 0xff5a10, eyeTop: 0.048, eyeX: 0.07, eyeZ: 0.24,
+        // 2026-11-27 (Laurent: "The big jaws should also be shortened a bit"): jaws 0.28 long (0.7 m, were 0.34, 0.85 m), 9 teeth a side, grabbers a little shorter to shut just past the tips
+        jaw: { hinge: 0.1, len: 0.28, wide: 0.085, teeth: 9, tooth: 0.04, open: [-0.35, 1.0],
+          grab: { at: [0.1, -0.05, 0.12], arm: 0.2, blade: 0.24, rest: [3.0, -2.75], open: [1.1, -0.5], shut: [0.45, -1.2] },
+          tail: { n: 8, seg: 0.062, w0: 0.074, w1: 0.024, h0: 0.068, h1: 0.024, at: -0.07 },
+          // legs folded flat under the belly, ends toward the tail (Laurent 2026-11-27): pivots from z0 back by dz, lengths and x per pair, out rad, curve in rad per joint [CLAUDE]
+          legs: { n: 3, z0: 0.08, dz: -0.03, len: [0.15, 0.13, 0.11], x: [0.035, 0.048, 0.061], y: -0.072, r: 0.01, out: 0.06, curve: 0.12 } } },
+      // L (2026-11-27, Laurent, picture sketches/depot/whipfin-refs/14, a crab-bodied creature on a long tail: "Let's try a different variation of the Whipfin,
+      // using the same types of animations and positioning rules as the previous iteration, but with this look instead. make the tail smooth, not segmented, if
+      // possible"): the picture's browns, a pale mottled tail, a dark maroon fin; no glow in the mouth (T16) [FIXED: the look, a smooth tail; CLAUDE: the
+      // shades and every number]. crab: shell and front plate (half sizes, centre), pits [dir x, y, z, size] on the front plate, jaw (hinge z, y, length, half
+      // width, teeth a side, tooth, hooked fangs, open [upper lift, lower drop]), grab (K's poses), legs folded back (T15), tail (bones, bone length, root z and y,
+      // radius profile [share of its length, half width, half height]), fin (length, height above and below the rib, tilt up), tendril (joints, joint length,
+      // where on the last bone, drop, curl). M: the same shape in K's matte black (copied below the object)
+      L: { name: 'L Tailed crab', body: 0x684632, plate: 0x6e4a33, belly: 0x3a222c, leg: 0x6e5038, tail: 0x8c806c, tailUnder: 0x5c5044, fin: 0x4a2422, accent: 0x4a2422,
+        bone: 0xd8ccb0, boneGlow: 0.03, throat: 0x4a0806, throatGlow: 0, pit: 0x140c0a, eye: 0x220800, eyeTop: 0.1, eyeX: 0.07, eyeZ: 0.15,
+        crab: { shell: { w: 0.13, h: 0.078, l: 0.16, y: 0.02, z: 0.01 }, front: { w: 0.128, h: 0.05, l: 0.11, y: 0.004, z: 0.155, tip: 0.38 }, pitRim: true,
+          pits: [[-0.34, 0.62, 0.7, 0.014, 0.7, 0.3], [0.03, 0.7, 0.72, 0.016, 0.6], [0.38, 0.58, 0.7, 0.013, 0.75, -0.4], [-0.55, 0.38, 0.72, 0.011, 0.7], [-0.15, 0.4, 0.85, 0.015, 0.65, 0.2], [0.22, 0.36, 0.86, 0.014, 0.7], [0.6, 0.42, 0.62, 0.01, 0.8]], // [x, y, z dir, size, height share, turn]
+          jaw: { hinge: 0.19, y: -0.05, len: 0.11, wide: 0.07, teeth: 8, tooth: 0.032, fang: 0.06, fangX: 0.026, open: [-0.3, 1.2] },
+          grab: { at: [0.11, -0.04, 0.12], arm: 0.17, blade: 0.2, r: 0.02, rest: [3.0, -2.75], open: [1.1, -0.5], shut: [0.5, -1.5] },
+          legs: { n: 3, z0: 0.09, dz: -0.04, len: [0.17, 0.15, 0.13], x: [0.06, 0.08, 0.1], y: -0.055, r: 0.009, out: 0.12, curve: 0.1 },
+          tail: { n: 10, seg: 0.058, at: -0.06, y: -0.015, rings: 32, sides: 10, sag: 0,
+            profile: [[0, 0.07, 0.06], [0.15, 0.068, 0.058], [0.45, 0.05, 0.045], [0.7, 0.026, 0.024], [0.85, 0.012, 0.012], [1, 0.008, 0.008]] },
+          fin: { len: 0.2, up: 0.036, down: 0.016, tilt: 0.5 },
+          tendril: { n: 4, seg: 0.025, at: -0.03, drop: 1.1, curl: 0.5 } } },
+      M: { name: 'M Tailed crab, black', body: 0x121212, plate: 0x161616, belly: 0x1e1e1f, leg: 0x1a1a1a, tail: 0x1c1c1c, tailUnder: 0x121212, fin: 0x202020, accent: 0x202020,
+        bone: 0xe2d8c0, boneGlow: 0.03, throat: 0x5a0a08, throatGlow: 0, pit: 0x050505, matte: 0.92, eye: 0x220800, eyeTop: 0.1, eyeX: 0.07, eyeZ: 0.15 },
+      I: { name: 'I White grabbers', body: 0xddd5c4, belly: 0xc9b896, accent: 0xa48e6c, bone: 0xece2c8, boneGlow: 0.04, spine: 0xcdbb94, blade: 0xbfa97e, throat: 0x5a0a08, throatGlow: 0.35, eye: 0x220800, eyeGlow: 0xff5a10, eyeTop: 0.045, eyeX: 0.08 }
+    },
+    eye: 0.03,              // fallback for eyeTop only (the second-round looks set eyeTop per look; small hard eyes)
+    // eyeTop (per look): the top of the eyes over the origin, as a share of the length (the peek puts it C.peek.eyeOver over the water)
+    roughness: 0.4
+  },
+  anim: { swim: 1.6, hunt: 3.6, amp: 0.22, whip: 1.1, strike: 1.4, // tail beats per s idle and hunting, rad per segment, whip sway, claw snaps (I: squeezes) per s while it holds you [CLAUDE]
+    grab: { squeeze: 0.14 }, // I, J: rad the grabbers' blades dig in on each squeeze [CLAUDE]
+    // J's jaws: open share idle and hunting far off (hunt opens wider as it nears you, hunt.openAt), how far into the grab they stay wide
+    // before they shut with the grabbers (share of hold.clamp), the gnash while it holds you (share, per s) [CLAUDE]
+    jaws: { idle: 0.04, hunt: 0.15, shutFrom: 0.3, gnash: 0.14, gnashRate: 1.8, dead: 0.45 },
+    // I to K's grabbers (2026-11-27, Laurent: "When it dies and when it swims fast, unless it's lunging, the whipfin's grabbers are retracted"):
+    // folded while it hunts until the lunge (the last hunt.openAt m, as the jaws open; open by the grab distance) and folded when dead [FIXED]
+    grabbers: { dead: 0 },
+    // J's swim (Laurent: "the body follows, undulating as it swims and snakes and curls to follow the head's lead"): each tail plate takes
+    // the heading the head had when it was where that plate is now (follow the leader: its distance back / speed, speed at least
+    // followMin m/s), at most maxBend rad off the plate before it; a side-to-side wave runs down the tail on top (amp rad at the tip, hz
+    // idle, hunting and holding you, holdAmp x while it holds you, wave rad between plates); the head sways back a share headSway [CLAUDE]
+    snake: { maxBend: 0.45, followMin: 0.8, amp: 0.16, hz: { idle: 0.8, rise: 1.6, hunt: 2.0, hold: 2.6, dead: 0.25 }, riseAmp: 1.25, holdAmp: 1.5, wave: 0.7, headSway: 0.25, rise: 0.25 } }
+};
+CONFIG.whipfins.model.looks.M.crab = CONFIG.whipfins.model.looks.L.crab; // M: L's shape in K's matte black (2026-11-27)
+CONFIG.death.causes.drowned = 'DROWNED';          // [FIXED: R1783]
+CONFIG.death.causes.draggedUnder = 'DRAGGED UNDER'; // [FIXED: R1783]
+
+// Stalkers (2026-11-27, Moondocks; AstropodDesign round 1, viewer only, not in the game). Laurent: "Stalkers look like huge predatory
+// earwigs ... spawn in threes and prowl the station, quickly burrowing into walls an into adjacent rooms ... a howl ... When shot or hurt,
+// they make a high pitched howl ... enraged ... Light ... it retreats unless it is enraged." Picture sketches/moondocks/stalker-refs/1.
+// Three looks to pick (A Forceps, B Tusker, C Scissorhead). Size, speeds and the attack are open (R1795 to R1797): placeholders here.
+CONFIG.stalkers = {
+  look: 'E',               // the picked look (Laurent 2026-11-27: "Scissorhead for sure", R1795; then "Tusker + Scissorhead is my pick")
+  palette: 'dark brown',   // the fallback colour set (a key of model.palettes) when the pool is empty
+  // 2026-11-27 (Laurent: "I love all four two tones, could the Stalkers randomly spawn with one or another of the variations?"): each Stalker draws one
+  // of these at random when it is made (StalkerModel.make(look) or make(look, { palette: 'random', rng })); a pack of three may share one [FIXED: R1799,
+  // the four two-tones at random; each Stalker its own, not per pack (Laurent 2026-11-27: "Each its own")]
+  palettePool: ['termite', 'dark head', 'rust head', 'black head'],
+  length: 2.6,             // m nose to tail tip [FIXED: R1796, Laurent 2026-11-27: "as big as in the viewer"]
+  model: {
+    // Built 1 m long (head +z, back +y, feet on y 0) and scaled to length. Per look: colours; hipY (body height); thorax (z from, z to,
+    // half width, half height); head (pivot z, y, length, half width, half height, drop rad); weapon parts; abdomen (n plates, plate
+    // length, half widths and heights front to back, curl rad per joint); forceps; legs (hip x, z; foot x, z; femur, tibia; r) [CLAUDE]
+    looks: {
+      // A Forceps: a long low earwig, its tail carried up over its back like a scorpion's, the huge forceps hanging over its head
+      A: { name: 'A Forceps', shell: 0x2b1b12, belly: 0x3a2418, flesh: 0x4a0f0c, weapon: 0x12161e, teeth: 0xd8ccb0, eye: 0x1a0800, rough: 0.55,
+        hipY: 0.12, thorax: [0.0, 0.25, 0.095, 0.06], head: [0.255, 0.02, 0.1, 0.07, 0.045, 0.2],
+        mand: { len: 0.08, r: 0.014, x: 0.035, curve: 0.55, rest: 0.25, open: 0.9 },
+        eyes: { n: 1, r: 0.008, x: 0.04, z: 0.06, y: 0.025 },
+        abd: { n: 7, seg: 0.06, w: [0.095, 0.06], h: [0.05, 0.04], curl: [0.28, 0.42, 0.46, 0.46, 0.42, 0.34, 0.2] },
+        forceps: { len: 0.27, r: 0.03, x: 0.045, curve: 0.62, rest: 0.42, open: 0.95, teeth: 6, out: -0.15 },
+        elytra: true,
+        legs: { r: 0.016, L1: 0.16, L2: 0.2, hips: [[0.05, 0.2], [0.055, 0.12], [0.05, 0.04]], feet: [[0.23, 0.36], [0.27, 0.13], [0.25, -0.12]] } },
+      // B Tusker: from the picture; a hunched spined dome, the head hung low under it, pale sickle tusks, long blade legs, a raised
+      // ribbed abdomen with short dark forceps standing up
+      B: { name: 'B Tusker', shell: 0x3a2a1c, head: 0x2a312d, belly: 0x2e2018, flesh: 0x5a1410, weapon: 0xd6c09a, horn: 0x10151c, teeth: 0x1a1010, eye: 0xb84818, rough: 0.5,
+        hipY: 0.16, thorax: [-0.07, 0.22, 0.13, 0.13], head: [0.2, -0.02, 0.13, 0.065, 0.045, 0.5],
+        mand: { len: 0.21, r: 0.022, x: 0.055, curve: 0.42, rest: 0.42, open: 0.85, down: 0.08, hook: 0.8 }, // 2026-11-27 (Laurent: "raise the mandibles/tusks so that they are not below the ground when it moves"): down 0.3 to 0.08, hook 0.72 to 0.8; the floor guard in the anim does the rest
+        eyes: { n: 2, r: 0.007, x: 0.052, z: 0.05, y: 0.022 },
+        spines: { n: 6, len: [0.04, 0.085], col: 0x4a3a28 },
+        abd: { n: 4, seg: 0.07, w: [0.115, 0.07], h: [0.1, 0.06], curl: [0.22, 0.08, -0.05, -0.12], at: -0.07 },
+        forceps: { len: 0.14, r: 0.022, x: 0.035, curve: 0.5, rest: 0.3, open: 0.75, teeth: 0, out: 0.85 },
+        legs: { r: 0.017, L1: 0.21, L2: 0.27, hips: [[0.07, 0.15], [0.08, 0.07], [0.07, -0.02]], feet: [[0.25, 0.38], [0.33, 0.1], [0.3, -0.2]], front: 1.12 } },
+      // C Scissorhead: flat, wide and eyeless, built to slide into a wall; the head is only a pair of forceps-jaws round a throat of
+      // needle teeth; smaller forceps at the back too, so either end could be the one coming; shovel forelegs for digging
+      // 2026-11-27 (Laurent: "Change Scissorhead to be brown, taller, and a neck segment"): brown shell, darker brown jaws, pale teeth; hipY 0.085 to
+      // 0.15, a deeper body, longer legs; neck: length, half width, half height, rest pitch (rad, - = up) between the thorax and the head [FIXED: brown,
+      // taller, a neck; CLAUDE: the numbers and shades]. Round 1 kept in history/stalker-model-round1-2026-11-27.js
+      // 2026-11-27 (Laurent: "loop on it twice to polish its visual, mainly reworking its legs, replacing the red textures on its body, and removing the
+      // drool"): membrane = the soft body showing between the plates (was the red flesh; the mouth ring keeps flesh); legs style 'jointed' (coxa, armoured
+      // femur with a spine ridge, knee cap, spined shin, hooked foot claws; mole-cricket digging paws in front) [FIXED: legs reworked, no red on the body,
+      // no drool; CLAUDE: the shapes and shades]
+      C: { name: 'C Scissorhead', shell: 0x3e2a1a, belly: 0x2a1c12, flesh: 0x5a0c0a, membrane: 0x1e140c, joint: 0x17100a, weapon: 0x22150c, teeth: 0xe2d8c0, eye: 0x000000, rough: 0.62,
+        // 2026-11-27 round 4 (Laurent: "it doesn't have an imposing pose ... more arched forward and hunched back like the inspiration images ... a bit
+        // more on the thick side, all the while keeping a rounded shape", his sketch stalker-refs/2): hump = half heights of the four back plates, front
+        // to back (highest just behind the neck); the neck drops forward and down (pitch +), the head levels the jaws (head pitch -); a thick abdomen
+        // sloping down to small upturned forceps; legs braced under the mass, front feet forward under the head [FIXED: hunched, arched, thick, rounded;
+        // CLAUDE: the numbers]. Round 3 in history/stalker-model-round3-2026-11-27.js
+        hipY: 0.2, thorax: [-0.08, 0.2, 0.15, 0.15], hump: [0.2, 0.19, 0.16, 0.12], head: [0.19, 0.08, 0.08, 0.075, 0.042, -0.72],
+        neck: { len: 0.115, w: 0.06, h: 0.056, pitch: 0.92 },
+        mand: { len: 0.17, r: 0.021, x: 0.05, curve: 0.4, rest: 0.12, open: 1.0, teeth: 7, flat: true },
+        eyes: null, throat: { teeth: 10, r: 0.032, drool: null },
+        abd: { n: 5, seg: 0.072, w: [0.14, 0.06], h: [0.13, 0.05], curl: [-0.32, -0.12, 0.0, 0.12, 0.26], at: -0.02, y: 0.05 },
+        forceps: { len: 0.11, r: 0.016, x: 0.03, curve: 0.42, rest: 0.15, open: 0.7, teeth: 3, out: 0.55 },
+        legs: { r: 0.022, L1: 0.13, L2: 0.17, hips: [[0.1, 0.16], [0.11, 0.065], [0.1, -0.03]], feet: [[0.15, 0.32], [0.17, 0.06], [0.16, -0.2]], shovel: true, style: 'jointed' } }
+    }
+  },
+  // Motion, procedural (src/anim/stalker-anim.js). Speeds are viewer placeholders: the real ones are rules, open (R1796) [CLAUDE]
+  anim: {
+    speed: { prowl: 1.3, hunt: 6.0, enraged: 7.5, retreat: 2.2 },  // m/s in the viewer only
+    stride: { prowl: 0.26, hunt: 0.4, retreat: 0.24 },             // share of the body length per step cycle
+    stance: { prowl: 0.72, hunt: 0.5, retreat: 0.62 },             // share of the cycle each foot is down (prowl: a wave, back to front; hunt: tripod)
+    lift: 0.07,              // share of the length a foot rises
+    bob: 0.012,              // body dip per footfall (heavy, T2)
+    prowlPause: [2.6, 1.8],  // s walking, s frozen while it listens (the prowl: stillness, then a burst)
+    scan: { hold: [0.5, 1.8], snap: 14, range: 0.7 },             // head scan while still: s between snaps, snap rate, rad either side
+    chatter: { every: 2.3, burst: 0.35, hz: 17, amp: 0.12 },     // mandible bursts while still
+    shiver: { every: 1.7, burst: 0.22, hz: 22, amp: 0.08 },      // one leg shivers now and then
+    breathe: { hz: 0.45, amp: 0.05 },                            // plates rise and fall
+    howl: { time: 2.2, rear: 0.5, shudder: 9, flare: 0.35 },     // s, rad the front rises, Hz, rad the plates lift
+    hurt: { time: 1.6, flinch: 0.18, shudder: 16 },              // the hurt howl: shorter, higher, a flinch first
+    enraged: { flare: 0.3, chatter: 22, twitch: 1.6 },           // plates stay up, mandibles chatter, twitches x
+    burrow: { approach: 1.6, dig: 1.5, gone: 1.0 },              // s
+    emerge: { out: 1.4, settle: 0.8, wait: 1.0 },
+    attack: { windup: 0.45, strike: 0.16, hold: 0.35, back: 0.6, lunge: 0.6 }, // s, m. The bite with the pincers (the jaws) [FIXED: R1797]; once biting, light does not make it retreat [FIXED: R1797]; the timings and reach are placeholders until the rules [CLAUDE]
+    dead: { roll: 0.9, curl: 1.2, twitchAt: 2.2 },
+    floor: 0.012,            // share of the length every mouth part's tip stays over the floor: the head lifts (Laurent 2026-11-27, Tusker's tusks)
+    neck: 0.45               // share of the head's turn and nod the neck takes (C) [CLAUDE]
+  }
+};
+// 2026-11-27 (Laurent: "Tusker + Scissorhead is my pick, let's try variations of colour, let's try red-brown, darker brown, gray, and black"): colour sets laid
+// over look E. shell = the plates, headCol = the head, belly, flesh = the soft parts under the dome (no red on the body, T24), membrane = the neck
+// core, weapon = the jaws, mouth = the ring of teeth (red kept), spur = the leg spurs, horn = the tail forceps, spine = the dome spines [FIXED: the four
+// colours named; CLAUDE: the shades]
+CONFIG.stalkers.model.palettes = {
+  'dark brown':  { shell: 0x2a1c12, headCol: 0x241910, belly: 0x1a120c, flesh: 0x140d08, membrane: 0x140d08, weapon: 0x140c06, mouth: 0x5a0c0a, spur: 0xc4ac88, horn: 0x0e0a08, spines: { n: 6, len: [0.04, 0.085], col: 0x1c130c }, rough: 0.55 },
+  // 2026-11-27 (Laurent: "try two-tone colour palettes, with perhaps a gradient colour in the segment between head and body, like a termite", termite
+  // pictures stalker-refs/4 to 6): front = the head (glossy), back = the dome, the legs and the first abdomen plate, tail = the last abdomen plate (the
+  // abdomen grades back to tail); the neck's two plates step from front to back. Jaws stay darkest (weapon), the mouth ring red, no red on the body
+  // [FIXED: two tones, a gradient between head and body; CLAUDE: the pairs and shades; loop 2 darkened termite's and black head's body a step]. The others retired: history/stalker-palettes-round6-2026-11-27.js
+  'termite':        { front: 0x6a2a12, back: 0x74502e, tail: 0xae966e, headCol: 0x6a2a12, belly: 0x5a4430, flesh: 0x2a1a10, membrane: 0x3a2414, weapon: 0x120c08, mouth: 0x5a0c0a, spur: 0xd8c4a0, horn: 0x2a160c, spines: { n: 6, len: [0.04, 0.085], col: 0x6a4a2c }, rough: 0.55 },
+  'dark head':      { front: 0x1e140c, back: 0x5c4630, tail: 0x9a8262, headCol: 0x1e140c, belly: 0x3a2c1e, flesh: 0x1a120a, membrane: 0x2a1e12, weapon: 0x0e0a06, mouth: 0x5a0c0a, spur: 0xc8b48e, horn: 0x140e08, spines: { n: 6, len: [0.04, 0.085], col: 0x3c2c1c }, rough: 0.55 },
+  'rust head':      { front: 0x5a1e10, back: 0x2a1c12, tail: 0x4a3626, headCol: 0x5a1e10, belly: 0x1a120c, flesh: 0x140d08, membrane: 0x24140c, weapon: 0x120a06, mouth: 0x5a0c0a, spur: 0xc4ac88, horn: 0x0e0a08, spines: { n: 6, len: [0.04, 0.085], col: 0x1c130c }, rough: 0.55 },
+  'black head':     { front: 0x121110, back: 0x645440, tail: 0x92826a, headCol: 0x121110, belly: 0x4a3e30, flesh: 0x1e1812, membrane: 0x2c2218, weapon: 0x0a0908, mouth: 0x5a0c0a, spur: 0xc8bca4, horn: 0x121110, spines: { n: 6, len: [0.04, 0.085], col: 0x4a3e2e }, rough: 0.55 }
+};
+// 2026-11-27 (Laurent: "Let's just try the scissorhead's head on the other two models, the tusker and the forceps"): D = A's body with C's head, E = B's
+// body with C's head (eyeless forceps-jaws, ring of teeth, a neck, no drool). Each keeps its body's colours; the jaws and teeth are C's; the soft neck core
+// is a dark membrane (no red on the neck, T24). head and neck placed for each body: D's neck reaches forward off the low thorax, E's drops from under the
+// dome [CLAUDE: placement and the neck angles]
+(function () {
+  var L = CONFIG.stalkers.model.looks, C = L.C;
+  function head(o) { return Object.assign({ headStyle: 'C', weapon: C.weapon, teeth: C.teeth, eye: C.eye, eyes: null, mand: Object.assign({}, C.mand), throat: Object.assign({}, C.throat) }, o); }
+  L.D = Object.assign({}, L.A, head({ name: 'D Forceps + Scissorhead', body: 'A', membrane: 0x24150e, head: [0.245, 0.03, 0.08, 0.075, 0.042, -0.05], neck: { len: 0.1, w: 0.052, h: 0.046, pitch: 0.2 } }));
+  L.E = Object.assign({}, L.B, head({ name: 'E Tusker + Scissorhead', body: 'B', membrane: 0x2a1a12, spur: L.B.weapon, abd: Object.assign({}, L.B.abd, { at: -0.025 }), // 2026-11-27 (Laurent: "fix the gap here between the fourth and fifth segment"): the abdomen 0.045 forward, its first plate under the dome's last [CLAUDE: the amount]
+    head: [0.2, 0.0, 0.08, 0.075, 0.042, -0.5], neck: { len: 0.11, w: 0.058, h: 0.054, pitch: 0.62 } }));
+})();

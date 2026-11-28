@@ -122,6 +122,7 @@
     builtLamps = built.lamps; // room culling C0: the lamp faces, for DTO.drawStats
     Look.reset(Math.random); // the menu backdrop gets a light roll too
     Doors.build(scene, LEVEL);
+    addGargantuan(); // 2026-11-27: the Gargantuan Larva on a map that has one (Depot Floor 1)
     Hazards.init(scene, LEVEL); // brief v0.52: puddles, glass, grating, chains, sensors, live cables
     FuelSpill.init(scene); FuelSpill.reset(); // 2026-11-23 (R1361): shot Fuel Cans spill gas
     PlanterFire.init(scene, LEVEL); // 2026-11-26 (Laurent): overgrown planters catch fire and stay dead on later raids (world flag)
@@ -150,12 +151,13 @@
     Loot.init(scene);
     Centipedes.init(scene); // 2026-11-17 Centipede C3 (src/centipedes.js)
     Leeches.init(scene); // 2026-11-17 Leech L3 (src/leeches.js)
+    Whipfins.init(scene); // 2026-11-27 Whipfins (src/whipfins.js)
     Moths.init(scene); // 2026-11-17 Moth M3 (src/moths.js)
     EggClusters.init(scene); // 2026-11-19 Egg Clusters E3 (src/eggclusters.js)
     Roaches.init(scene); // 2026-11-17 Roach R3 (src/roaches.js)
     Larvae.init(scene); // 2026-11-22 Larvae V3 (src/larvae.js)
     Pirates.init(scene); // 2026-11-13: Pirates (src/pirates.js; ?pirates in the address spawns them early for testing)
-    HeldView.init(camera);
+    HeldView.init(camera); if (typeof SwimAnim !== 'undefined') SwimAnim.init(camera); // 2026-11-27 (Laurent): anim/swim-anim.js taken out of the loader: no stroke when it is not loaded // 2026-11-27: the swimming arms
     Smoking.init(camera, scene); // 2026-11-16 (R422 to R432): the cigarette, the red lighter, smoke and light
     Smoking.setFloor(function () { return (player && player.y) || 0; }); // 2026-11-25: a thrown candy wrapper lands on your floor
     Cola.init(camera, scene); // 2026-11-21: Epsis Cola
@@ -194,6 +196,9 @@
       centipedeSkip: function () { Centipedes.skipWait(); Playtest.flag('centipede countdown skipped'); }, centipedeDebug: function (on) { Centipedes.setDebug(on); },
       leech: function () { if (!Leeches.spawnInFront(player, 4)) UI.toast('NO SHALLOW WATER ON THIS MAP'); Playtest.flag('spawn leech'); }, // Leech L3
       leechOnLeg: function () { if (!Leeches.putOnLeg(player)) UI.toast('STAND IN SHALLOW WATER, ONE FREE LEG'); Playtest.flag('leech on leg'); },
+      whipfin: function () { if (!Whipfins.spawnInFront(player, 6)) UI.toast('NO DEEP WATER AHEAD'); Playtest.flag('spawn whipfin'); }, // 2026-11-27 Whipfins
+      whipfinGrab: function () { if (!player.swimming || !Whipfins.grabMe(player)) UI.toast('SWIM IN DEEP WATER, AT MOST 3 ON YOU'); Playtest.flag('whipfin on me'); },
+      whipfinPeek: function () { UI.toast(Whipfins.peekNow() + ' WHIPFINS PEEK'); }, whipfinClear: function () { Whipfins.clear(); Playtest.flag('remove all Whipfins'); }, whipfinDebug: function (on) { Whipfins.setDebug(on); },
       clearLeeches: function () { Leeches.clear(); Playtest.flag('remove all Leeches'); }, leechRoll: function () { Leeches.skipRoll(); Playtest.flag('leech roll now'); }, leechDebug: function (on) { Leeches.setDebug(on); },
       larvae: function () { var n = Larvae.spawnInFront(player, 'larva', 10); if (!n) UI.toast('NO ROOM AHEAD'); Playtest.flag('spawn 10 larvae'); }, // Larvae V3
       maggots: function () { if (!Larvae.spawnInFront(player, 'maggot', 10)) UI.toast('STAND IN SHALLOW WATER'); Playtest.flag('spawn 10 mothmaggots'); },
@@ -368,7 +373,7 @@
   function snapshotLoadout() {
     if (held) putAway(true);
     syncArmour(); if (gear && !(gear.charge < 0)) gear.charge = Look.charge().charge; // -1: no battery in it (2026-11-22)
-    var ws = Weapons.slotsInfo().filter(function (o) { return !o.thrown; }).map(weaponItemOf);
+    var ws = (rangeIn && rangeMags ? rangeMags : Weapons.slotsInfo()).filter(function (o) { return !o.thrown; }).map(weaponItemOf); // 2026-11-28: in the Shooting Range, your own weapons as you walked in (never a rack weapon, never the range's free rounds)
     return JSON.parse(JSON.stringify({ inv: { cols: inv.cols, rows: inv.rows, items: inv.items, quick: inv.quick, worn: inv.worn || null }, weapons: ws, armour: armour, light: gear, helmet: helmet, face: null })); // 2026-11-26: no FACE slot (the mask is on the helmet)
   }
   function loadoutItems(lo) { return ProgressRules.flatten([].concat(lo.weapons, [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn], lo.inv.items, lo.inv.quick || [])); }
@@ -519,6 +524,7 @@
     Pirates.reset();
     Centipedes.reset();
     Leeches.reset();
+    Whipfins.reset(); whipReset(); // 2026-11-27
     Moths.reset();
     EggClusters.reset(); // E3: placed again on the first frame of the run
     Roaches.reset(); // R3: spawned once, when the run starts on the loaded map (R609)
@@ -1275,6 +1281,92 @@
     lighterOut = on; Smoking.setLighter(on); Weapons.holster(on || state === 'walk'); // 2026-11-23: no gun in the HUB
     if (on) Sfx.lighterStrike(true); else Sfx.lighterOff();
   }
+  // 2026-11-27 (Depot, swim-build-plan.md W2): on deep water (and pulling yourself out of it) both arms swim: the weapon is put
+  // away (R1683 A), the item in hand goes back (one in use is stopped, R1685), the lighter goes out; no fire, aim, reload, melee,
+  // items, throws, jumping or crouching. When you stand again the weapon comes back up.
+  // 2026-11-27 (Whipfins, whipfin-build-plan.md F3, F4; R1694 to R1699, R1783): your side of a Whipfin. Held: dragged to the bottom
+  // (player.under, player.js), breath runs out in 20 s ('drowned'); two or more on you fade the screen to black in 2 s ('draggedUnder'),
+  // killing one in time clears it. Freed: you float back up. Holders hang on the side each came from (whipfins.js).
+  var whip = { breath: 20, fade: 0, tugT: 0, lunged: false, shown: false, view: { pitch: 0, roll: 0, y: 0 } };
+  function whipReset() { whip = { breath: CONFIG.whipfins.breath, fade: 0, tugT: 0, lunged: false, shown: false, view: { pitch: 0, roll: 0, y: 0 } }; player.whipView = null; player.under = null; player.waterArmed = false; setBreathBar(-1); }
+  function whipInWater(f) { return player.hp > 0 && player.water === f && !!player.swimming && !player.pull; } // R1701: out on a raft, a landing or the ledge grab
+  function whipStep(dt) {
+    var W = CONFIG.whipfins;
+    Whipfins.update(dt, { player: player, eye: eyePos(), inWater: whipInWater, held: player.hp > 0 && !!player.swimming });
+    var n = Whipfins.holders();
+    if (n > 0 && player.swimming) {
+      if (!player.under || player.under.mode !== 'drag') player.under = { mode: 'drag' };
+    } else if (player.under && player.under.mode === 'drag') player.under = { mode: 'rise' };
+    // the grab in your view (Laurent's grab pictures): a jolt as its grabbers shut on your legs, your look pulled down to it as it shuts
+    // and swings head up under you (2026-11-27, R1792, R1793: no face lunge), then a jerk down with each tug on your legs (a thrash sound
+    // each time); player.whipView is added in render()
+    var H = W.hold, gp = n > 0 && player.swimming ? Whipfins.grabPhase() : null, v = whip.view, dk = Math.exp(-dt * 7);
+    v.pitch *= dk; v.roll *= dk; v.y *= dk;
+    if (gp && gp.phase === 'clamp' && !whip.lunged) { whip.lunged = true; v.pitch += 0.09; v.roll += (Math.random() < 0.5 ? -1 : 1) * 0.07; v.y -= 0.05; }
+    if (gp && (gp.phase === 'clamp' || gp.phase === 'pivot')) player.pitch += (H.lookDown - player.pitch) * Math.min(1, dt * 7);
+    if (gp && gp.phase === 'drag' && (whip.tugT -= dt) <= 0) { whip.tugT = H.tug * (0.8 + 0.4 * Math.random()); v.pitch -= H.tugKick; v.y -= 0.07; v.roll += (Math.random() < 0.5 ? -1 : 1) * 0.04; Sfx.whipfin('drag', W.sound.drag); }
+    if (!gp) { whip.lunged = false; whip.tugT = 0; }
+    player.whipView = v;
+    if (!player.swimming && player.under) player.under = null;
+    var e = eyePos(), under = !!(player.water && player.swimming && e.y < player.water.depth - 0.02);
+    whip.breath = WhipfinRules.breathStep(whip.breath, under, dt, W);
+    whip.fade = WhipfinRules.fadeStep(whip.fade, n, dt, W);
+    if (whip.fade > 0 || whip.shown) { blackout(whip.fade); whip.shown = whip.fade > 0; }
+    setBreathBar(under || whip.breath < W.breath - 1e-6 ? whip.breath / W.breath : -1);
+    if (god || player.hp <= 0) return;
+    if (whip.fade >= 1) { blame('draggedUnder'); player.hp = 0; }
+    else if (whip.breath <= 0) { blame('drowned'); player.hp = 0; }
+  }
+  var breathShown = null;
+  function setBreathBar(k) { // R1696: the breath bar (k 0..1, -1 hidden)
+    var el = document.getElementById('breath'); if (!el) return;
+    var key = k < 0 ? -1 : Math.round(k * 200); if (key === breathShown) return; breathShown = key;
+    el.style.display = k < 0 ? 'none' : 'block';
+    if (k >= 0) { var f = el.firstElementChild; f.style.width = (k * 100).toFixed(1) + '%'; el.classList.toggle('low', k < 0.25); }
+  }
+  // R1696: with your eyes under the water: a dark blue-green fog close in, a tint over the view, sounds muffled
+  var uw = { on: false };
+  function underwaterView(ep) {
+    var U = CONFIG.whipfins.under, w = player.water, on = !!(w && player.swimming && (state === 'playing' || state === 'dead') && ep.y < w.depth - 0.02 && scene.fog);
+    if (on !== uw.on) {
+      if (on) uw = { on: true, col: scene.fog.color.getHex(), near: scene.fog.near, far: scene.fog.far, bg: scene.background && scene.background.isColor ? scene.background.getHex() : null };
+      else { if (scene.fog) { scene.fog.color.setHex(uw.col); scene.fog.near = uw.near; scene.fog.far = uw.far; } if (uw.bg != null) scene.background.setHex(uw.bg); uw = { on: false }; }
+      Sfx.setUnderwater(on);
+      var ov = document.getElementById('underwater'); if (ov) ov.style.opacity = on ? U.tint : 0;
+    }
+    if (on) { scene.fog.color.setHex(U.colour); scene.fog.near = U.fogNear; scene.fog.far = Math.min(scene.fog.far, U.fogFar); if (uw.bg != null) scene.background.setHex(U.colour); }
+  }
+  var swimAway = false;
+  function inSwim() { return !!(player.swimming || (player.pull && player.pull.fromWater)); }
+  // 2026-11-27 (Whipfins, R1697, R1780 to R1782): once a Whipfin grabs you, your melee weapon comes out (your fists with none) and
+  // stays in hand while you are in the water; no gun of any kind fires in the water. Out of the water your weapon comes back.
+  function swimGate(a) {
+    var sw = inSwim();
+    if (sw && !swimAway) {
+      swimAway = true;
+      if (player.using) player.using = null;
+      if (held) putAway(true);
+      if (lighterOut) setLighterOut(false);
+      Weapons.holster(true);
+    } else if (!sw && swimAway) {
+      swimAway = false;
+      if (player.waterArmed) { player.waterArmed = false; Weapons.waterMelee(false); }
+      if (!held && !run.keyShown && !lighterOut) gunBack();
+    }
+    if (!sw) return;
+    if (player.under && player.swimming && (!player.waterArmed || Weapons.waterHands() === null)) { player.waterArmed = true; Weapons.holster(false); Weapons.waterMelee(true); } // (again after a weapons reset)
+    if (player.waterArmed && !(player.pull && player.pull.fromWater)) {
+      var mel = Weapons.config().family === 'melee' && Weapons.waterHands() !== 'fists';
+      if (!mel) { a.waterPunchL = !!a.fire; a.waterPunchR = !!(a.aim && a.aimPress); a.fire = a.fireHeld = a.aim = false; } // a melee weapon: left click and right click swing; fists: X, left click (left fist), right click (right fist)
+      a.reload = false; a.leftStab = false;
+    } else {
+      if (player.waterArmed) Weapons.holster(true); // pulling yourself out: both hands on the edge
+      a.fire = a.fireHeld = a.aim = a.reload = a.melee = a.leftStab = false;
+    }
+    a.useMed = false; a.quick = -1; a.quickStep = 0;
+    a.throwHeld = false; a.lowReady = false; a.jump = false; a.crouch = false; a.slot = -1; a.cycle = 0; a.ammoCheck = false; a.randomWeapon = false;
+    Weapons.clearBuffer();
+  }
   // Spring Sticks (2026-11-16): a cough costs coughDamage HP, straight from health (armour skipped [CLAUDE])
   function coughHurt(n) {
     if (!n || god) return;
@@ -1718,14 +1810,16 @@
     Weapons.holster(true); // no weapons in the HUB (R966)
     if (Look.flashOn()) Look.toggleFlash();
     if (!keepSpot) Player.reset(player, LEVEL.playerStart); // R1186: you stand in your own quarters
-    Doors.reset(LEVEL.doors.filter(function (d) { return d.lock && !d.exit && !d.seam; }).map(function (d) { return { id: d.id, type: d.lock.type, level: d.lock.level || 1, unique: d.lock.unique || null }; }));
+    rangeLeave(); HubWalk.refresh(sv); // 2026-11-28: before the doors, so the Shooting Range's door knows whether it is open
+    var rgW = HubWalk.range && HubWalk.range(), rgDoor = rgW && rgW.open ? rgW.door.id : null;
+    Doors.reset(LEVEL.doors.filter(function (d) { return d.lock && !d.exit && !d.seam && d.id !== rgDoor; }).map(function (d) { return { id: d.id, type: d.lock.type, level: d.lock.level || 1, unique: d.lock.unique || null }; }));
+    rangeKeepOpen();
     Power.reset(); applyPower();
     Look.reset(Math.random, { on: builtLamps.map(function (l) { return l.def.id; }) }); // every lamp on, none faulty (R1185)
     Sfx.ensure(); Sfx.startHubBed(); // W4: the HUB's calm bed (CONFIG.audio.hubBed), not the raid's Dread
     Sfx.setOcclusion(function () { return false; });
     hearDoors = FloorSound.hearPass(LEVEL, Doors.passable, elevOpen); hearAll = FloorSound.hearPass(LEVEL, null, elevOpen);
     Sfx.setPlacer(function (at, range) { return FloorSound.place(LEVEL, CONFIG.floorLinks.sound, player, at, range, soundPath, SoundKit.falloff); });
-    HubWalk.refresh(sv);
     Stamina.reset();
     UI.show(null); document.getElementById('hud').classList.add('hidden');
     headChanged();
@@ -1736,6 +1830,7 @@
   }
   // 2026-11-23: leaving the walk: a lit cigarette is flicked away, a can being drunk or a Ration being eaten is finished at once, the rest goes back
   function walkDrop() {
+    rangeLeave(); // 2026-11-28: the Shooting Range's magazines put back before the loadout is written
     if (lighterOut) setLighterOut(false);
     if (player.using) { player.using.left = 0; player.using.chew = -1; usingStep(0, {}); }
     if (held && held.smoking && SmokeRules.lit(Smoking.state())) { held = null; Smoking.discard(); Sfx.cigDragStop(); }
@@ -1753,7 +1848,7 @@
     Hub.open(tab, trader);
   }
   function walkInv(open) {
-    if (open) { openInv(null); walkPrompt(''); return; }
+    if (open) { rangeLeave(); openInv(null); walkPrompt(''); return; } // 2026-11-28: out of the range's free ammo first
     closeInv(true, true); // 2026-11-25: with its close sound
     var sv = Save.current(); if (sv) { sv.loadout = stripMarks(snapshotLoadout()); Save.write(); }
     if (!noLock && !debugOpen) lock();
@@ -1799,6 +1894,75 @@
       use: player.using ? 1 - player.using.left / player.using.total : -1,
       stamina: Stamina.value(), staminaMax: Stamina.max(), staminaEmpty: Stamina.empty(), staminaBoost: Stamina.boostLeft() };
   }
+  // ---- 2026-11-28 (Laurent): the HUB Shooting Range (CONFIG.hubWalk.range, rules/range.js, hub-walk.js buildRange). Open once the
+  // Firearm Specialist quest is done. Walk in and the gun comes up; walk out (or open the inventory, a menu, a cigarette...) and it
+  // goes down again with every magazine as it was on the way in: reloads in the range take nothing from the inventory. Pointing
+  // out of the doorway (at the corridor and the traders) holds the gun low with the trigger dead (forceLow), and an unseen box across
+  // the doorway stops any round, so no trader can be aimed at or shot from the range.
+  var rangeIn = false, rangeMags = null, rangeTemp = false, rangeActive = 0; // rangeTemp: a rack weapon was taken; rangeActive: the slot in hand on the way in
+  function activeSlot() { var h = Weapons.hudInfo().hands || [], i = -1; h.forEach(function (o, k) { if (o.active) i = k; }); return Math.max(0, i); }
+  function loadWeapons(list, active) { // [{ id, mag, rounds, favour, attach }] into the hands, slot `active` up
+    Weapons.reset(list.map(function (w) { return w.id; }));
+    list.forEach(function (w, i) { Weapons.loadSlot(i, w.mag, w.rounds, w.favour); if (w.attach) Weapons.setAttach(i, w.attach); });
+    if (active > 0 && active < list.length) Weapons.equip(active);
+  }
+  // 2026-11-28 (Laurent: "Whatever weapon the player is using, the moment they step out of the Shooting Range or enter raid, that weapon
+  // is gone and the player is back to their equipped loadout"): F on a rack weapon puts it in the slot in hand, full; the other slots
+  // keep theirs. Walking out (or the inventory, a menu, a cigarette...) brings back the loadout you walked in with (rangeLeave), and the
+  // loadout the save keeps is always that one (snapshotLoadout), so a raid never starts with a rack weapon.
+  function rangeTake(id) {
+    var cfg = CONFIG.weapons[id]; if (!rangeIn || !cfg) { Sfx.deny(); return; }
+    var now = Weapons.slotsInfo().map(function (o) { return { id: o.id, mag: o.mag, rounds: o.rounds, favour: o.favour, attach: o.attach }; }), ai = activeSlot();
+    var gun = { id: id, mag: cfg.magSize || 0 };
+    if (!now.length) { now = [gun]; ai = 0; } else now[ai] = gun;
+    loadWeapons(now, ai); Weapons.holster(false); rangeTemp = true;
+    HubWalk.rackTaken(Weapons.ids());
+    Sfx.swap();
+  }
+  var W_RACK_REACH = 2.4; // m: how far F reaches a rack weapon [CLAUDE]
+  function rangeWant() {
+    var R = CONFIG.hubWalk.range, rg = HubWalk.range && HubWalk.range();
+    if (!R || !R.on || !rg || !rg.open) return false;
+    return RangeRules.inside(rg.space, rg.door, player.x, player.z, R.inStep) && !held && !lighterOut && !player.using && !player.seat && !invOpen && !colaLocked();
+  }
+  function rangeEnter() { rangeIn = true; rangeMags = Weapons.slotsInfo(); rangeActive = activeSlot(); rangeTemp = false; Weapons.clearBuffer(); Weapons.holster(false); }
+  function rangeLeave() {
+    if (!rangeIn) return;
+    rangeIn = false; Weapons.holster(true); Weapons.clearBuffer(); Weapons.takeReturned();
+    if (rangeTemp) { loadWeapons(rangeMags.filter(function (o) { return !o.thrown; }), rangeActive); Weapons.holster(true); HubWalk.rackTaken([]); } // the rack weapons go back, your own come back
+    else RangeRules.restorePlan(rangeMags, Weapons.slotsInfo()).forEach(function (p) { Weapons.loadReal(p.i, p.mag, p.rounds, p.favour); });
+    rangeMags = null; rangeTemp = false;
+  }
+  function rangeDoorOf(d) { var rg = HubWalk.range && HubWalk.range(); return !!(d && rg && rg.open && d.def.id === rg.door.id); }
+  function rangeKeepOpen() { // the range's door is always open once the range is
+    var rg = HubWalk.range && HubWalk.range(), d = rg && rg.open ? Doors.byId(rg.door.id) : null;
+    if (!d || (d.state.state === 'open' && !d.state.locked)) return;
+    d.state.locked = false; d.state.state = 'open'; d.state.t = 1; d.state.wantClose = false;
+  }
+  function rangeStep(dt, a) {
+    var R = CONFIG.hubWalk.range, rg = HubWalk.range(), cp = Math.cos(player.pitch), origin = eyePos();
+    var dir = { x: -Math.sin(player.yaw) * cp, y: Math.sin(player.pitch), z: -Math.cos(player.yaw) * cp };
+    var boxes = shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes(), rg.boxes, [rg.stop]);
+    var out = CombatRules.cast(origin, dir, 200, boxes.concat([rg.aim]), [], 0).box === rg.aim; // the view goes out through the doorway
+    var pools = {}; Object.keys(CONFIG.loot.ammoFound).forEach(function (f) { pools[f] = R.pool; });
+    Weapons.setPools(pools); Weapons.setCells(pools);
+    if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = false; }
+    var meleeHeld = Weapons.config().family === 'melee', none = function () {};
+    var rec = Weapons.update(dt, a, {
+      origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y, forceLow: out,
+      autoReload: !!(CONFIG.hub.easyAutoReload && Save.current() && Save.current().mode === 'easy'),
+      sprinting: !!player.sprinting, runPhase: player.bobPhase || 0,
+      boxes: boxes, near: null, targets: [], onNoise: none,
+      feed: function (type, n, prefer) { return RangeRules.feed(CONFIG.ammoKinds, type, n, prefer); },
+      feedCell: function (type, n, prefer) { return RangeRules.cell(CONFIG.ammoKinds, type, n, prefer); },
+      onImpact: function (at) { HubWalk.rangeImpact(at); },
+      passRay: none, swing: none, glassRay: none, waterPlayer: none, shove: none, onStruck: none,
+      waterOf: function () { return null; }, waterRay: function () { return null; }, waterTargets: function () { return []; },
+      onHit: function () { return false; }
+    });
+    Weapons.takeReturned(); // a Fuel / Plasma reload's old clip: nothing goes back in the grid (nothing was taken)
+    player.pitch += rec.pitch; player.yaw += rec.yaw;
+  }
   function walkTick(dt, a) {
     if (a.pause) { walkPause(); return; } // 2026-11-26 (Laurent): Esc in the HUB shows the settings (pause) screen, not the HUB menu
     if (invOpen) {
@@ -1813,9 +1977,20 @@
     smokeStep(dt, a);
     colaStep(dt, a);
     heldStep(a);
-    var watchBlock = !!(a.fire || a.aim || player.sprinting || (a.sprint && a.moveZ > 0.2) || lighterOut);
-    a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; a.slot = -1; a.cycle = 0; a.throwHeld = false; a.useMed = false; a.quick = -1; a.quickStep = 0; a.leftStab = false;
-    Weapons.clearBuffer();
+    var rWant = rangeWant(); if (rWant && !rangeIn) rangeEnter(); else if (!rWant && rangeIn) rangeLeave(); // 2026-11-28 the Shooting Range
+    rangeKeepOpen();
+    var watchBlock = !!(a.fire || a.aim || a.reload || a.melee || player.sprinting || (a.sprint && a.moveZ > 0.2) || lighterOut);
+    if (rangeIn) { // the raid's weapon keys work; the rest as in the ship
+      a.throwHeld = false; a.useMed = false; a.quick = -1; a.quickStep = 0; a.leftStab = false;
+      var mH = Weapons.config().family === 'melee';
+      if (a.fire || a.fireHeld || a.aim || a.melee) a.sprint = false;
+      if (gunFov !== null) { var fk = Math.tan(gunFov * Math.PI / 360) / Math.tan(baseFov() * Math.PI / 360); a.lookX *= fk; a.lookY *= fk; }
+      if (a.aim && !mH) { var zk = 1 / (1 + (Weapons.zoom() * Weapons.aimZoom() - 1) * Math.max(0, Math.min(1, ((Weapons.view() && Weapons.view().userData.aimFrac || 0) - 0.55) / 0.45))); a.lookX *= CONFIG.aim.aimLookScale * zk; a.lookY *= CONFIG.aim.aimLookScale * zk; }
+      a.aimMul = a.aim && !mH ? Weapons.aimWalk() : 1;
+    } else {
+      a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; a.slot = -1; a.cycle = 0; a.throwHeld = false; a.useMed = false; a.quick = -1; a.quickStep = 0; a.leftStab = false;
+      Weapons.clearBuffer();
+    }
     Smoking.update(dt);
     colaUpdate(dt);
     HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, -1);
@@ -1835,11 +2010,16 @@
     leanStep(a, dt);
     if (!player.seat) Player.collide(player, blocking);
     if (!LevelGraph.spaceAt(LEVEL, player.x, player.z) && LevelGraph.spaceAt(LEVEL, px, pz)) { player.x = px; player.z = pz; }
+    if (rangeIn) rangeStep(dt, a); // 2026-11-28
+    BulletFX.update(dt, { x: player.x, y: Player.eyeHeight(player), z: player.z }, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))); // tracers and landings (the range)
     var sp = LevelGraph.spaceAt(LEVEL, player.x, player.z);
     Doors.update(dt, player, sp ? sp.id : null, onDoorEvent, []);
     var key = Input.device() === 'pad' ? 'X' : Keybinds.name('interact'), ep = eyePos(); // 2026-11-25: the Interact key as set in KEY BINDINGS
     var t = HubWalk.pick(ep.x, ep.z, player.yaw), prompt = HubWalk.promptOf(t, key);
     var d = t ? null : Doors.target(player.x, player.z, player.yaw);
+    if (rangeDoorOf(d)) d = null; // 2026-11-28: the Shooting Range's door stays open: no prompt, F does not close it
+    var rack = null; // 2026-11-28: a weapon on the range's racks
+    if (rangeIn && !t) { var cpR = Math.cos(player.pitch); rack = HubWalk.rackPick(ep, { x: -Math.sin(player.yaw) * cpR, y: Math.sin(player.pitch), z: -Math.cos(player.yaw) * cpR }, W_RACK_REACH); if (rack) { d = null; prompt = '[' + key + '] Take the ' + rack.name; } }
     if (d && !d.def.seam) {
       if (d.state.locked) prompt = d.state.unique === 'Cell' ? 'Locked' : 'Sealed';
       else if (d.state.state === 'closed' || d.state.state === 'closing') prompt = '[' + key + '] Open door';
@@ -1852,6 +2032,7 @@
       if (t && t.kind === 'machine') { Sfx.menuClick && Sfx.menuClick(); walkMenu('traders', t.id); return; } // 2026-11-24: the vending machine's shop page
       if (t && t.kind === 'raid') { Sfx.menuClick && Sfx.menuClick(); walkMenu('raid'); return; }
       if (t && t.kind === 'stash') { Sfx.menuClick && Sfx.menuClick(); walkMenu('stash'); return; }
+      if (rack) { rangeTake(rack.id); walkPrompt(prompt); return; } // 2026-11-28
       if (t && t.kind === 'jukebox') { Sfx.menuClick && Sfx.menuClick(); Jukebox.next(); walkPrompt(HubWalk.promptOf(t, key)); return; } // 2026-11-22 the Jukebox add-on
       if (d && !d.def.seam) {
         if (d.state.locked) Sfx.deny();
@@ -1887,6 +2068,7 @@
     Pirates.clearAll();
     Centipedes.clear();
     Leeches.clear();
+    Whipfins.clear(); whipReset(); // 2026-11-27
     Moths.clear();
     EggClusters.clear();
     Roaches.clear();
@@ -2037,7 +2219,7 @@
     // 2026-11-27 (Laurent): a real death fades to black over CONFIG.death.screenDelay s (the scream plays), then the death screen
     // shows over the black (tick). The airlock has faded already: its screen shows at once, black behind the game-over panel.
     deadShowAt = airlockClosed ? 0 : (CONFIG.death.screenDelay || 0);
-    if (deadShowAt > 0) blackout(0); else { UI.show('dead'); blackout(airlockClosed ? 1 : 0); }
+    if (deadShowAt > 0) blackout(whip.fade); else { UI.show('dead'); blackout(airlockClosed ? 1 : 0); } // whip.fade: dragged under, already black (2026-11-27)
   }
 
   // M5: the numbers for the copyable run report (playtest.js)
@@ -2118,6 +2300,76 @@
     c.right.x = e[0]; c.right.y = e[1]; c.right.z = e[2]; c.up.x = e[4]; c.up.y = e[5]; c.up.z = e[6]; c.fwd.x = -e[8]; c.fwd.y = -e[9]; c.fwd.z = -e[10];
     c.tanX = ty * camera.aspect; c.tanY = ty; c.near = camera.near;
     return Visibility.walk(g, c, { start: start, door: doorStateFor });
+  }
+  // 2026-11-27 (brief v3.72, R1704 to R1715): the Gargantuan Larva, one mesh where LEVEL.gargantuan says (map-loader.js), on its
+  // floor's group; it breathes and sways in its own shader (userData.update). Its collision is raised-floor boxes (look 'gargantuan').
+  var garg = null;
+  function addGargantuan() {
+    garg = null;
+    var g = (LEVEL.gargantuan || [])[0];
+    if (!g || typeof GargantuanModel === 'undefined' || typeof GargantuanRules === 'undefined') return;
+    var m = GargantuanModel.make(CONFIG.gargantuan.look), fl = LevelGraph.floorOf(LEVEL, g.x + 1);
+    var pts0 = GargantuanRules.samples(CONFIG.gargantuan, 160); // deck coordinates, for where the rain lands
+    m.position.set(g.x, g.y, g.z);
+    (floorGroups[fl] || scene).add(m);
+    garg = { mesh: m, floor: fl, at: g, pts0: pts0, pts: GargantuanRules.samples(CONFIG.gargantuan, 60).map(function (s) { return { x: g.x + s.x, y: g.y + s.y, z: g.z + s.z, r: s.r }; }) };
+    // R1785 (look B, R1789): the deck's floodlights, in the scene (not the floor group) so the light count never changes when
+    // floors switch; they go dark (intensity 0) off this floor. No shadows.
+    var GL = CONFIG.gargantuan.lighting, K = GL.looks[GL.pick], rl = [];
+    // R1791: the rain shows by the railing lamps (all round, short reach), not by floodlights
+    (builtLamps || []).forEach(function (lp) { if (lp.def && lp.def.rail) rl.push({ x: lp.def.x, y: lp.def.y, z: lp.def.z, dx: 0, dy: 0, dz: 0, cos: -2, range: CONFIG.look.lights.wall.distance + 1, power: 0.6 }); });
+    garg.floods = (GL.floods === false ? [] : K.floods).map(function (f) {
+      var sl = new THREE.SpotLight(K.colour, 0, f.range, f.angle, K.penumbra, 2);
+      sl.position.set(g.x + f.at[0], g.y + f.at[1], g.z + f.at[2]); sl.target.position.set(g.x + f.aim[0], g.y + f.aim[1], g.z + f.aim[2]);
+      sl.castShadow = false; sl.userData.full = f.intensity; scene.add(sl); scene.add(sl.target);
+      var head = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 0.6, 10), new THREE.MeshBasicMaterial({ color: K.colour })); // the lamp head, glowing
+      head.position.copy(sl.position); head.lookAt(sl.target.position); head.rotateX(Math.PI / 2); (floorGroups[fl] || scene).add(head);
+      var d = new THREE.Vector3().subVectors(sl.target.position, sl.position).normalize();
+      rl.push({ x: sl.position.x, y: sl.position.y, z: sl.position.z, dx: d.x, dy: d.y, dz: d.z, cos: Math.cos(f.angle), range: f.range, power: f.intensity / 4 });
+      return sl;
+    });
+    // R1787: rain over the deck from its ceiling, landing on the walkways, the Larva or the deck
+    var sp = LevelGraph.byId(LEVEL)[g.space], D = CONFIG.gargantuan.deck, top = g.y + (sp && sp.h ? sp.h : 27.3) - 0.1, x1 = g.x + D.w, z1 = g.z + D.d;
+    var plats = (LEVEL.platforms || []).concat(LEVEL.steps || []).filter(function (b) { return b.look !== 'gargantuan' && b.x1 > g.x && b.x0 < x1 && b.z1 > g.z && b.z0 < z1; });
+    if (typeof Rain !== 'undefined') {
+      garg.rain = Rain.create({ x0: g.x, x1: x1, z0: g.z, z1: z1, top: top, lights: rl, ground: function (x, z) {
+        var y = LevelGraph.floorAt(LEVEL, x, z);
+        for (var i = 0; i < plats.length; i++) { var b = plats[i]; if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.top > y) y = b.top; }
+        var t = GargantuanRules.topAt(CONFIG.gargantuan, x - g.x, z - g.z, garg.pts0);
+        return t > 0 ? Math.max(y, g.y + t) : y;
+      } });
+      (floorGroups[fl] || scene).add(garg.rain.group);
+      garg.rainLamps = rl;
+    }
+  }
+  // the breath and rumble (R1710): on its floor while playing, from the nearest part of the body
+  function gargantuanFrame(t) {
+    if (!garg) { if (Sfx.gargantuan) Sfx.gargantuan(null); if (Sfx.rain) Sfx.rain(0); Look.setFogZone && Look.setFogZone(null); return; }
+    var u = garg.mesh.userData; u.update(t);
+    var here = LevelGraph.floorOf(LEVEL, player.x) === garg.floor, sp = here ? LevelGraph.spaceAt(LEVEL, player.x, player.z) : null, onDeck = !!(sp && (sp.id === garg.at.space || sp.group === garg.at.space)); // the deck is cut into pieces (deck, deck.2..) of one group
+    // R1784: the deck's own fog while you are on it; R1785: the floods lit only on this floor
+    if (Look.setFogZone) Look.setFogZone(onDeck ? CONFIG.gargantuan.lighting.fog : null);
+    garg.floods.forEach(function (sl) { sl.intensity = here ? sl.userData.full : 0; });
+    var dt = Math.min(0.05, Math.max(0, t - (garg.t || t))); garg.t = t;
+    if (garg.rain) {
+      garg.rain.group.visible = here;
+      if (here) {
+        // R1791: the rain shows in your flashlight's beam too (a cone from the camera), besides the railing lamps
+        var FL = CONFIG.look.flashlight, list = garg.rainLamps;
+        if (Look.flashOn && Look.flashOn()) {
+          var cd = camera.getWorldDirection(garg.dir || (garg.dir = new THREE.Vector3()));
+          list = list.concat([{ x: camera.position.x, y: camera.position.y, z: camera.position.z, dx: cd.x, dy: cd.y, dz: cd.z, cos: Math.cos(FL.angle * 2.5), range: FL.distance * 1.5, power: 1 }]);
+        }
+        garg.rain.setLights(list);
+        garg.rain.update(dt, { x: player.x, z: player.z });
+      }
+    }
+    if (Sfx.rain) Sfx.rain(state === 'playing' && here ? (onDeck ? 1 : CONFIG.rain.sound.side) : 0);
+    if (!Sfx.gargantuan) return;
+    if (state !== 'playing' || !here) { Sfx.gargantuan(null); return; }
+    var best = null, bd = 1e9, ey = (player.y || 0) + 1.6;
+    garg.pts.forEach(function (p) { var d = Math.hypot(p.x - player.x, p.y - ey, p.z - player.z) - p.r; if (d < bd) { bd = d; best = p; } });
+    Sfx.gargantuan({ x: best.x, z: best.z, d: Math.max(0, bd), rate: u.breathRate || 0 });
   }
   var floorGroups = {}, warmInfo = {}, batchInfo = null; // batchInfo: F0 props merged per room (batch.js)
   function buildWorld() {
@@ -2349,6 +2601,7 @@
     if (!at) player.noise = Math.max(player.noise, radius);
     var SGs = CONFIG.player.speedGauge;
     if (kind === 'walkStep' && !at && SGs && SGs.on) { var cv = an && an.crouchSfx || SGs.stepVol.crouch; Sfx.step(cv + (SGs.stepVol.walk - cv) * player.gaitF); } // 2026-11-20: the speed gauge (rules/gait.js)
+    else if (!at && (kind === 'swimStroke' || kind === 'swimCrawl' || kind === 'splashIn')) Sfx.swim(kind, CONFIG.swim.sound[kind === 'swimStroke' ? 'stroke' : kind === 'swimCrawl' ? 'crawl' : 'splashIn'] * (kind === 'splashIn' ? Math.min(1, radius / CONFIG.swim.noise.splashIn) : 1)); // 2026-11-27: strokes and falling in, Laurent's splash recordings
     else if (kind === 'walkStep') Sfx.step(0.6);
     else if (kind === 'sprintStep') Sfx.step(1);
     else if (kind === 'crouchStep') Sfx.step(an && an.crouchSfx || 0.15);
@@ -2578,7 +2831,7 @@
     if (state === 'walkPaused') { if (a.pause || (a.escape && performance.now() - walkPausedAt > 400)) resume(); return; } // 2026-11-26: the settings screen over the ship; Esc (the footer's ESC RESUME) or Start goes back to walking. The wait: the Esc that opened it never closes it
     if (state === 'dead') { // the death screen stays until MAIN MENU is clicked (R15)
       deadT += dt;
-      if (deadShowAt > 0) { blackout(Math.min(1, deadT / deadShowAt)); if (deadT >= deadShowAt) { deadShowAt = 0; UI.show('dead'); } } // 2026-11-27: the fade, then the screen
+      if (deadShowAt > 0) { blackout(Math.max(whip.fade, Math.min(1, deadT / deadShowAt))); if (deadT >= deadShowAt) { deadShowAt = 0; UI.show('dead'); } } // 2026-11-27: the fade, then the screen
       return;
     }
     if (state === 'closing') { // 2026-11-16: the extraction window ran out; the screen fades to black, then the game is over
@@ -2631,6 +2884,7 @@
         if (Math.hypot(cx - player.x, cz - player.z) > CONFIG.player.interactRange + 0.5) { Spawner.setLooting(false); openBox = null; InvUI.show(inv, null); }
       }
     } else if (a.inventory) { openInv(null); a.interact = false; }
+    swimGate(a); // 2026-11-27: swimming puts the weapon and items away
     if (a.flashlight) { if (gear) Look.toggleFlash(); else { UI.toast('NO FLASHLIGHT EQUIPPED'); Sfx.deny(); } } // R123: T / LB; R369: only with a light in the slot
     if (a.undoFlashlight && gear) Look.toggleFlash(); // R1076: the double tap's first tap toggled the head light; put it back
     if (a.gunLight) { if (Weapons.toggleTip() === null) { UI.toast('NO LASER OR LIGHT ON THIS WEAPON'); Sfx.deny(); } } // 2026-11-21 (Laurent): Y, the gun's Laser Tip or flashlight
@@ -2671,11 +2925,13 @@
     if (Centipedes.holding() || Centipedes.grabbing()) { a.moveX = 0; a.moveZ = 0; a.sprint = false; a.jump = false; } // C3: held by a Centipede, no walking (R519)
     var eggMul = EggClusters.speedMul(); if (eggMul < 1) { a.moveX *= eggMul; a.moveZ *= eggMul; } // E3: 15% slower per tiny Centipede on you, multiplied (R841 A)
     var leechMul = Leeches.speedMul(); if (leechMul < 1) { a.moveX *= leechMul; a.moveZ *= leechMul; a.sprint = false; a.jump = false; } // L3: half speed per Leech on a leg, two hold you still (R592)
-    var wade = Hazards.floodUnder(player);
+    player.water = LEVEL.hazards && LEVEL.hazards.length && typeof SwimRules !== 'undefined' ? SwimRules.deepFloor(LEVEL.hazards, player.x, player.z) : null; // 2026-11-27: deep water under you (Player.update swims on it)
+    var wade = player.swimming ? null : Hazards.floodUnder(player); // swimming is not wading
     player.wading = !!wade; // R575: shallow water: 60% speed (Player.update); sprint allowed since 2026-11-17
     if (wade && !CONFIG.hazards.flood.sprint) a.sprint = false; // 2026-11-17 (Laurent): sprinting while wading allowed (CONFIG.hazards.flood.sprint). the player never burns (fire hurts only while you stand in it), so there is nothing to put out here
     Player.update(player, a, dt, walkNear(blocking), onNoise, Stamina); // 2026-11-24: only the solids near you (was all of them, twice a frame)
     legsUpdate(); // 2026-11-22: your legs while seated
+    if (typeof SwimAnim !== 'undefined') SwimAnim.update(dt, player); // 2026-11-27 (Depot): the stroke, and its bob and rock (player.swimView)
     leanStep(a, dt); // 2026-11-18: Q / E lean (keyboard only)
     shaftCross(); // F3: partway up or down a shaft you move to the other floor's coordinates
     if (player.fallDrop) fallHurt(player.fallDrop); // v1.67 fall damage (R627)
@@ -2760,7 +3016,7 @@
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.live() && Save.current().mode === 'easy'), // 2026-11-27 (Laurent): Easy reloads on an empty trigger pull
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, // sprint pose, sprint cancels a reload; v1.67: lowered during a pull-up too
-      boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
+      boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Whipfins.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
       onNoise: onNoise,
       // R396: a reload of a weapon with ammo kinds takes its rounds straight from the grid: the favoured kind first
       feed: function (type, n, prefer) { var out = []; InvRules.takeAmmo(inv, type, n, prefer, out); if (invOpen) InvUI.render(); return out; },
@@ -2810,6 +3066,13 @@
           if (t.hatch && (!eq || run.time - hitSoundT > 0.12 || ekill)) { if (part === 'head') Sfx.hitHead(kind); else Sfx.hitBody(kind); hit = { head: part === 'head', kill: ekill }; if (eq) hitSoundT = run.time; }
           if (ekill) kill(t.hatch ? 'hatchling' : 'egg');
           return ekill;
+        }
+        if (t.whipfin) { // 2026-11-27 Whipfins: 60 HP, no armour (R1698); it lets go when it dies
+          var wkill = Whipfins.hit(t.whipfin, dmg, part, kind, src);
+          if (part === 'head') Sfx.hitHead(kind); else Sfx.hitBody(kind);
+          hit = { head: part === 'head', kill: wkill };
+          if (wkill) kill('whipfin');
+          return wkill;
         }
         if (t.leech) { // L3: no armour (R595); fire on a coiled one or electricity makes it let go (R593, R597)
           var lkill = Leeches.hit(t.leech, dmg, part, kind, src), lq = kind === 'stream' || kind === 'burn' || kind === 'burnWall';
@@ -2913,7 +3176,7 @@
     });
     if (!noSpawn) Spawner.update(dt, { t: run.time, player: player, seen: seen, dir: Director.spawnCtx(player) });
     var carried = 0; InvRules.allItems(inv).forEach(function (o) { carried += DirectorRules.itemValue(CONFIG.director, o.rarity); });
-    Director.update(dt, { chased: Astropods.all().some(function (p) { return p.mode === 'chase' || p.mode === 'contact'; }) || Centipedes.huntingPlayer() /* C3: falling on you or holding you */ || Leeches.onPlayer() > 0 /* L3: R590, a Leech on your leg is more intense */ || EggClusters.chasingPlayer() /* E3: R837, like tiny Astropods */ || (CONFIG.director.confront && CONFIG.director.confront.on && Pirates.spotting()) /* D8 (2026-11-27): a Pirate with you spotted */, hp: player.hp, maxHp: CONFIG.player.maxHp, value: carried, player: player,
+    Director.update(dt, { chased: Astropods.all().some(function (p) { return p.mode === 'chase' || p.mode === 'contact'; }) || Centipedes.huntingPlayer() /* C3: falling on you or holding you */ || Whipfins.hunting() /* 2026-11-27 R1703 */ || Leeches.onPlayer() > 0 /* L3: R590, a Leech on your leg is more intense */ || EggClusters.chasingPlayer() /* E3: R837, like tiny Astropods */ || (CONFIG.director.confront && CONFIG.director.confront.on && Pirates.spotting()) /* D8 (2026-11-27): a Pirate with you spotted */, hp: player.hp, maxHp: CONFIG.player.maxHp, value: carried, player: player,
       exHolding: run.hold > 0 && Director.exState() === 'green' });
     Doors.setExit(Director.exState(), Director.exLeft()); // D4: the airlock door shows the countdown
     var alarmReach = Director.takeAlarm(); if (alarmReach > 0) airlockAlarm(alarmReach);
@@ -2943,6 +3206,7 @@
     // Leeches (L3, 2026-11-17): swim under the murk of Shallow water rooms, wind round a leg (yours or a Pirate's)
     Leeches.update(dt, { player: player, los: losClear, noSpawn: noSpawn, larvae: Larvae, pirates: Pirates.targets().map(function (t) { return t.pirate; }),
       hurtPirate: function (p, d) { return Pirates.hit(p, d, 'body', 'leech', { family: 'leech', ignoresArmour: true }, null); } });
+    whipStep(dt); // 2026-11-27 Whipfins: deep water (Depot)
     // Egg Clusters (E3, 2026-11-19): touched, shot or burnt in Centipede zones; tiny Centipedes swarm and cling (R829 to R854)
     EggClusters.update(dt, { player: player, los: losClear, passable: Doors.passable, solids: blocking, fires: Weapons.fireZones(), noSpawn: noSpawn,
       pirates: Pirates.targets().map(function (t) { return t.pirate; }),
@@ -3588,12 +3852,23 @@
       if (!ground) { lift = D.air.lift; u = D.air.fwd * (i ? -1 : 1); }
       return { n: n, z: u * df, x: -u * ds, y: lift, toe: lift > 0 ? 0.25 * lift / D.lift : 0 }; // local +x is your left
     });
+    var cb = (D.crouchBack || 0) * gaitL.c; // 2026-11-27: crouched, the hips sit further back (the torso leans over them); the feet stay put
+    feet.forEach(function (f) { f.z += cb; });
     var H = d.H0 - gaitL.c * D.crouch, reach = d.L1 + d.L2 - 0.004;
     feet.forEach(function (f) { if (f.y === 0) { var hz = Math.hypot(f.z, f.x); H = Math.min(H, d.AY + Math.sqrt(Math.max(0, reach * reach - hz * hz))); } });
     gaitL.H = gaitL.H == null ? H : gaitL.H + (H - gaitL.H) * Math.min(1, dt * 20);
     P.pelvis.position.y = gaitL.H;
     feet.forEach(function (f) { PlayerLegs.solve({ hip: P['hip' + f.n], knee: P['knee' + f.n], ankle: P['ankle' + f.n] }, d, gaitL.H, f.x, f.y, f.z, f.toe); });
-    standObj.position.set(player.x - fx * D.back, player.y, player.z - fz * D.back);
+    // 2026-11-27 (Laurent: "make looking down show a torso, not floating waist"): the spine leans forward with the crouch, rolls
+    // part way toward a lean, and stretches or shortens a little (TO.squash) so the top of the chest stays about TO.neck under the eye
+    var TO = D.torso, sp = P.spine;
+    if (sp && TO && TO.on && d.T) {
+      var eye = eyePos(), ex = -((eye.x - player.x) * rx + (eye.z - player.z) * rz); // rig +x is your left
+      var v = Math.max(0.05, eye.y - TO.neck - (player.y + gaitL.H + 0.02));
+      var roll = Math.max(-TO.maxRoll, Math.min(TO.maxRoll, Math.atan2(ex, v) * TO.leanShare)), bend = TO.maxBend * gaitL.c;
+      sp.rotation.set(bend, 0, -roll); sp.scale.y = Math.max(TO.squash[0], Math.min(TO.squash[1], v / (d.T * Math.cos(roll) * Math.cos(bend))));
+    }
+    standObj.position.set(player.x - fx * (D.back + cb), player.y, player.z - fz * (D.back + cb));
     standObj.rotation.y = player.yaw + Math.PI; standObj.visible = true;
   }
   function legsUpdate() {
@@ -3631,7 +3906,10 @@
     if (state === 'playing' || state === 'walk') { var cok = Cola.shake(); ck = { pitch: ck.pitch + cok.pitch, roll: ck.roll + cok.roll }; } // 2026-11-21: the head tips back to drink
     var ep = eyePos(), lr = -(player.lean || 0) * CONFIG.player.lean.roll; // 2026-11-18: lean slides the eye and rolls the view
     camera.position.set(ep.x + bo.x + bx, ep.y - sink * 1.2, ep.z + bo.z + bz);
-    camera.rotation.set(player.pitch + bo.pitch + gk.pitch + ck.pitch, player.yaw + bo.yaw + gk.yaw, sink * 0.6 + bo.roll + gk.roll + ck.roll + lr);
+    underwaterView(ep); // 2026-11-27 Whipfins (R1696)
+    var swv = player.swimView || { pitch: 0, roll: 0 }; // 2026-11-27: the stroke rocks the view
+    var wv = player.whipView; if (wv) { swv = { pitch: swv.pitch + wv.pitch, roll: swv.roll + wv.roll }; camera.position.y += wv.y; } // 2026-11-27: the Whipfin's grab
+    camera.rotation.set(player.pitch + bo.pitch + gk.pitch + ck.pitch + swv.pitch, player.yaw + bo.yaw + gk.yaw, sink * 0.6 + bo.roll + gk.roll + ck.roll + lr + swv.roll);
     shaftView(); // F3: in the pit under a hole the camera is on the lower floor; near a shaft the other floor is drawn through it
     // 2026-11-18: draw only as far as the fog reaches (CONFIG.look.viewPastFog); nothing past it can be seen
     var far = scene.fog ? scene.fog.far + ((CONFIG.look && CONFIG.look.viewPastFog) || 3) : 120;
@@ -3704,6 +3982,7 @@
     Look.update(dt, shaftCam ? shaftCam.x : player.x, shaftCam ? shaftCam.z : player.z, lampNear); // F3: the other floor's lamps through the hole
     if (typeof PropLook !== 'undefined' && PropLook.tick) PropLook.tick(now / 1000); // R751: blinking lights on set pieces (the radio transmitter)
     Sfx.lighterFlame(state === 'playing' && Smoking.flameLit()); // 2026-11-16: the flame loop while the lighter burns (silent when paused)
+    gargantuanFrame(now / 1000); // 2026-11-27: the Gargantuan Larva breathes; its sound on its floor
     if (Sfx.fires) Sfx.fires(state === 'playing' ? Weapons.fireZones() : []); // 2026-11-26: fire patches burn with Laurent's recording (CONFIG.audio.sampleFire; silent when paused)
     var tf1 = ft.on ? performance.now() : 0;
     render();
@@ -3716,7 +3995,7 @@
         '\npods  ' + Astropods.all().map(function (p) { return (p.waiting ? 'D' : p.mode[0]) + Math.round(p.hp); }).join(' ') +
         '\n' + (state === 'playing' || state === 'paused' ? Pirates.info(run.time) : '') +
         '\n' + (state === 'playing' || state === 'paused' ? Centipedes.info() : '') +
-        (state === 'playing' || state === 'paused' ? '\n' + Leeches.info() : '') +
+        (state === 'playing' || state === 'paused' ? '\n' + Leeches.info() + (Whipfins.info() ? '\n' + Whipfins.info() : '') : '') +
         (state === 'playing' || state === 'paused' ? '\n' + EggClusters.info() : '') +
         '\n' + (state === 'playing' || state === 'paused' ? Moths.info() : '') +
         '\n' + (state === 'playing' || state === 'paused' ? Roaches.info() + '\n' + Larvae.info() : '') +
@@ -3728,6 +4007,9 @@
   // Hooks for automated checks (and handy in the browser console)
   if (/[?&]flaretest/.test(location.search)) { var flareTestT = setInterval(function () { if (state === 'playing' && window.DTO) { clearInterval(flareTestT); window.DTO.flareTest(); } }, 500); } // 2026-11-22: ?flaretest sets the flare test up when the run starts
   window.DTO = {
+    // 2026-11-28 the Shooting Range: info(), force(true | false | null) (open it or shut it on this page, null = the save decides; re-enters the ship)
+    range: { info: function () { var r = HubWalk.range && HubWalk.range(); return r ? { open: r.open, inside: rangeIn, holes: r.holes, holstered: Weapons.holstered(), low: Weapons.lowReady(), mags: Weapons.slotsInfo().map(function (o) { return o.id + ':' + o.mag; }).join(), door: Doors.byId(r.door.id) && Doors.byId(r.door.id).state.state } : null; },
+      force: function (on) { HubWalk.rangeForce(on); if (state === 'walk') startWalk(true); return this.info(); } },
     prologue: { stage: function () { return Onboarding.stage(); }, step: function (id) { return Onboarding.step(id); }, press: function () { Onboarding.press(); }, blocking: function () { return Onboarding.blocking(); } }, // 2026-11-27 onboarding
     // 2026-11-26 storage noise: bag.wear(id) puts that Storage item in the BAG slot (null = none), bag.step(kind) makes one step of
     // that kind ('walkStep' | 'sprintStep' | 'crouchStep') and returns how far it was heard (m)
@@ -3743,6 +4025,11 @@
     // room culling C2 (2026-11-19): the Three.js objects, for checks in the browser pane (debug only)
     three: function () { return { scene: scene, camera: camera, renderer: renderer, floors: floorGroups }; },
     // 2026-11-18: lean() -> { lean, eye, upright, roll } (eye = where the camera stands now, upright = with no lean)
+    // 2026-11-27 (Depot swimming): where you are in the water; place(x, z, y) puts you there (y: feet; default the landing's 0)
+    swim: function () { var w = player.water, e = eyePos(); return { swimming: !!player.swimming, water: w ? w.space : null, surface: w ? w.depth : null, y: +player.y.toFixed(3), eye: +e.y.toFixed(3),
+      x: +player.x.toFixed(2), z: +player.z.toFixed(2), style: player.swim ? player.swim.style : null, phase: player.swim ? +player.swim.phase.toFixed(2) : null, pull: !!(player.pull && player.pull.fromWater),
+      holstered: Weapons.holstered(), hp: +player.hp.toFixed(1), anim: typeof SwimAnim !== 'undefined' ? SwimAnim.state() : null }; },
+    swimPlace: function (x, z, y, yaw) { player.x = x; player.z = z; player.y = y || 0; player.vy = 0; player.onGround = false; player.airBase = player.fallTop = player.y; if (yaw != null) player.yaw = yaw; return this.swim(); },
     lean: function () { var e = eyePos(); return { lean: +player.lean.toFixed(3), eye: { x: +e.x.toFixed(3), y: +e.y.toFixed(3), z: +e.z.toFixed(3) }, upright: { x: +player.x.toFixed(3), z: +player.z.toFixed(3) }, yaw: +player.yaw.toFixed(3), roll: +camera.rotation.z.toFixed(3) }; },
     // 2026-11-16 Smoking (R422 to R432): give(n) Cigarettes, hold() the first one, state() of the cigarette, stat() / setStat(v) the secret
     // stat (cigarettes' worth), lighter(on), truces() of the Pirates
@@ -4073,6 +4360,12 @@
     leeches: function () { return { list: Leeches.state(), onYou: Leeches.onPlayer(), dps: Leeches.playerDps(), speedMul: Leeches.speedMul() }; }, // Leech L3
     spawnLeech: function (dist) { var l = Leeches.spawnInFront(player, dist); return l ? l.id : null; }, leechOnLeg: function () { var l = Leeches.putOnLeg(player); return l ? l.id : null; },
     clearLeeches: function () { Leeches.clear(); }, leechRoll: function () { Leeches.skipRoll(); },
+    // 2026-11-27 Whipfins: their states, your side (held, breath, fade, hands), spawn one ahead, one onto you, peek now, remove all
+    whipfins: function () { return { list: Whipfins.state(), onYou: Whipfins.holders(), under: player.under ? player.under.mode : null, breath: +whip.breath.toFixed(2), fade: +whip.fade.toFixed(3),
+      hands: Weapons.waterHands(), armed: !!player.waterArmed, holstered: Weapons.holstered(), underwater: uw.on, events: Whipfins.events(), heard: Whipfins.heard() }; },
+    spawnWhipfin: function (dist) { var w = Whipfins.spawnInFront(player, dist); return w ? w.id : null; }, whipfinGrab: function () { var w = Whipfins.grabMe(player); return w ? w.id : null; },
+    whipfinPeek: function () { return Whipfins.peekNow(); }, clearWhipfins: function () { Whipfins.clear(); },
+    whipfinHit: function (id, dmg) { var w = Whipfins.all().filter(function (q) { return q.id === id; })[0]; if (!w) return null; var k = Whipfins.hit(w, dmg == null ? 999 : dmg); if (k) kill('whipfin'); return k; },
     roaches: function () { return { list: Roaches.state(), stats: Roaches.stats(), heard: Roaches.heard(), corners: Roaches.corners().length, kills: run.roachKills || 0 }; }, // Roach R3
     manglers: function () { return Astropods.manglers().map(function (p) { return { id: p.id, size: +p.size.toFixed(2), hp: Math.round(p.hp), mode: p.mode, aggro: !!p.aggro, heardThrough: !!p.heardThrough, door: p.mDoor ? p.mDoor.id : null, x: +p.x.toFixed(2), z: +p.z.toFixed(2), eaten: p.eaten, blasted: !!p.blasted }; }); }, // M3
     doorHealth: function () { var C = CONFIG.astropods.mangler.rules, out = {}; Doors.all().forEach(function (d) { var hp = MangleRules.doorHp(C, d.state, Doors.isAirlock(d)); if (d.state.mDmg || d.state.broken) out[d.def.id] = { hp: hp, dmg: d.state.mDmg || 0, broken: !!d.state.broken }; }); return out; },

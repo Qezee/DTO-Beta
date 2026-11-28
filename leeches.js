@@ -16,7 +16,7 @@ var Leeches = (function () {
   var V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
   function sm(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
 
-  function floods() { return (LEVEL.hazards || []).filter(function (h) { return h.type === 'flood'; }); }
+  function floods() { return (LEVEL.hazards || []).filter(function (h) { return h.type === 'flood' && !h.deep; }); } // 2026-11-27 (R1687): no Leeches in deep water
   function inFlood(f, x, z) { return HazardRules.inside(f, x, z); }
   function randomIn(f, rand) {
     for (var i = 0; i < 30; i++) {

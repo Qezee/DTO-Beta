@@ -15,6 +15,7 @@
 <script>document.write('<script src="loading.js?v=' + Date.now() + '"><\/script>');</script><!-- 2026-11-22: the raid loading screen, first so it is up before the game loads -->
 <div id="view"></div>
 
+<div id="underwater"></div><!-- 2026-11-27 Whipfins (R1696): the tint with your eyes under the water -->
 <div id="blackout"></div>
 <div id="hud" class="hidden minimal"><!-- R729: minimal unless CONFIG.ui.fullHud (debug panel "Full HUD") -->
   <div id="hurt"></div>
@@ -39,7 +40,7 @@
   <div id="prompt" class="hidden"><span id="promptText"></span><div id="holdBar"><div id="holdFill"></div></div></div>
   <div id="place"></div>
   <div id="clock">00:00</div>
-  <div id="hpBox"><div class="hudLabel">HP <span id="hpTags"></span></div><div id="hp"></div><div id="stam"></div><div id="hpStatus"></div></div><!-- R737: #hpStatus, the bonuses and afflictions beside the bar -->
+  <div id="hpBox"><div class="hudLabel">HP <span id="hpTags"></span></div><div id="hp"></div><div id="stam"></div><div id="breath"><div class="fill"></div></div><div id="hpStatus"></div></div><!-- R737: #hpStatus, the bonuses and afflictions beside the bar -->
   <div id="useBar"><div class="hudLabel">USING MED</div><div id="useTrack"><div id="useFill"></div></div></div>
   <div id="speedGauge"></div><!-- 2026-11-20 (Laurent): the mouse wheel speed gauge, always shown (CONFIG.ui.speedGauge) -->
   <div id="noiseBox"><div class="hudLabel">NOISE <span id="noiseText">silent</span></div><div id="noiseMeter"><div id="noiseFill"></div></div></div>
@@ -262,6 +263,12 @@ T ............... FLASHLIGHT</div>
     <label><input id="dbgCentiLog" type="checkbox"> Log their states in the console</label>
     <div class="dbgHint">State, countdown and spawn checks are in the info text. They spawn on their own only in Centipede zone spaces (tick box in BluuPrints), e.g. ?map=test-map.</div>
   </details>
+  <details class="dbgGroup"><summary>Whipfins</summary>
+    <div class="dbgRow"><button id="dbgWhipSpawn">Spawn one in the deep water ahead</button><button id="dbgWhipGrab">Put one on me</button></div>
+    <div class="dbgRow"><button id="dbgWhipPeek">Peek now</button><button id="dbgWhipClear">Remove all Whipfins</button></div>
+    <label><input id="dbgWhipLog" type="checkbox"> Log their states in the console</label>
+    <div class="dbgHint">Deep water only (Depot: the pool and the W rooms, ?map=depot). "Put one on me" needs you swimming. States are in the info text.</div>
+  </details>
   <details class="dbgGroup"><summary>Leeches</summary>
     <div class="dbgRow"><button id="dbgLeechSpawn">Spawn one in the water ahead</button><button id="dbgLeechLeg">Put one on my leg</button></div>
     <div class="dbgRow"><button id="dbgLeechRoll">Spawn roll now</button><button id="dbgLeechClear">Remove all Leeches</button></div>
@@ -376,6 +383,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'world-flags.js',
     'rules/planter-fire.js', // 2026-11-26: before map-loader.js, which keeps burnt planters dead from their world flags
     'rules/map-rules.js', // 2026-11-22 Map Rules (per-map settings, tools/map-rules.html)
+    'rules/gargantuan.js', // 2026-11-27 Gargantuan Larva collision (map-loader.js)
     'map-loader.js',
     'rules/doors.js',
     'rules/levelgraph.js',
@@ -448,6 +456,8 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'models/bolt-money.js', // 2026-11-26: the Bolts' currency looks
     'rules/attach.js',
     'rules/climb.js',
+    'rules/swim.js', // 2026-11-27 (Depot): swimming
+    'rules/whipfin.js', // 2026-11-27: Whipfins
     'models/attachments.js',
     'settings.js',
     'rules/keybinds.js', // 2026-11-25: key bindings and Will Mode (pause screen, KEY BINDINGS)
@@ -549,6 +559,9 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'anim/leech-anim.js',
     'rules/leech.js',
     'leeches.js',
+    'models/whipfin-model.js', // 2026-11-27: Whipfins
+    'anim/whipfin-anim.js',
+    'whipfins.js',
     'models/egg-cluster-model.js',
     'rules/eggcluster.js',
     'eggclusters.js',     // 2026-11-19 Egg Clusters E3
@@ -561,6 +574,8 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'rules/roach.js',
     'roaches.js',
     'models/larva-model.js', // 2026-11-22 Larvae V3
+    'models/gargantuan-model.js', // 2026-11-27 Gargantuan Larva (Depot)
+    'rain.js', // 2026-11-27 rain on Depot's Larva deck (R1787)
     'rules/larvae.js',
     'larvae.js',
     'punch-sample-data.js', // 2026-11-27: the fists' punch and whiff recordings
@@ -581,6 +596,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'spacemap.js', // 2026-11-22 the RAID tab's space map (raid-map-plan.md)
     'hub.js', // 2026-11-20: save slots and the HUB screen (H2)
     'demo-console.js', // 2026-11-26: the hidden debug console (Shift + 3 + Space held), demo too
+    'rules/range.js', // 2026-11-28 the HUB Shooting Range's rules
     'hub-walk.js', // 2026-11-22: the walkable HUB ship (hub-walk-plan.md)
     'jukebox.js', // 2026-11-22: the Jukebox HUB add-on (model and placeholder music)
     'quest-raid.js', // 2026-11-21: trader quests in the raid (spawns, repairs)

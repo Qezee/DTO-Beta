@@ -301,3 +301,10 @@ button.padFocus { outline: 2px solid #f0d060; box-shadow: 0 0 10px rgba(240,208,
 
 /* 2026-11-26 (Laurent, R1574): the demo menu is the saves and the controls only; the HUB RAID tab has no TEST MAPS box */
 body.demo #startBtn, body.demo #mapRow, body.demo #mapFinalRow, body.demo #mapNote, body.demo #menu .note, body.demo .smTest { display: none !important; }
+
+/* 2026-11-27 Whipfins (R1696): under the water, a dark blue-green tint and the breath bar */
+#underwater { position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0; transition: opacity 0.25s;
+  background: radial-gradient(ellipse at center, rgba(14,14,14,0.55) 0%, rgba(0,0,0,0.97) 100%); } /* 2026-11-27: black, after Depot's black water (was blue-green) */
+#breath { display: none; width: 120px; height: 5px; margin-top: 5px; background: rgba(20,30,34,0.9); }
+#breath .fill { height: 100%; width: 100%; background: #9cd3dc; }
+#breath.low .fill { background: #e0703a; }

@@ -3,6 +3,7 @@ var Sfx = (function () {
   var ctx = null, master = null, noiseBuf = null, muted = false;
   var bedBus = null, bed = null; // sound pass 1: the ambient bed (ambience.js), under its own gain so mute covers it
   var duckG = null, humG = null, lis = { x: 0, z: 0, yaw: 0 }, lampNodes = {}, low = null;
+  var gargV = null, rainV = null; // 2026-11-27: the Gargantuan Larva's breath and rumble voice (Sfx.gargantuan), the rain's hiss (Sfx.rain)
 
   // Where a world sound is, seen from the player: x right, z behind (Web Audio's listener faces -z)
   function local(x, z) {
@@ -76,15 +77,19 @@ var Sfx = (function () {
   function later(fn, ms) { var o = cur; setTimeout(function () { var prev = cur; cur = o; try { fn(); } finally { cur = prev; } }, ms); }
 
   // 2026-11-21 (R1109, CONFIG.helmets.muffle): the EVA Helmet muffles everything you hear, about 60% quieter and dull
-  var earLp = null, earG = null, muffled = false;
+  var earLp = null, earG = null, muffled = false, underwater = false;
   function setMuffle(on, now) {
     muffled = !!on;
     if (!ctx || !earLp) return;
-    var M = CONFIG.helmets.muffle, t = ctx.currentTime, r = now ? 0.001 : M.ramp;
+    var M = CONFIG.helmets.muffle, U = CONFIG.whipfins && CONFIG.whipfins.under, t = ctx.currentTime, r = now ? 0.001 : M.ramp;
+    var lp = 20000, g = 1;
+    if (muffled) { lp = M.lowpass; g = M.gain; }
+    if (underwater && U) { lp = Math.min(lp, U.lowpass); g = Math.min(g, U.gain); } // 2026-11-27 (R1696): your ears under the water
     earLp.frequency.cancelScheduledValues(t); earG.gain.cancelScheduledValues(t);
-    earLp.frequency.setTargetAtTime(on ? M.lowpass : 20000, t, r / 3); earLp.Q.value = M.q;
-    earG.gain.setTargetAtTime(on ? M.gain : 1, t, r / 3);
+    earLp.frequency.setTargetAtTime(lp, t, r / 3); earLp.Q.value = M.q;
+    earG.gain.setTargetAtTime(g, t, r / 3);
   }
+  function setUnderwater(on) { on = !!on; if (on === underwater) return; underwater = on; setMuffle(muffled); }
   // 2026-11-21: the helmet clank's take and its tuning (CONFIG.audio.foley.helmet). Returns { take, p (the variant, pitched), vol, rate, lp }
   var lastHelmetTake = null, lastFleshTake = null;
   function helmetTake(take, self) {
@@ -184,6 +189,24 @@ var Sfx = (function () {
     var S = CONFIG.audio.sampleSplash;
     if (!ctx || muted || v <= 0.02 || !S || !S.on || !S[kind] || typeof Foley === 'undefined') return;
     Foley.splashes(ctx, cur || master, ctx.currentTime + 0.003, v, S[kind]);
+  }
+  // 2026-11-27 (Laurent: "Yes, a quiet blub", for the Whipfin's surface bubbles): two or three blubs a burst, staggered; each a narrow band of
+  // noise sweeping up (a bubble's resonance as it breaks) over a soft low knock of water; noise only, no clean tone (R309). Placed with from().
+  // Numbers CONFIG.whipfins.bubbles.sound [CLAUDE; Laurent tunes by ear]
+  function whipBubbles(v) {
+    var B = CONFIG.whipfins && CONFIG.whipfins.bubbles && CONFIG.whipfins.bubbles.sound;
+    if (!ctx || muted || !B || !B.on || v <= 0.02) return;
+    var n = B.blubs[0] + Math.floor(Math.random() * (B.blubs[1] - B.blubs[0] + 1)), at = 0;
+    for (var i = 0; i < n; i++) {
+      (function (w) {
+        later(function () {
+          var f0 = B.f0[0] + Math.random() * (B.f0[1] - B.f0[0]);
+          sweep(B.dur, B.vol * w, f0, f0 * B.up, B.q, 0.006);
+          noise(B.dur * 0.6, B.vol * B.knock * w, 'lowpass', B.knockF, 0.003);
+        }, at);
+      })(v * (0.6 + 0.4 * Math.random()));
+      at += B.gap[0] + Math.random() * (B.gap[1] - B.gap[0]);
+    }
   }
   function elevRec(cue, v, part, dur) { // 2026-11-18: Laurent's freight elevator recording under the picked take (Foley.elevRec)
     if (!ctx || muted || typeof Foley === 'undefined' || !Foley.elevRec) return;
@@ -333,6 +356,10 @@ var Sfx = (function () {
     fallHurt: function (v) { fol('fallHurt', v == null ? 1 : v); },    // the fall costs bars
     bagStep: function (mat, v) { var S = CONFIG.storageNoise; if (S && v > 0.02) recPlay(mat === 'metal' ? 'stp_bagMetal' : mat === 'bolts' ? 'stp_bagBolts' : 'stp_bagCloth', v, S); }, // 2026-11-26 (Laurent): the worn Storage item rustling (cloth), creaking (metal) or rattling (bolts: the Craftsman) with a step, his two recordings (CONFIG.storageNoise)
     hazardStep: function (type, v, kind) { var c = { water: 'stepWater', glass: 'stepGlass', grating: 'stepGrating', flood: 'stepWade' }[type]; if (type === 'flood') splashes(kind === 'sprintStep' || kind === 'land' ? 'sprint' : 'wade', v); if (c && !stepRec(c, v)) fol(c, v); }, // 2026-11-25: grating, puddle and wading steps from Laurent's recordings (CONFIG.audio.sampleSteps); 2026-11-17: + splash recordings in shallow water (a burst sprinting or landing); kind: 'walkStep' | 'sprintStep' | 'crouchStep' | 'land'. // flood: a stride through shallow water (R574, CONFIG.audio.foley.stepWade)
+    swim: function (kind, v) { // 2026-11-27 (Depot): a breaststroke, a crawl stroke or falling into deep water: Laurent's splash recordings (CONFIG.audio.sampleSplash swim / crawl / splashIn) over a soft wading take
+      splashes(kind === 'swimCrawl' ? 'crawl' : kind === 'splashIn' ? 'splashIn' : 'swim', v);
+      var w = v * (kind === 'splashIn' ? 0.9 : 0.5); if (!stepRec('stepWade', w)) fol('stepWade', w);
+    },
     rattle: function (v) { fol('chains', v == null ? 1 : v); },
     alarm: function (v) { fol('alarm', v); },
     zap: function (v) { fol('crackle', v); },          // live cable crackle, and the shock when touching it
@@ -613,6 +640,17 @@ var Sfx = (function () {
     leechGrab: function (v) { v = v == null ? 1 : v; splashes('grab', v); fol('leechGrab', v); }, // + a burst of Laurent's splash recordings (CONFIG.audio.sampleSplash)
     leechBite: function (v) { v = v == null ? 1 : v; splashes('bite', v); fol('leechBite', v); }, // + a little thrashing splash (2026-11-17)
     leechDie: function (v) { v = v == null ? 1 : v; splashes('die', v); fol('leechDie', v); },
+    // 2026-11-27 Whipfins (R1703): gritty placeholders from the Leech and splash sets until Laurent picks by ear. Place with from().
+    // peek: a small slop at the surface; spot: the swim burst; grab: the grab splash and its thrash; drag: a thrash; die: the death splash
+    whipfin: function (kind, v) {
+      v = v == null ? 1 : v;
+      if (kind === 'peek') { splashes('bite', v * 0.5); return; }
+      if (kind === 'spot') { fol('leechSwim', v); return; }
+      if (kind === 'grab') { splashes('grab', v); fol('leechGrab', v); return; }
+      if (kind === 'drag') { splashes('bite', v); fol('leechBite', v * 0.7); return; }
+      if (kind === 'die') { splashes('die', v); fol('leechDie', v); }
+      if (kind === 'bubble') whipBubbles(v); // 2026-11-27 (Laurent: "a quiet blub"): its surface bubbles
+    },
     // Egg Clusters E4 (2026-11-19): place each with from(at, range); ranges in CONFIG.eggClusters.game.sound. No splash (R839)
     eggBurst: function (v) { fol('eggBurst', v == null ? 1 : v); },
     eggCrawl: function (v) { var H = CONFIG.audio.sampleCrawl && CONFIG.audio.sampleCrawl.hatchling, w = v == null ? 1 : v; if (!(H && crawlRec('centStep', w * H.vol, H.rate))) fol('eggCrawl', w); }, // 2026-11-26: the Centipede take pitched up and quieter
@@ -729,6 +767,7 @@ var Sfx = (function () {
     centDig: function (phase, dur, v) { fol('centDig', v == null ? 1 : v, { family: phase, dur: dur }); }, // R525: 'burrow' | 'emerge'
     old_whoosh: function (kind) { var w = WHOOSH[kind] || WHOOSH.bare; sweep(w[0], w[1], w[2], w[3], w[4], w[5]); },
     setMuffle: setMuffle, muffled: function () { return muffled; }, // 2026-11-21: EVA Helmet
+    setUnderwater: setUnderwater, underwater: function () { return underwater; }, // 2026-11-27 (R1696): eyes under the water
     setHum: function (v) { if (humG) humG.gain.setTargetAtTime(v, ctx.currentTime, 0.05); }, // 2026-11-26: AMBIENT HUM (Settings.on('ambient'))
     setMuted: function (m) { muted = m; if (bedBus) bedBus.gain.value = m ? 0 : CONFIG.audio.master; },
     // 2026-11-22: the Jukebox (jukebox.js) plays through the bed's bus (the master volume and mute cover it); local(): where a point is from the player
@@ -860,6 +899,66 @@ var Sfx = (function () {
         v.g.gain.cancelScheduledValues(now); v.g.gain.setTargetAtTime(0.0001, now, P.fadeOut / 3); fireVoiceStop(v, now + P.fadeOut + 0.1);
       });
       fireVoices = next;
+    },
+    // 2026-11-27 (R1710): the Gargantuan Larva's deep slow breath and low rumble, heard on its floor. Every frame:
+    // st = { x, z, d (m to the nearest part of the body), rate (how fast the swell moves, per s: + in, - out) } or null (off, paused, another floor).
+    // All noise (brown rumble, a band of noise for the breath through a grit saturator), no tones (R309); numbers CONFIG.gargantuan.sound
+    gargantuan: function (st) {
+      var S = CONFIG.gargantuan && CONFIG.gargantuan.sound;
+      if (!ctx || !S || typeof SoundKit === 'undefined') return;
+      var now = ctx.currentTime, on = !!st && !muted && st.d < S.range;
+      if (!on) { if (gargV) { var v0 = gargV; gargV = null; v0.g.gain.setTargetAtTime(0.0001, now, 0.4); setTimeout(function () { try { v0.rs.stop(); v0.bs.stop(); v0.out.disconnect(); } catch (e) {} }, 2500); } return; }
+      if (!gargV) {
+        var v = gargV = { g: ctx.createGain(), pn: ctx.createPanner(), out: ctx.createGain() };
+        v.pn.panningModel = 'HRTF'; v.pn.distanceModel = 'linear'; v.pn.rolloffFactor = 0;
+        v.g.gain.value = 0.0001; v.g.connect(v.pn); v.pn.connect(v.out); v.out.connect(master);
+        // rumble: looped brown noise, low-passed, a slow wobble on its level
+        v.rs = ctx.createBufferSource(); v.rs.buffer = SoundKit.brownBuf(ctx); v.rs.loop = true;
+        var rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = S.rumble.lp; rl.Q.value = 0.7;
+        v.rg = ctx.createGain(); v.rg.gain.value = S.rumble.vol;
+        var lfo = ctx.createBufferSource(); // the wobble: very slow brown noise as a control signal (no oscillator, so no tone)
+        lfo.buffer = SoundKit.brownBuf(ctx); lfo.loop = true; lfo.playbackRate.value = S.rumble.wobbleHz;
+        var lg = ctx.createGain(); lg.gain.value = S.rumble.vol * S.rumble.wobble; lfo.connect(lg); lg.connect(v.rg.gain);
+        v.rs.connect(rl); rl.connect(v.rg); v.rg.connect(v.g);
+        // breath: white noise in a low band, pushed through the grit saturator, its level set every frame from the swell
+        v.bs = ctx.createBufferSource(); v.bs.buffer = SoundKit.noiseBuf(ctx); v.bs.loop = true;
+        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = S.breath.bp; bp.Q.value = S.breath.q;
+        var lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = S.breath.bp * 2.2;
+        v.bg = ctx.createGain(); v.bg.gain.value = 0.0001; v.bf = bp;
+        v.bs.connect(bp); bp.connect(SoundKit.shaper(ctx, S.breath.grit)).connect(lp2); lp2.connect(v.bg); v.bg.connect(v.g);
+        v.rs.start(now, Math.random() * 2); v.bs.start(now, Math.random() * 2); lfo.start(now, Math.random() * 2); v.lfo = lfo;
+      }
+      var V = gargV, l = local(st.x, st.z), dl = Math.sqrt(l.x * l.x + l.z * l.z);
+      if (dl > 0.4) setPos(V.pn, l.x / dl, l.z / dl); else setPos(V.pn, 0, -1);
+      V.g.gain.setTargetAtTime(Math.max(0.0001, S.vol * SoundKit.falloff(st.d, S.range)), now, 0.2);
+      // the breath sounds while the swell moves: louder drawing in (rising), softer and lower letting out (falling)
+      var rate = st.rate || 0, inhale = rate > 0, mv = Math.min(1, Math.abs(rate) * 2.2); // rate: swell per s (about +-0.45 at the steepest)
+      V.bg.gain.setTargetAtTime(Math.max(0.0001, S.breath.vol * mv * (inhale ? 1 : 0.7)), now, 0.15);
+      V.bf.frequency.setTargetAtTime(S.breath.bp * (inhale ? 1.15 : 0.8), now, 0.3);
+    },
+    // 2026-11-27 (R1787): the rain's hiss on Depot's Larva deck. level 0..1 every frame (0: off; fades over CONFIG.rain.sound.fade s)
+    rain: function (level) {
+      var S = CONFIG.rain && CONFIG.rain.sound;
+      if (!ctx || !S || typeof SoundKit === 'undefined') return;
+      var now = ctx.currentTime, want = muted ? 0 : Math.max(0, Math.min(1, level || 0));
+      if (!rainV && want <= 0) return;
+      if (!rainV) {
+        var v = rainV = { g: ctx.createGain() }; v.g.gain.value = 0.0001; v.g.connect(master);
+        var sat = SoundKit.shaper(ctx, S.grit); sat.connect(v.g);
+        v.a = ctx.createBufferSource(); v.a.buffer = SoundKit.noiseBuf(ctx); v.a.loop = true;
+        var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = S.hiss.hp;
+        var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = S.hiss.lp;
+        v.a.connect(hp); hp.connect(lp); lp.connect(sat);
+        v.b = ctx.createBufferSource(); v.b.buffer = SoundKit.noiseBuf(ctx); v.b.loop = true;
+        var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = S.patter.bp; bp.Q.value = S.patter.q;
+        var pg = ctx.createGain(); pg.gain.value = S.patter.vol;
+        v.f = ctx.createBufferSource(); v.f.buffer = SoundKit.noiseBuf(ctx); v.f.loop = true; v.f.playbackRate.value = S.patter.flutterRate / 100; // flutter: slowed noise moving the patter's level
+        var fg = ctx.createGain(); fg.gain.value = S.patter.vol * S.patter.flutter; v.f.connect(fg); fg.connect(pg.gain);
+        v.b.connect(bp); bp.connect(pg); pg.connect(sat);
+        v.a.start(now, Math.random() * 2); v.b.start(now, Math.random() * 2); v.f.start(now, Math.random() * 2);
+      }
+      rainV.g.gain.setTargetAtTime(Math.max(0.0001, S.vol * want), now, S.fade / 3);
+      if (want <= 0) { var v0 = rainV; rainV = null; setTimeout(function () { try { v0.a.stop(); v0.b.stop(); v0.f.stop(); v0.g.disconnect(); } catch (e) {} }, S.fade * 1000 + 600); }
     },
     fireState: function () { return fireVoices.map(function (v) { return { x: +v.x.toFixed(2), z: +v.z.toFixed(2), gain: +v.g.gain.value.toFixed(3) }; }); },
     soundState: function () { return { lamps: Object.keys(lampNodes), low: !!low, listener: lis }; },

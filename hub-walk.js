@@ -6,6 +6,7 @@
 var HubWalk = (function () {
   var W = CONFIG.hubWalk || {}, data = null, figs = {}, blocks = [], live = [], points = [], decor = 0;
   var addons = {}; // 2026-11-22 built HUB add-ons: id -> { group, solid, point }, shown once built (the Jukebox first)
+  var range = null, rangeOpen = false, rangeForce = null; // 2026-11-28 the Shooting Range (map hub.range, CONFIG.hubWalk.range, rules/range.js)
 
   function plate(text, colour) {
     var P = W.plate, c = document.createElement('canvas'), x = c.getContext('2d');
@@ -66,8 +67,9 @@ var HubWalk = (function () {
       var pl = plate(tr.name, tr.credit); pl.position.set(0, g.userData.top + W.plate.above, 0); g.add(pl);
       scene.add(g);
       var r = W.figure.radius;
-      figs[t.id] = { def: t, trader: tr, group: g, solid: { minX: t.x - r, maxX: t.x + r, minZ: t.z - r, maxZ: t.z + r, top: y + 1.8, mat: 'metal', hubTrader: t.id } };
+      figs[t.id] = { def: t, home: t, trader: tr, group: g, solid: { minX: t.x - r, maxX: t.x + r, minZ: t.z - r, maxZ: t.z + r, top: y + 1.8, mat: 'metal', hubTrader: t.id } };
     });
+    buildRange(scene, level, ground);
     // 2026-11-24 (Laurent: a vending machine in the HUB): map hub.machines [{ id, x, z, w, d, h, facing, y? }], each a standing machine
     // (ContainerLook, look from CONFIG.hub.machines) that blocks the way and is talked to like a trader (its own shop page, rules/hub.js).
     (data.machines || []).forEach(function (m) {
@@ -87,6 +89,94 @@ var HubWalk = (function () {
       jg.position.set(K.x, ground ? ground(K.x, K.z) : 0, K.z); jg.rotation.y = K.yaw; jg.visible = false; scene.add(jg);
       addons.jukebox = { group: jg, solid: { minX: K.x - hx, maxX: K.x + hx, minZ: K.z - hz, maxZ: K.z + hz, top: K.h, mat: 'metal', hubAddon: 'jukebox' },
         point: { kind: 'jukebox', id: 'jukebox', x: K.x + Math.sin(K.yaw) * 0.3, z: K.z + Math.cos(K.yaw) * 0.3, label: 'Jukebox' } };
+    }
+  }
+
+  // ---- 2026-11-28 (Laurent): the Shooting Range. Placeholder grey target boards on stands (Laurent picked "Placeholder boards"),
+  // each a shot box that takes bullet holes; the doorway's stop and aim boxes (RangeRules.doorBoxes). The room, the door and the
+  // Matron's second spot are the map's (hub.range).
+  function buildRange(scene, level, ground) {
+    range = null; var R = W.range, d = data.range;
+    if (!R || !R.on || !d || typeof RangeRules === 'undefined') return;
+    var sp = (level.spaces || []).filter(function (s) { return s.id === d.space; })[0], door = (level.doors || []).filter(function (o) { return o.id === d.door; })[0];
+    if (!sp || !door) { console.warn('HUB range: no space ' + d.space + ' or door ' + d.door); return; }
+    var B = R.board, boards = [], solidsR = [], boxes = [];
+    var mBoard = new THREE.MeshLambertMaterial({ color: B.colour }), mRing = new THREE.MeshLambertMaterial({ color: B.ring }), mStand = new THREE.MeshLambertMaterial({ color: B.stand });
+    (d.targets || []).forEach(function (t) {
+      var base = ground ? ground(t.x, t.z) : 0, cy = base + t.y, g = new THREE.Group();
+      var bd = new THREE.Mesh(new THREE.BoxGeometry(t.w, t.h, B.depth), mBoard); bd.position.set(0, t.y, 0); bd.castShadow = bd.receiveShadow = true; g.add(bd);
+      var ring = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.15, 24), mRing); ring.position.set(0, t.y, B.depth / 2 + 0.002); g.add(ring);
+      var dot = new THREE.Mesh(new THREE.CircleGeometry(0.045, 16), mRing); dot.position.set(0, t.y, B.depth / 2 + 0.002); g.add(dot);
+      var legH = t.y - t.h / 2;
+      [-1, 1].forEach(function (k) { var lg = new THREE.Mesh(new THREE.BoxGeometry(B.legW, legH, B.legW), mStand); lg.position.set(k * (t.w / 2 - 0.06), legH / 2, -B.depth); lg.castShadow = true; g.add(lg); });
+      var foot = new THREE.Mesh(new THREE.BoxGeometry(t.w, 0.04, 0.34), mStand); foot.position.set(0, 0.02, -B.depth); g.add(foot);
+      g.position.set(t.x, base, t.z); scene.add(g);
+      var box = { minX: t.x - t.w / 2, maxX: t.x + t.w / 2, minY: cy - t.h / 2, maxY: cy + t.h / 2, minZ: t.z - B.depth / 2, maxZ: t.z + B.depth / 2, mat: 'metal', rangeBoard: t.id };
+      boxes.push(box); boards.push({ def: t, box: box });
+      solidsR.push({ minX: t.x - t.w / 2, maxX: t.x + t.w / 2, minZ: t.z - 0.2, maxZ: t.z + 0.2, top: cy + t.h / 2, mat: 'metal', hubBlock: 'range:' + t.id });
+    });
+    var bar = d.barrier; // 2026-11-28: the fallen-table row can't be climbed (walking only; rounds pass over it)
+    if (bar) solidsR.push({ minX: bar.minX, maxX: bar.maxX, minZ: bar.minZ, maxZ: bar.maxZ, top: bar.top || 4, mat: 'metal', hubBlock: bar.id || 'rangeBarrier' });
+    var inward = door.axis === 'x' ? ((sp.x0 + sp.x1) / 2 < door.x ? -1 : 1) : ((sp.z0 + sp.z1) / 2 < door.z ? -1 : 1);
+    var fx = door.axis === 'x' ? door.x + inward * 0.5 : door.x, fz = door.axis === 'x' ? door.z : door.z + inward * 0.5, base = ground ? ground(fx, fz) : 0;
+    var db = RangeRules.doorBoxes(door, door.w || CONFIG.doors.width, CONFIG.doors.height, base, inward, R.aimMargin);
+    var H = R.holes, holeGeo = new THREE.CircleGeometry(H.r, 8), holeMat = new THREE.MeshBasicMaterial({ color: H.colour, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    range = { def: d, space: sp, door: door, boards: boards, boxes: boxes, solids: solidsR, stop: db.stop, aim: db.aim, holes: [], holeNext: 0, holeGeo: holeGeo, holeMat: holeMat, scene: scene, guns: [] };
+    // 2026-11-28 (Laurent: "Add multiple weapon shelves on the opposite wall to the targets with all of the Ballistic weapons, the
+    // Cutting Torch, and the Shell weapons"): map hub.range.racks, the weapon rack model (PropLook) with a weapon on each bar
+    // (ItemLook.hung, as loot.js hang does); each weapon has a small box the view ray picks (rackPick), F takes it (game.js rangeTake)
+    (d.racks || []).forEach(function (rk) {
+      if (typeof PropLook === 'undefined') return;
+      var base = ground ? ground(rk.x, rk.z) : 0, look = PropLook.build({ type: 'weaponRack', x: rk.x, z: rk.z, w: rk.w, d: rk.d, h: rk.h, facing: rk.facing, base: base });
+      scene.add(look.group);
+      var PR = CONFIG.propModels.weaponRack, side = rk.facing === 'e' || rk.facing === 'w', Wd = side ? rk.d : rk.w;
+      (rk.weapons || []).forEach(function (id, i) {
+        var q = look.slots[i], cfg = CONFIG.weapons[id]; if (!q || !cfg) return;
+        var it = LootRules.weaponItem(CONFIG.loot, id, 0), g = typeof ItemLook !== 'undefined' ? ItemLook.hung(it, Wd * PR.fitW, PR.fitH) : null;
+        var fx = Math.sin(q.yaw), fz = Math.cos(q.yaw), out = PR.padDepth;
+        if (g) { g.position.set(q.x + fx * out * 0.5, q.y, q.z + fz * out * 0.5); g.rotation.y = q.yaw; scene.add(g); }
+        var cx = q.x + fx * 0.12, cz = q.z + fz * 0.12, hw = side ? 0.15 : Wd / 2, hd = side ? Wd / 2 : 0.15;
+        range.guns.push({ id: id, name: cfg.name, group: g, box: { minX: cx - hw, maxX: cx + hw, minY: q.y - 0.02, maxY: q.y + 0.36, minZ: cz - hd, maxZ: cz + hd } });
+      });
+    });
+    if (figs.matron && d.matron) figs.matron.away = d.matron;
+  }
+  // A round landed at `at`: on a board, a hole there (front or back face, whichever it struck)
+  function rangeImpact(at) {
+    if (!range || !at) return false;
+    var e = 0.02, H = W.range.holes;
+    for (var i = 0; i < range.boards.length; i++) {
+      var b = range.boards[i].box;
+      if (at.x < b.minX - e || at.x > b.maxX + e || at.y < b.minY - e || at.y > b.maxY + e || at.z < b.minZ - e || at.z > b.maxZ + e) continue;
+      var front = at.z >= (b.minZ + b.maxZ) / 2, m;
+      if (range.holes.length < H.max) { m = new THREE.Mesh(range.holeGeo, range.holeMat); range.scene.add(m); range.holes.push(m); }
+      else { m = range.holes[range.holeNext]; range.holeNext = (range.holeNext + 1) % H.max; }
+      m.position.set(Math.max(b.minX, Math.min(b.maxX, at.x)), Math.max(b.minY, Math.min(b.maxY, at.y)), front ? b.maxZ + 0.002 : b.minZ - 0.002);
+      m.rotation.set(0, front ? 0 : Math.PI, 0);
+      return true;
+    }
+    return false;
+  }
+  // The rack weapon the view ray from the eye (o, unit d) points at within reach, or null
+  function rackPick(o, d, reach) {
+    if (!range || !range.guns.length || typeof CombatRules === 'undefined') return null;
+    var h = CombatRules.cast(o, d, reach, range.guns.map(function (g) { return g.box; }), [], 0);
+    if (!h.box) return null;
+    var g = range.guns.filter(function (x) { return x.box === h.box; })[0];
+    return g ? { id: g.id, name: g.name } : null;
+  }
+  // The weapons in the player's hands from the racks (ids): those bars show empty
+  function rackTaken(ids) { if (range) range.guns.forEach(function (g) { if (g.group) g.group.visible = (ids || []).indexOf(g.id) < 0; }); }
+  // The Matron (and her doorway blocker) at her spot: back behind the range door once the range is open
+  function placeMatron() {
+    var f = figs.matron; if (!f) return;
+    var at = rangeOpen && f.away ? Object.assign({}, f.home, f.away) : f.home, r = W.figure.radius, y = at.y || 0;
+    f.def = at; f.group.position.set(at.x, y, at.z);
+    f.solid.minX = at.x - r; f.solid.maxX = at.x + r; f.solid.minZ = at.z - r; f.solid.maxZ = at.z + r;
+    var bd = range && range.def.block, bl = bd && blocks.filter(function (b) { return b.hubBlock === bd.id; })[0];
+    if (bl) {
+      if (!bl.home) bl.home = { minX: bl.minX, maxX: bl.maxX, minZ: bl.minZ, maxZ: bl.maxZ };
+      var src = rangeOpen ? bd : bl.home; bl.minX = src.minX; bl.maxX = src.maxX; bl.minZ = src.minZ; bl.maxZ = src.maxZ;
     }
   }
 
@@ -203,9 +293,11 @@ var HubWalk = (function () {
       if (on) live.push(f);
     });
     Object.keys(addons).forEach(function (id) { addons[id].on = !!save && HubRules.hasAddon(save, id); addons[id].group.visible = addons[id].on; });
+    rangeOpen = !!range && (rangeForce !== null ? rangeForce : RangeRules.open(save, W.range)); // 2026-11-28
+    placeMatron();
   }
   function builtAddons() { return Object.keys(addons).filter(function (id) { return addons[id].on; }).map(function (id) { return addons[id]; }); }
-  function solids() { return blocks.concat(live.map(function (f) { return f.solid; }), builtAddons().map(function (a) { return a.solid; })); }
+  function solids() { return blocks.concat(live.map(function (f) { return f.solid; }), builtAddons().map(function (a) { return a.solid; }), range ? range.solids : []); }
 
   // What Interact would reach: the nearest target in range that you are roughly facing. eye: { x, z }, yaw (0 = -z).
   function pick(x, z, yaw) {
@@ -235,5 +327,8 @@ var HubWalk = (function () {
     return { on: !!data, traders: Object.keys(figs), live: live.map(function (f) { return f.def.id; }), blocks: blocks.length, decor: decor, points: points.map(function (p) { return p.id; }), addons: builtAddons().map(function (a) { return a.point.id; }) };
   }
 
-  return { build: build, refresh: refresh, solids: solids, pick: pick, promptOf: promptOf, info: info, on: function () { return !!data; } };
+  return { build: build, refresh: refresh, solids: solids, pick: pick, promptOf: promptOf, info: info, on: function () { return !!data; },
+    // 2026-11-28 the Shooting Range: { open, space, door, boxes (the boards), stop, aim } or null; impact(at): a round's landing; force(on|null): debug
+    range: function () { return range ? { open: rangeOpen, space: range.space, door: range.door, boxes: range.boxes, stop: range.stop, aim: range.aim, holes: range.holes.length } : null; },
+    rangeImpact: rangeImpact, rackPick: rackPick, rackTaken: rackTaken, rangeForce: function (on) { rangeForce = on === null || on === undefined ? null : !!on; } };
 })();

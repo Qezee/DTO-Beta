@@ -398,7 +398,8 @@ var Pirates = (function () {
   }
   function shaftSteer(p, link, mine) {
     var sh = (LEVEL.shafts || []).filter(function (q) { return q.id === link.shaft; })[0];
-    var ch = sh ? ShaftRules.chain(sh, CONFIG.climb.maxLedge, MapLoader.SHAFT_GAP) : null;
+    // 2026-11-27 (stairwell-link-build-plan.md S3, R1678 A): a stairwell is walked through its points (ShaftRules.walk), not climbed
+    var ch = sh ? (sh.stairs ? sh.walk || null : ShaftRules.chain(sh, CONFIG.climb.maxLedge, MapLoader.SHAFT_GAP)) : null;
     if (!ch && sh && link.downOnly && link.b === mine) ch = dropChain(sh, p);
     if (!ch) return { fail: true };
     var up = link.a === mine, st = up ? ch[0] : ch[ch.length - 1], sx = st.x + (up ? 0 : sh.dx), sz = st.z;
@@ -412,23 +413,30 @@ var Pirates = (function () {
     if (!c.hop) {
       if (c.wait > 0) { c.wait -= dt; return; }
       var ni = c.i + (c.up ? 1 : -1);
-      if (ni < 0 || ni >= c.ch.length) { p.climb = null; p.y = 0; return; } // off at the top (the floor above) or the bottom
+      if (ni < 0 || ni >= c.ch.length) { p.climb = null; p.y = c.sh.stairs && !c.up ? (c.sh.base || 0) : 0; return; } // off at the top (the floor above) or the bottom
       var to = climbPoint(c, ni);
-      c.hop = { t: 0, time: c.up ? CC.time : 0.6, from: { x: p.x, y: p.y || 0, z: p.z }, to: to, ni: ni };
-      if (c.up) Sfx.from(p, 15).pullUp(); // F5: its hands on the next ledge (the clang comes as it stands on it)
+      if (c.sh.stairs) { // S3: walk to the next point of the stairwell at walking pace, rising or sinking with the steps
+        var dd = Math.sqrt(Math.pow(to.x - p.x, 2) + Math.pow(to.z - p.z, 2)), ws = Math.max(0.5, P().types[p.type].walk || 2);
+        c.hop = { t: 0, time: Math.max(0.05, dd / ws), from: { x: p.x, y: p.y || 0, z: p.z }, to: to, ni: ni, walk: true };
+      } else {
+        c.hop = { t: 0, time: c.up ? CC.time : 0.6, from: { x: p.x, y: p.y || 0, z: p.z }, to: to, ni: ni };
+        if (c.up) Sfx.from(p, 15).pullUp(); // F5: its hands on the next ledge (the clang comes as it stands on it)
+      }
       p.yaw = Math.atan2(to.x - p.x, to.z - p.z);
     }
     var h = c.hop; h.t += dt;
     var u = Math.min(1, h.t / h.time), f = h.from, g = h.to;
-    if (c.up) { var q = ClimbRules.pullPos(h, CC); p.x = q.x; p.y = q.y; p.z = q.z; }
+    if (h.walk) { p.x = f.x + (g.x - f.x) * u; p.z = f.z + (g.z - f.z) * u; p.y = f.y + (g.y - f.y) * u; p.moving = Math.max(0.5, P().types[p.type].walk || 2); }
+    else if (c.up) { var q = ClimbRules.pullPos(h, CC); p.x = q.x; p.y = q.y; p.z = q.z; }
     else { var e = u * u * (3 - 2 * u); p.x = f.x + (g.x - f.x) * e; p.z = f.z + (g.z - f.z) * e; p.y = f.y + (g.y - f.y) * u * u + 0.25 * Math.sin(Math.PI * u); }
-    p.act = 'climb'; p.actProgress = u;
+    if (!h.walk) { p.act = 'climb'; p.actProgress = u; }
     // The crossing line (rules/shaft.js cross)
     var sh = c.sh, cr = ShaftRules.cross(LEVEL.shafts, { x: p.x, y: p.y, z: p.z }, F);
     if (cr && cr.sh === sh) {
       p.x += cr.dx; p.y += cr.dy; c.hi = cr.dir > 0;
       h.from.x += cr.dx; h.from.y += cr.dy; h.to.x += cr.dx; h.to.y += cr.dy;
     }
+    if (u >= 1 && h.walk) { c.i = h.ni; c.hop = null; p.y = h.to.y; return; } // S3: stairs: no wait, no clang, no fall
     if (u >= 1) {
       var drop = h.from.y - h.to.y;
       c.i = h.ni; c.hop = null; c.wait = F.pirateGap; p.y = h.to.y;
@@ -445,8 +453,14 @@ var Pirates = (function () {
     (LEVEL.shafts || []).forEach(function (sh) {
       var r = ShaftRules.hi(sh), m = P().radius || 0.4;
       if (!ShaftRules.inRect(r, p.x, p.z, m)) return;
-      var d = { W: p.x - (r.x0 - m), E: (r.x1 + m) - p.x, N: p.z - (r.z0 - m), S: (r.z1 + m) - p.z }, k = 'W';
-      for (var key in d) if (d[key] < d[k]) k = key;
+      var d = { W: p.x - (r.x0 - m), E: (r.x1 + m) - p.x, N: p.z - (r.z0 - m), S: (r.z1 + m) - p.z }, k = null;
+      // 2026-11-27 (Depot stairwell): out over the nearest edge that has floor past it (before: the nearest edge, so a Pirate over
+      // a stairwell's hole was pushed through the room's wall); none: the nearest edge as before
+      var to = { W: [r.x0 - m, p.z], E: [r.x1 + m, p.z], N: [p.x, r.z0 - m], S: [p.x, r.z1 + m] };
+      var here = spaceAt(p.x, p.z), room = here && (here.group || here.splitOf || here.id);
+      function sameRoom(q) { var o = spaceAt(q[0], q[1]); return !!o && (o.group || o.splitOf || o.id) === room; } // floor of this room past it (not a room behind a wall)
+      for (var key in d) if ((k === null || d[key] < d[k]) && sameRoom(to[key])) k = key;
+      if (k === null) { k = 'W'; for (var k2 in d) if (d[k2] < d[k]) k = k2; }
       if (k === 'W') p.x = r.x0 - m; else if (k === 'E') p.x = r.x1 + m; else if (k === 'N') p.z = r.z0 - m; else p.z = r.z1 + m;
     });
   }
@@ -529,7 +543,7 @@ var Pirates = (function () {
   function freePoint(sp, inset) {
     for (var k = 0; k < 16; k++) {
       var rp = SpaceShape.random(sp, inset), x = rp.x, z = rp.z; // 2026-11-18: inside a slanted piece's outline too
-      if (!blockedPoint(x, z, 0.7) && !hazardAt(x, z)) return { x: x, z: z };
+      if (!blockedPoint(x, z, 0.7) && !hazardAt(x, z) && !ShaftRules.inHole(LEVEL.shafts, x, z, 0.6)) return { x: x, z: z }; // 2026-11-27: never over a hole
     }
     return null;
   }
@@ -651,6 +665,10 @@ var Pirates = (function () {
     if (p.leechMul !== undefined) s *= p.leechMul; // Leech L3 (2026-11-17): half speed per Leech on a leg, two hold it still (R589, R592)
     return p.slowT > 0 ? s * P().hurtSlow.factor : s;
   }
+  function deepStop(p, nx, nz) {
+    var H = LEVEL.hazards; if (!H || !H.length || typeof SwimRules === 'undefined') return false;
+    return !!SwimRules.deepFloor(H, nx, nz) && !SwimRules.deepFloor(H, p.x, p.z);
+  }
   function moveToward(p, tx, tz, speed, dt, straight) {
     var dx = tx - p.x, dz = tz - p.z, dist = Math.sqrt(dx * dx + dz * dz);
     if (dist < 1e-3 || speed <= 0) { p.moving = 0; return; }
@@ -661,7 +679,9 @@ var Pirates = (function () {
     var want = hazardSteer(p, Math.atan2(gx - p.x, gz - p.z)), err = angleDiff(want, p.yaw), tr = P().move.turnRate * dt;
     p.yaw += clamp(err, -tr, tr);
     var sp = speed * clamp(Math.cos(err), 0.15, 1), step = Math.min(sp * dt, dist);
-    p.x += Math.sin(p.yaw) * step; p.z += Math.cos(p.yaw) * step;
+    var nx = p.x + Math.sin(p.yaw) * step, nz = p.z + Math.cos(p.yaw) * step;
+    if (deepStop(p, nx, nz)) { p.moving = 0; return; } // 2026-11-27 (R1686): Pirates never go into deep water; they stop at the edge
+    p.x = nx; p.z = nz;
     p.moving = sp;
   }
 

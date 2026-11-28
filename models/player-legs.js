@@ -88,11 +88,40 @@ var PlayerLegs = (function () {
       });
     }
   };
+  // 2026-11-27 (Laurent: "make looking down show a torso, not floating waist"): the torso on a 'spine' pivot at the waist, the
+  // same jacket as the arms' sleeve, a belt over the trousers, up to the chest (the shoulders and arms are the viewmodel's).
+  // parent / at: where the waist is; sy: the spine's length share (seated: shorter). CONFIG.playerLegs.stand.torso
+  function addTorso(b, parent, at, TO, col, sy) {
+    var T = TO.len * (sy || 1), jk = TO.jacket != null ? TO.jacket : col, wd = TO.width, dp = TO.depth, z = at[2] + (TO.z || 0);
+    b.pivot('spine', parent, [at[0], at[1] + 0.02, z]);
+    b.add('spine', 'cloth', jk, taperY(wd * 0.47, wd * 0.5, T * 0.55, 14), [0, T * 0.275, 0], null, { scale: [1, 1, dp / wd] });       // belly
+    b.add('spine', 'cloth', jk, taperY(wd * 0.5, wd * 0.47, T * 0.4, 14), [0, T * 0.74, 0], null, { scale: [1, 1, dp / wd * 1.02] });  // chest, narrowing to the top
+    b.add('spine', 'cloth', jk, taperY(wd * 0.47, wd * 0.3, T * 0.1, 14), [0, T * 0.99, -0.01], null, { scale: [1, 1, dp / wd * 0.95] }); // the slope to the collar
+    b.add('spine', 'cloth', C('panel'), taperY(0.07, 0.065, 0.045, 14), [0, T * 1.05, -0.015], null, { scale: [1, 1, 0.9] });      // collar, closed over the neck
+    b.add('spine', 'cloth', C('panel'), bx(0.02, T * 0.8, 0.012, 0.004), [0, T * 0.55, dp * 0.5 + 0.002]);                          // front seam
+    [-1, 1].forEach(function (s) {
+      b.add('spine', 'cloth', C('pocket'), bx(wd * 0.26, 0.11, 0.016, 0.006), [s * wd * 0.2, T * 0.72, dp * 0.5 + 0.004]);             // chest pocket
+      b.add('spine', 'cloth', C('pocket'), bx(wd * 0.27, 0.028, 0.02, 0.006), [s * wd * 0.2, T * 0.72 + 0.06, dp * 0.5 + 0.006]);      // its flap
+    });
+    b.add(parent, 'polymer', C('strap'), taperY(wd * 0.5 + 0.006, wd * 0.5 + 0.006, 0.05, 16), [at[0], at[1] + 0.03, z], null, { scale: [1, 1, dp / wd + 0.02] }); // belt
+    b.add(parent, 'steel', C('steel'), bx(0.06, 0.045, 0.012, 0.004), [at[0], at[1] + 0.03, z + dp * 0.5 + 0.012]);                   // buckle
+  }
+
   function lookOf(look) { var l = String(look || CONFIG.playerLegs.look || 'A').toUpperCase().charAt(0); return LOOKS[l] ? l : 'A'; }
   function build(look, seatH) {
     var H = seatH == null ? 0.46 : seatH, b = K().builder();
     LOOKS[lookOf(look)](b, H);
+    // 2026-11-27 (Laurent: yes to the torso on the seated legs too): the seat of the trousers and the torso, leaning back a little
+    // (CONFIG.playerLegs.seatTorso), its length fitted so the chest top stays TO.neck under the seated eye (CONFIG.seats.eye)
+    var TO = CONFIG.playerLegs.stand && CONFIG.playerLegs.stand.torso, ST = CONFIG.playerLegs.seatTorso, sy = 1;
+    if (TO && TO.on && ST && ST.on) {
+      var wy = H + ST.waist, v = H + CONFIG.seats.eye - TO.neck - (wy + 0.02);
+      sy = Math.max(TO.squash[0], Math.min(TO.squash[1], v / (TO.len * Math.cos(ST.lean))));
+      b.add('root', 'cloth', C('trouser'), ball(0.17, 12), [0, H + 0.06, ST.z + 0.03], null, { scale: [1.0, 0.42, 0.75] }); // the seat of the trousers
+      addTorso(b, 'root', [0, wy, ST.z - (TO.z || 0)], TO, C('trouser'), sy);
+    }
     var g = new THREE.Group(), m = b.build('legs:' + lookOf(look));
+    if (m.userData.parts && m.userData.parts.spine && ST) m.userData.parts.spine.rotation.x = -ST.lean;
     m.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
     g.add(m); g.userData.tris = K().tris(m); return g;
   }
@@ -107,8 +136,12 @@ var PlayerLegs = (function () {
     var lk = lookOf(look), b = K().builder();
     b.pivot('pelvis', 'root', [0, H0, 0]);
     var col = C('trouser'), wide = lk !== 'A', e = wide ? 0.008 : 0;
-    // the hips only: a low rounded seat of trouser joining the thighs (there is no body above; looking down you see the legs, not a waist)
+    // the hips: a low rounded seat of trouser joining the thighs
     b.add('pelvis', 'cloth', col, ball(0.17, 12), [0, 0.0, -0.015], null, { scale: [1.0, 0.42, 0.6] });
+    // 2026-11-27 (Laurent: "make looking down show a torso, not floating waist"): the torso on a spine pivot at the waist, the
+    // same jacket as the arms' sleeve, a belt over the trousers. game.js (legsStand) bends and rolls the spine so its top stays
+    // under the eye (crouch, lean). It stops at the chest: the shoulders and arms are the viewmodel's. CONFIG.playerLegs.stand.torso
+    if (D.torso && D.torso.on) addTorso(b, 'pelvis', [0, 0, 0], D.torso, col, 1);
     [1, -1].forEach(function (s) {
       var n = s > 0 ? 'L' : 'R', hip = 'hip' + n, knee = 'knee' + n, ank = 'ankle' + n;
       b.pivot(hip, 'pelvis', [s * W, 0, 0]); b.pivot(knee, hip, [0, -L1, 0]); b.pivot(ank, knee, [0, -L2, 0]);
@@ -158,7 +191,7 @@ var PlayerLegs = (function () {
     });
     var g = b.build('standLegs:' + lk);
     g.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
-    g.userData.dims = { L1: L1, L2: L2, AY: AY, H0: H0, side: W };
+    g.userData.dims = { L1: L1, L2: L2, AY: AY, H0: H0, side: W, T: D.torso && D.torso.on ? D.torso.len : 0 };
     g.userData.tris = K().tris(g);
     return g;
   }

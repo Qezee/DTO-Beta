@@ -502,6 +502,7 @@ var Weapons = (function () {
     slots = ids.filter(function (id) { return CONFIG.weapons[id]; }).map(function (id) { return slotFor(id); });
     if (!slots.length) slots = [handsSlot()]; // 2026-11-26 (Laurent, R1575): no weapon at all: empty hands
     slots.forEach(function (s) { s.state = CombatRules.createWeapon(s.cfg, 0); if (s.hydra) hydraLoad(s, null, s.cfg.magSize); }); // the Hydra in a loadout: its first set full of rounds
+    waterPrev = -1; waterFists = false; waterOn = false; // 2026-11-27 (Whipfins)
     cur = 0; prev = 0; swing = 0; swingTime = 0; meleeCd = 0; kick = 0; kickNow = 0; yawNow = 0; switchT = 0;
     shakes = []; streak = 0; lastShotT = -9; ignitePop = 0;
     sprintK = 0; raiseBuf = null; lowered = false; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
@@ -518,7 +519,24 @@ var Weapons = (function () {
   function empty() { return slots.length === 1 && !!slots[0].ghost; }
   function realSlots() { return slots.filter(function (s) { return !s.ghost; }); }
   var holstered = false; // Round 49 step 3: put away while you hold an item
-  function showView() { slots.forEach(function (s, i) { s.view.visible = i === cur && !holstered && !s.thrown; }); if (slots[cur]) applyAttach(slots[cur]); }
+  function showView() { slots.forEach(function (s, i) { s.view.visible = i === cur && !holstered && !s.thrown && !waterFists; }); if (slots[cur]) applyAttach(slots[cur]); }
+  // 2026-11-27 (Whipfins, R1697, R1780 to R1782): grabbed in deep water, only melee works: a melee weapon among your held weapons comes
+  // out (switched to); with none, your fists (the gun stays out of sight, nothing fires). Off (out of the water): the weapon you had before.
+  var waterPrev = -1, waterFists = false, waterOn = false;
+  function waterMelee(on) {
+    on = !!on; if (on === waterOn) return; waterOn = on;
+    if (on) {
+      waterPrev = cur;
+      var mi = -1;
+      for (var i = 0; i < slots.length; i++) if (!slots[i].ghost && !slots[i].thrown && slots[i].cfg.family === 'melee') { mi = i; break; }
+      if (mi >= 0) { if (mi !== cur) equip(mi); }
+      else if (!slots[cur].thrown) { waterFists = true; cancelAttack(); slots[cur].state.reloading = 0; showView(); }
+    } else {
+      var p = waterPrev; waterPrev = -1;
+      if (waterFists) { waterFists = false; showView(); }
+      if (p >= 0 && p < slots.length && p !== cur && !slots[p].thrown) equip(p);
+    }
+  }
   // Round 49 step 4: the Shiv can be thrown. Its slot stays, marked thrown (bare hands while it is the one out), until you pick it up.
   function throwShiv() {
     var s = slots[cur]; if (!s || s.id !== "shiv" || s.thrown) return false;
@@ -848,7 +866,15 @@ var Weapons = (function () {
     if (h.target) { kind = h.target.pod ? 'pod' : h.target.pirate ? 'pirate' : 'surface'; mat = 'metal'; }
     else if (h.box && dist < cfg.range) { kind = 'surface'; mat = h.box.mat || 'wall'; }
     var plated = !!(h.target && h.target.pirate && typeof Pirates !== 'undefined' && Pirates.plated(h.target.pirate, h.part)); // 2026-11-18: its plate stops it: sparks, no blood
-    if (!h.target && d.y < -1e-4) { var fd = (o.y - feet) / -d.y; if (fd < dist && fd < cfg.range) { dist = fd; kind = 'surface'; mat = 'deck'; n = { x: 0, y: 1, z: 0 }; } }
+    if (!h.target && d.y < -1e-4) {
+      var fd = (o.y - feet) / -d.y;
+      // 2026-11-27 (Gargantuan Larva): a round going down past a walkway's edge into a sunk room (Depot's deck) lands on that room's floor, not in the air at your feet
+      if (typeof LEVEL !== 'undefined' && LEVEL && LEVEL.sinks && LEVEL.sinks.length && typeof LevelGraph !== 'undefined') {
+        var lowF = LevelGraph.floorAt(LEVEL, o.x + d.x * fd, o.z + d.z * fd), onPlat = LevelGraph.standAt(LEVEL, o.x + d.x * fd, o.z + d.z * fd);
+        if (lowF < feet - 0.5 && onPlat < feet - 0.5) fd = (o.y - lowF) / -d.y;
+      }
+      if (fd < dist && fd < cfg.range) { dist = fd; kind = 'surface'; mat = 'deck'; n = { x: 0, y: 1, z: 0 }; }
+    }
     var back = kind === 'surface' ? 0.01 : 0, end = { x: o.x + d.x * (dist - back), y: o.y + d.y * (dist - back), z: o.z + d.z * (dist - back) };
     if (kind === 'surface' && !n && h.box) n = boxNormal(h.box, end);
     if (kind === 'surface' && ctx.onImpact) ctx.onImpact(end, from, pellet); // 2026-11-23: a shot landing near a timid Astropod scares it
@@ -1294,7 +1320,7 @@ var Weapons = (function () {
     if (a.lowReady) lowManual = !lowManual;
     var raise = !!(a.fire || a.aim || a.melee);
     if (lowManual && raise) lowManual = false;
-    lowAuto = ctx.sprinting ? false : !lowClear(s, ctx, lowAuto ? LR.clip.release : LR.clip.margin); // hysteresis: needs more room to come back up
+    lowAuto = ctx.forceLow ? true : ctx.sprinting ? false : !lowClear(s, ctx, lowAuto ? LR.clip.release : LR.clip.margin); // hysteresis: needs more room to come back up; forceLow (2026-11-28, the HUB Shooting Range): pointing out of the range
     var want = (lowManual || lowAuto) && !atk;
     lowK = want ? Math.min(1, lowK + dt / LR.inTime) : Math.max(0, lowK - dt / LR.outTime);
     var down = want || lowK > LR.fireBelow;
@@ -1676,7 +1702,7 @@ var Weapons = (function () {
     // 2026-11-16 (Laurent): holding a cigarette (weapon put away, a.leftOnly), F is only ever the left-hand Shiv stab
     var leftOnly = !!a.leftOnly && holstered;
     // 2026-11-27 (Laurent): empty hands (no weapon, or the Shiv thrown): F punches, with bare melee's numbers (Fists)
-    var fists = !!(s.thrown && !holstered && fistRigs && CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on);
+    var fists = !!((s.thrown || waterFists) && !holstered && fistRigs && CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on); // + waterFists (2026-11-27, Whipfins)
     if (fistT >= 0 && (fistT += dt) >= fistTime) fistT = -1;
     var fistU = fistT >= 0 ? fistT / fistTime : -1;
     var isMelee = mode === 'melee' && !leftOnly && !fists;
@@ -1948,9 +1974,11 @@ var Weapons = (function () {
     pryPop: function () { pryPopT = CONFIG.doors.pry.pop ? CONFIG.doors.pry.pop.time : 0; }, // 2026-11-17: the door gave: the bar jerks free
     pryPose: function () { return +pryW.toFixed(3); },
     current: function () { return slots[cur].ghost ? '' : slots[cur].id; }, // '' = empty hands (2026-11-26)
+    waterMelee: waterMelee, waterHands: function () { return waterOn ? (waterFists ? 'fists' : slots[cur].thrown ? 'fists' : slots[cur].id) : null; }, // 2026-11-27 (Whipfins)
     ids: function () { return realSlots().map(function (s) { return s.id; }); },
     // HUB H3 (2026-11-20): every slot as { id, mag, rounds, favour, attach, thrown } (the loadout written to the save)
     loadSlot: function (i, mag, rounds, favour) { var s = slots[i]; if (!s) return false; if (s.hydra) { hydraLoad(s, rounds, mag); return true; } s.state.mag = Math.max(0, Math.min(s.cfg.magSize || 0, mag || 0)); loadKinds(s, rounds, favour); return true; }, // HUB H3: a saved weapon's rounds
+    loadReal: function (i, mag, rounds, favour) { var s = realSlots()[i]; if (!s) return false; if (s.hydra) { hydraLoad(s, rounds, mag); return true; } s.state.mag = Math.max(0, Math.min(s.cfg.magSize || 0, mag || 0)); s.state.reloading = 0; loadKinds(s, rounds, favour); return true; }, // 2026-11-28: as loadSlot, by the index slotsInfo gives (the Shooting Range puts magazines back)
     slotsInfo: function () { return realSlots().map(function (s) { return { id: s.id, mag: s.state.mag, rounds: roundsOut(s), favour: s.state.favour || '', attach: attachCopy(s.attach), thrown: !!s.thrown }; }); },
     index: function (id) { for (var i = 0; i < slots.length; i++) if (slots[i].id === id && !slots[i].ghost) return i; return -1; },
     pools: function () { return pools; },

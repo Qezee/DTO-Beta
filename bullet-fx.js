@@ -111,6 +111,13 @@ var BulletFX = (function () {
       return;
     }
     if (h.kind === 'player') return;
+    if (h.mat === 'gargantuan') { // 2026-11-27 (R1709): the Gargantuan Larva: a small dull puff of skin-coloured grit, no blood, no sparks
+      var GP = CONFIG.gargantuan.puff, gc = hexC(GP.colour), gd = gc.map(function (v) { return v * 0.7; }); stats.gargPuffs = (stats.gargPuffs || 0) + 1;
+      for (var gi = 0; gi < GP.count; gi++) { var gdir = spray(n, 0.9), gs = GP.speed * r(0.3, 1);
+        emit(sys.norm, { x: h.x + n.x * 0.05, y: h.y + n.y * 0.05, z: h.z + n.z * 0.05, vx: gdir.x * gs, vy: gdir.y * gs, vz: gdir.z * gs,
+          life: r(GP.life[0], GP.life[1]), size: r(GP.size[0], GP.size[1]), a: GP.alpha, c0: gc, c1: gd, grav: 0.05, drag: 3, grow: 1.4 }); }
+      return;
+    }
     var S = plasma ? I.plasma : I.sparks, T = plasma && h.tint, hot = hexC(T ? T.spark : S.colour), cool = hexC(T ? T.sparkCool : S.cool); // 2026-11-21: a Plasma Charge kind's own spark colours
     if (h.mat !== 'crate' || plasma) {
       emit(sys.add, { x: h.x + n.x * 0.02, y: h.y + n.y * 0.02, z: h.z + n.z * 0.02, life: X ? 0.09 : 0.06, size: S.flash * xz * (X ? 1.5 : 1), c0: [1, 0.95, 0.8], c1: hot, grav: 0 }); // the flash
@@ -136,6 +143,7 @@ var BulletFX = (function () {
     if (h.kind === 'pod' && h.by === 'player') return;
     if (h.kind === 'pirate' && h.armour && h.by === 'player') return; // 2026-11-18: game.js plays the armour clank for it
     var mat = h.kind === 'pod' ? 'pod' : h.kind === 'pirate' ? 'pirate' : h.mat || 'wall';
+    if (mat === 'gargantuan') { Sfx.from(at, I.soundRange).bulletHit('pirate', CONFIG.gargantuan.puff.hitVol); return; } // 2026-11-27 (R1709): a muffled body hit, no ricochet
     if (h.family === 'plasma' && h.kind === 'surface') mat = 'wall';
     Sfx.from(at, I.soundRange).bulletHit(mat);
     var RC = CONFIG.audio.foley.ricochet;
