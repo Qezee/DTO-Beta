@@ -1,7 +1,7 @@
 // FuelSpill (2026-11-23, Laurent R1361): "Fuel Can spills gas when shot, gas ignites when fire or a thrown cigarette touches
 // it. The spilled gas looks like a black water puddle." Rules: rules/fuel-spill.js. Numbers: CONFIG.fuelSpill.
 // FuelSpill.init(scene); reset(); shot(box) when a shot hits (or an AP round passes) a shot box tagged fuelCan (world.js);
-// update(dt, ctx) with ctx { fires: Weapons.fireZones(), sparks: [{ x, y, z }], addFire(x, z, cfg), onNoise(kind, r, at) }.
+// update(dt, ctx) with ctx { fires: Weapons.fireZones(), sparks: [{ x, y, z }], addFire(x, z, cfg, wall, near), onNoise(kind, r, at) }.
 // A can spills once a run. The puddle is a black, shiny disc (the water puddle's look, darker) that spreads round the can's
 // foot; lit, it is covered in fire patches (Weapons fire: hurts, scares, shows) for burnTime and fades away under them.
 var FuelSpill = (function () {
@@ -36,7 +36,7 @@ var FuelSpill = (function () {
   function light(p, ctx) {
     if (!FuelRules.ignite(p)) return;
     var c = cfg();
-    FuelRules.firePoints(C(), p).forEach(function (q) { ctx.addFire(q.x, q.z, c); });
+    FuelRules.firePoints(C(), p).forEach(function (q) { ctx.addFire(q.x, q.z, c, null, p.base); }); // p.base: the floor the puddle lies on (2026-11-28)
     if (typeof Sfx !== 'undefined') Sfx.from({ x: p.x, z: p.z }, 30).fuelIgnite(1);
     if (ctx.onNoise) ctx.onNoise('fuelIgnite', C().noise, { x: p.x, z: p.z });
   }

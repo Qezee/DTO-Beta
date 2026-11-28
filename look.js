@@ -16,7 +16,7 @@
 
 var Look = (function () {
   var L = CONFIG.look, on = !!(L && L.inGame);
-  var renderer, scene, camera, lamps = [], rolls = [], states = [], levels = [], byId;
+  var renderer, scene, camera, lamps = [], rolls = [], states = [], levels = [], byId, defsOf = null, defsArr = [], pickArr = [];
   var poolC = [], poolW = [], flash = null, flashOn = false, bat = FlashRules.create(), batLevel = 1, grain = null, gU, gU2;
   // 2026-11-16 (R369): the equipped flashlight's stats (CONFIG.flashlights.stats entry), null = none equipped (T does nothing).
   // Night Vision (Darksights): no beam; the base lights rise and the frame is drawn grey-white through nv (a render target + a quad)
@@ -134,8 +134,11 @@ var Look = (function () {
       levels[i] = !lit ? 0 : r.faulty ? LightRules.crackle(states[i], dt, CR, Math.random) : 1;
       lp.face.material.color.copy(lp.col).multiplyScalar(lit ? 0.12 + 0.88 * Math.min(1, levels[i]) : 0.06);
     });
-    var defs = lamps.map(function (l) { return l.def; });
-    var pickDefs = !near ? defs : defs.map(function (d) { var m = near(d); return m ? { x: m.x, z: m.z, pen: m.pen, kind: d.kind } : d; });
+    // 2026-11-28 stutter fix: the defs list is kept while the lamp list is the same (it was mapped again every frame), and the
+    // shaft view's moved copies fill a kept array (only lamps near(d) moves are new objects)
+    if (defsOf !== lamps) { defsOf = lamps; defsArr = lamps.map(function (l) { return l.def; }); }
+    var defs = defsArr, pickDefs = defs;
+    if (near) { pickDefs = pickArr; pickArr.length = defs.length; for (var pi = 0; pi < defs.length; pi++) { var d0 = defs[pi], m = near(d0); pickArr[pi] = m ? { x: m.x, z: m.z, pen: m.pen, kind: d0.kind } : d0; } }
     function fill(pool, kind) {
       var pick = LightRules.nearest(pickDefs, x, z, pool.length, function (i) { return defs[i].kind === kind && rolls[i] && rolls[i].on && pw(defs[i].x); });
       pool.forEach(function (light, k) {
@@ -530,8 +533,17 @@ var Look = (function () {
     return { ms: Math.round(performance.now() - t0), programs: inf.programs ? inf.programs.length : 0, textures: inf.memory.textures };
   }
 
+  // 2026-11-28 stutter fix: Look.lamps() is read about five times a frame (Moths, Centipedes, Pirates, Roaches, lamp hum); 1,825
+  // new objects each time on Asclepius was about 50 MB of garbage a second. The same array and objects now come back, their
+  // fields written again on every call (callers read them, never keep or change them).
+  var listArr = [], listOf = null;
   function list() {
-    return lamps.map(function (lp, i) { var r = rolls[i] || {}; return { id: lp.def.id, space: lp.def.space, kind: lp.def.kind, on: !!r.on, faulty: !!r.faulty, level: levels[i], x: lp.def.x, y: lp.def.y, z: lp.def.z }; });
+    if (listOf !== lamps) { listOf = lamps; listArr = lamps.map(function () { return { id: null, space: null, kind: null, on: false, faulty: false, level: 0, x: 0, y: 0, z: 0 }; }); }
+    for (var i = 0; i < lamps.length; i++) {
+      var lp = lamps[i], r = rolls[i] || {}, o = listArr[i], d = lp.def;
+      o.id = d.id; o.space = d.space; o.kind = d.kind; o.on = !!r.on; o.faulty = !!r.faulty; o.level = levels[i]; o.x = d.x; o.y = d.y; o.z = d.z;
+    }
+    return listArr;
   }
   function info() {
     var l = list();

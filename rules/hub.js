@@ -118,20 +118,30 @@ var HubRules = (function () {
     return n;
   }
   function marketOf(H, save) { return H.market && save && save.market ? save.market : null; }
-  function price(H, key, side, id, save) {
+  // mode (2026-11-28, market-demand-plan.md) for the Matron's buy side: missing = her next unit (Wanted premium and her limit, 8);
+  // 'ref' = with the Wanted premium, no limit (the Scrapper, her selling spread); 'line' = the line alone (the vending machine)
+  function price(H, key, side, id, save, mode) {
     var ts = tstock(H, id || 'oldMan');
     if (!ts) return 0;
-    if (side === 'buy') return ts.mirror ? mirrorPrice(H, ts, key, save) : StockRules.sellPrice(ts, key);
+    if (side === 'buy') return ts.mirror ? mirrorPrice(H, ts, key, save) : herSell(H, ts, id, key, save, StockRules.sellPrice(ts, key));
     if (never(H, key)) return null;
     if (ts.scrap) return scrapPrice(H, key, id, save);
     var p = StockRules.buyPrice(ts, key); if (p === null) return null;
     var m = ts.market && marketOf(H, save);
-    return m ? p * MarketRules.mult(H.market, m, key) : p;
+    return m ? p * MarketRules.payMult(H.market, m, key, mode) : p;
+  }
+  // 9 (2026-11-28): what the Matron charges for an item of her market lines: sp (her STOCKroom price, or a sold row's price) x the
+  // line multiplier, never under herSell.spread x what she pays for one now ('ref'), whole Bolts up. Other items: sp as it is.
+  function herSell(H, ts, id, key, save, sp, noMult) {
+    var m = ts && ts.market && marketOf(H, save), C = H.market;
+    if (sp === null || sp === undefined || !m || !C.herSell || !MarketRules.lineOf(C, key)) return sp;
+    var pay = price(H, key, 'sell', id, save, 'ref');
+    return Math.max(Math.ceil(noMult ? sp : sp * MarketRules.mult(C, m, key)), pay === null ? 0 : Math.ceil(C.herSell.spread * pay));
   }
   // 2026-11-24: a machine's price for one item = mul x what the mirrored trader (the Matron) pays for one now, whole Bolts, at least H.sellMin
   // (the same sum sellCredits does for one unit). She does not buy it: the machine's own sell price.
   function mirrorPrice(H, ts, key, save) {
-    var m = ts.mirror, p = never(H, key) ? null : price(H, key, 'sell', m.from, save);
+    var m = ts.mirror, p = never(H, key) ? null : price(H, key, 'sell', m.from, save, 'line'); // 2026-11-28: the line price (no Wanted premium, no limit)
     if (p === null) return StockRules.sellPrice(ts, key);
     return Math.max(H.sellMin || 0, Math.floor(p)) * (m.mul || 1);
   }
@@ -143,7 +153,7 @@ var HubRules = (function () {
     var fp = ts.fullPrice; // 2026-11-23 (Laurent): Hardware at full price, from another trader's price table, no scrapRate cut
     if (fp && (fp.types || []).indexOf(String(key).split(':')[0]) >= 0) { var src = tstock(H, fp.from); return StockRules.buyPrice(Object.assign({}, src || {}, { buysTypes: ['*'] }), key); }
     var best = null;
-    H.traders.forEach(function (t) { var o = tstock(H, t.id); if (t.id === id || !o || o.scrap || !StockRules.buysType(o, key)) return; /* 2026-11-28: an otherPrice (R1874) is no specialist price */ var p = price(H, key, 'sell', t.id, save); if (p !== null && (best === null || p > best)) best = p; });
+    H.traders.forEach(function (t) { var o = tstock(H, t.id); if (t.id === id || !o || o.scrap || !StockRules.buysType(o, key)) return; /* 2026-11-28: an otherPrice (R1874) is no specialist price */ var p = price(H, key, 'sell', t.id, save, 'ref'); if (p !== null && (best === null || p > best)) best = p; }); // 2026-11-28: her Wanted premium counts, her limit not
     if (best !== null) return best * (typeof H.scrapRate === 'number' ? H.scrapRate : 0.5);
     var mine = ts.sells && ts.sells[key]; // 2026-11-23 (Laurent): his own sell price counts: nobody else prices it, so he pays half of what he charges (as R1010)
     if (mine) return Math.floor((mine.price || 0) / 2);
@@ -161,7 +171,9 @@ var HubRules = (function () {
   function sellCredits(H, L, id, it, save) {
     if (giftItem(H, id, keyOf(it))) return 0; // 2026-11-26: a gift item, taken for nothing
     var p = price(H, keyOf(it), 'sell', id, save); if (p === null) return null;
-    var got = Math.floor(p * units(L, it)), ts = tstock(H, id);
+    var ts = tstock(H, id), u = units(L, it), mk = ts && ts.market && marketOf(H, save), got;
+    if (mk && MarketRules.lineOf(H.market, keyOf(it))) got = Math.floor(StockRules.buyPrice(ts, keyOf(it)) * MarketRules.quote(H.market, mk, keyOf(it), u)); // 2026-11-28: unit by unit (Wanted units, her limit)
+    else got = Math.floor(p * u);
     if (it.mask) { var mp = sellCredits(H, L, id, it.mask, save); if (mp) got += mp; } // 2026-11-26 (Laurent, R1533): a helmet with its mask sells for both
     if (ts && ts.gifts) return 0; // 2026-11-24 (Laurent): the Prisoner pays nothing, a sale is a gift
     return Math.max(ts && ts.scrap ? H.scrapMin || 0 : 0, H.sellMin || 0, got); // R1399: at least scrapMin to the Scrapper; 2026-11-23 (Laurent): at least sellMin (1 Bolt) from any trader
@@ -219,7 +231,9 @@ var HubRules = (function () {
     var rs = resaleOf(H, id);
     if (rs) { var it = r.item; if (!it && typeof CONFIG !== 'undefined' && typeof LootRules !== 'undefined') try { it = LootRules.pickItem(CONFIG.loot, r.key, null, function () { return 0; }, CONFIG.meds, CONFIG.weapons); } catch (e) {} return it ? goingPrice(H, it, save) * (rs.mul || 1) : 0; }
     if (r.given) return 0;
-    return r.sold ? r.price : price(H, r.key, 'buy', id, save) || 0;
+    if (r.sold) { var tsr = tstock(H, id), live = StockRules.sellPrice(tsr, r.key); // 9 (2026-11-28): a sold item of her lines follows her selling price
+      return live !== null ? herSell(H, tsr, id, r.key, save, Math.floor(live * units(typeof CONFIG !== 'undefined' ? CONFIG.loot : null, r.item))) : herSell(H, tsr, id, r.key, save, r.price, true); }
+    return price(H, r.key, 'buy', id, save) || 0;
   }
   // A raid ended after `minutes` (any way it ended, R1004): every trader, locked ones too (R1005), gets a new shelf when the timer
   // reached restockMin. Returns true if it restocked.
@@ -261,6 +275,7 @@ var HubRules = (function () {
     var sh = shelf(H, save, id);
     if (r.sold) sh.splice(sh.indexOf(r), 1); else if (r.free) { r.count = (r.count || 1) - 1; if (r.count <= 0) sh.splice(sh.indexOf(r), 1); } else StockRules.take(sh, r.key); // a FREE row: that row itself (2026-11-26)
     if (!paid) spend(H, save, cost);
+    var tb = tstock(H, id); if (tb && tb.market && H.market && cost > 0) { save.market = MarketRules.check(H.market, save.market); MarketRules.bought(H.market, save.market, keyOf(it), units(L, it)); } // 9 (2026-11-28): counted for a supply line at the next restock
     return { ok: true, item: it, cost: cost };
   }
 
@@ -337,6 +352,30 @@ var HubRules = (function () {
     return { ok: true, credits: got };
   }
 
+  // 4 (2026-11-28, market-demand-plan.md): the Matron's pre-orders. The offer's price: preorder.mult x what she pays for one now
+  // (the line price), whole Bolts, at least sellMin; locked when accepted. Delivering takes what you own of the item (stash, inventory,
+  // worn bag, wallet; lowest rarity first, as quest hand-ins) up to what is still needed, and pays it at once; those units don't count
+  // for the line or her limit. Returns { ok, n, credits, done, reason }.
+  function orderPrice(H, save) {
+    var m = marketOf(H, save), o = m && m.order, ts = tstock(H, 'matron'); if (!o || !ts) return 0;
+    if (o.state === 'open') return o.price;
+    var b = StockRules.buyPrice(ts, o.key); if (b === null) return 0;
+    return Math.max(H.sellMin || 1, Math.round(b * MarketRules.mult(H.market, m, o.key) * ((H.market.preorder && H.market.preorder.mult) || 1)));
+  }
+  function acceptOrder(H, save) {
+    var m = marketOf(H, save); if (!m || !m.order || m.order.state !== 'offer') return { ok: false, reason: 'no offer' };
+    return { ok: !!MarketRules.accept(H.market, m, orderPrice(H, save)) };
+  }
+  function declineOrder(H, save) { var m = marketOf(H, save); if (!m) return { ok: false }; MarketRules.decline(m); return { ok: true }; }
+  function deliverOrder(H, save) {
+    var m = marketOf(H, save), o = m && m.order; if (!o || o.state !== 'open') return { ok: false, reason: 'no order' };
+    var n = Math.min(o.need - o.got, QuestRules.have(save, o.key, keyOf)); if (n <= 0) return { ok: false, reason: 'none' };
+    var pay = n * o.price; if (!canEarn(H, save, pay)) return { ok: false, reason: 'stash full' };
+    if (!QuestRules.take(save, o.key, n, keyOf)) return { ok: false, reason: 'none' };
+    earn(H, save, pay);
+    return { ok: true, n: n, credits: pay, done: !MarketRules.deliver(m, n) };
+  }
+
   // 2026-11-26 (Laurent): the stash's estimated worth in Bolts at today's prices (the Matron's market). Each item counts at the best
   // price a trader pays for it now (sellCredits, so the market and the Scrapper's share apply); Bolts at face value; what is stored
   // inside a Storage item counts too. Items no trader buys count 0. The Prisoner (gifts) and the machines are left out.
@@ -387,7 +426,23 @@ var HubRules = (function () {
 
   function unlock(H, save, id) { if (trader(H, id) && !isOpen(save, id)) save.unlocked.push(id); }
 
+  // 2026-11-28 (Laurent): the Prisoner's FACTIONS tab (CONFIG.hub.factions). TR = CONFIG.trust. The Mercenaries' Trust Factor is
+  // save.trust (the one their mood reads); the others are kept in save.factionTrust.
+  function faction(H, id) { return ((H.factions && H.factions.list) || []).filter(function (f) { return f.id === id; })[0] || null; }
+  function factionTrust(H, TR, save, id) {
+    var f = faction(H, id); if (!f) return null;
+    if (id === 'mercenary') return typeof save.trust === 'number' ? save.trust : TR.start;
+    var ft = save.factionTrust || {}; return typeof ft[id] === 'number' ? ft[id] : (f.start || 0);
+  }
+  function bribe(H, TR, save, id) { // { ok, trust } or { ok: false, reason: 'faction' | 'bolts', bolts }
+    var f = faction(H, id); if (!f) return { ok: false, reason: 'faction' };
+    if (!spend(H, save, f.bribe)) return { ok: false, reason: 'bolts', bolts: f.bribe };
+    var v = factionTrust(H, TR, save, id) + 1;
+    if (id === 'mercenary') save.trust = v; else (save.factionTrust = save.factionTrust || {})[id] = v;
+    return { ok: true, trust: v, bolts: f.bribe };
+  }
+
   return { giftItem: giftItem, isMachine: isMachine, never: never, hot: hot, scrapPrice: scrapPrice, trader: trader, isOpen: isOpen, keyOf: keyOf, stock: stock, price: price, buy: buy, buyable: buyable, buyMany: buyMany, sell: sell,
     units: units, sellCredits: sellCredits, isBolts: isBolts, balance: balance, earn: earn, canEarn: canEarn, spend: spend, bank: bank, holdGift: holdGift, boltStacks: boltStacks, rowId: rowId, shelf: shelf, shelfRow: shelfRow, rowPrice: rowPrice, restock: restock, keyRarity: keyRarity, equipped: equipped, takeEquipped: takeEquipped,
-    canUpgradeStash: canUpgradeStash, upgradeStash: upgradeStash, stashUpgradePrice: stashUpgradePrice, stashWorth: stashWorth, goingPrice: goingPrice, resaleOf: resaleOf, unlock: unlock, hasAddon: hasAddon, canBuildAddon: canBuildAddon, buildAddon: buildAddon };
+    canUpgradeStash: canUpgradeStash, upgradeStash: upgradeStash, stashUpgradePrice: stashUpgradePrice, stashWorth: stashWorth, goingPrice: goingPrice, resaleOf: resaleOf, unlock: unlock, orderPrice: orderPrice, acceptOrder: acceptOrder, declineOrder: declineOrder, deliverOrder: deliverOrder, hasAddon: hasAddon, canBuildAddon: canBuildAddon, buildAddon: buildAddon, faction: faction, factionTrust: factionTrust, bribe: bribe };
 })();

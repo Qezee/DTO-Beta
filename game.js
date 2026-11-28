@@ -68,7 +68,7 @@
   function creatureProbes(on) {
     var at = { x: player.x, y: -30, z: player.z }, n = {};
     if (on && CONFIG.look.warmCreatures === false) return n;
-    [['astropods', window.Astropods], ['moths', window.Moths], ['centipedes', window.Centipedes], ['roaches', window.Roaches]].forEach(function (e) {
+    [['astropods', window.Astropods], ['moths', window.Moths], ['centipedes', window.Centipedes], ['roaches', window.Roaches], ['gore', window.GoreBurst]].forEach(function (e) {
       if (e[1] && e[1].warmProbes) n[e[0]] = e[1].warmProbes(on, at);
     });
     return n;
@@ -155,6 +155,7 @@
     Moths.init(scene); // 2026-11-17 Moth M3 (src/moths.js)
     EggClusters.init(scene); // 2026-11-19 Egg Clusters E3 (src/eggclusters.js)
     Roaches.init(scene); // 2026-11-17 Roach R3 (src/roaches.js)
+    GoreBurst.init(scene); // 2026-11-28: the Mangler's blood burst (src/gore-burst.js)
     Larvae.init(scene); // 2026-11-22 Larvae V3 (src/larvae.js)
     Pirates.init(scene); // 2026-11-13: Pirates (src/pirates.js; ?pirates in the address spawns them early for testing)
     HeldView.init(camera); if (typeof SwimAnim !== 'undefined') SwimAnim.init(camera); // 2026-11-27 (Laurent): anim/swim-anim.js taken out of the loader: no stroke when it is not loaded // 2026-11-27: the swimming arms
@@ -528,6 +529,7 @@
     Whipfins.reset(); whipReset(); // 2026-11-27
     Moths.reset();
     EggClusters.reset(); // E3: placed again on the first frame of the run
+    GoreBurst.clear(); // 2026-11-28: no blood left from the last run
     Roaches.reset(); // R3: spawned once, when the run starts on the loaded map (R609)
     Larvae.reset(); // V3 (2026-11-22): Astropod Larvae and Mothmaggots placed, 6 to 12 a room (Registree can turn each kind off)
     BulletFX.reset();
@@ -1331,6 +1333,9 @@
     if (killed) { setTrust(PirateBrain.trustKill(CONFIG.trust, trust(), counted)); mercShots[k] = 'kill'; }
     else if (!counted) { setTrust(PirateBrain.trustShot(CONFIG.trust, trust())); mercShots[k] = 'shot'; }
   }
+  // 2026-11-28 (Laurent): your gun is in low ready (L, or lowered at a wall) or put away (R1916: holstered counts, e.g. an item, key,
+  // tool or the lighter in hand): trust-hostile Mercenaries leave you be (CONFIG.trust.lowReady)
+  function playerLow() { if (Weapons.holstered()) return true; var l = Weapons.lowReady(); return !!(l.manual || l.auto); }
   function shotKey(kind) { return kind === 'gun' ? 'g' + Weapons.totals().shots : kind === 'stream' ? 's' + Math.floor(run.time) : kind + Math.round(run.time * 20); }
   var lighterOut = false; // R431: the lighter on its own, as a light; no attacking while it is out
   function setLighterOut(on) {
@@ -1556,7 +1561,7 @@
       targets: function () { return Astropods.targets().concat(Pirates.targets(), Centipedes.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()); }, // + Roaches (R3), + Egg Clusters (E3), + Larvae (V3)
       player: function () { return { chest: { x: player.x, y: player.y + 1.0, z: player.z }, eye: { x: player.x, y: player.y + CONFIG.player.eyeHeight, z: player.z } }; },
       blastHit: grenadeBlastHit, hurtPlayer: grenadeHurtPlayer, onNoise: onNoise,
-      addFire: function (x, z, cfg) { Weapons.addFire(x, z, cfg); },
+      addFire: function (x, z, cfg, w, near) { Weapons.addFire(x, z, cfg, w, near); },
       fireZones: function () { return Weapons.fireZones(); }, inFire: function (f, x, y, z, e) { return Weapons.inFire(f, x, y, z, e); },
       drops: function () { return Loot.drops(); }, pickDrop: function (d) { return Loot.pick(d); },
       shake: function (k) { Weapons.shake('grenade', k); }
@@ -2136,6 +2141,7 @@
     Moths.clear();
     EggClusters.clear();
     Roaches.clear();
+    GoreBurst.clear();
     Larvae.clear();
     Player.reset(player, LEVEL.playerStart);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -2619,8 +2625,8 @@
   // F2 (v1.67): one fusebox per floor. on = the player's floor (the ambient bed, lamp hum); powerAt(x) = the floor at x
   function myFloor() { return LevelGraph.floorOf(LEVEL, player.x); }
   // 2026-11-28 (Laurent): a room you have walked into this raid is cleared; Pirate batches never spawn in it (CONFIG.director.cleared, SpawnRules.notCleared)
-  function clearedMark(sp) { var K = CONFIG.director.cleared; if (!sp || !K || !K.on || (K.kinds || []).indexOf(sp.kind) < 0) return; (run.clearedRooms = run.clearedRooms || {})[sp.id] = true; }
-  function clearedRoom(id) { return !!(run.clearedRooms && run.clearedRooms[id]); }
+  function clearedMark(sp) { var K = CONFIG.director.cleared; if (!sp || !K || !K.on || (K.kinds || []).indexOf(sp.kind) < 0) return; (run.clearedRooms = run.clearedRooms || {})[sp.id] = run.time; } // the last time you stood in it
+  function clearedRoom(id) { var t = run.clearedRooms && run.clearedRooms[id], F = CONFIG.director.cleared.forget; return t != null && SpawnRules.stillCleared(t, run.time, F); } // 2026-11-28: cleared for `forget` s after you leave it
   function powerAt(x) { return Power.on(LevelGraph.floorOf(LEVEL, x)); }
   function applyPower() { var on = Power.on(myFloor()); Look.setPower(on, powerAt); Doors.setPower(on, powerAt); Hazards.setPower(on, powerAt); Sfx.bedPower(on); if (typeof PropLook !== 'undefined' && PropLook.setPower) PropLook.setPower(powerAt); } // R733: prop glows (surgical lamp lenses) on their floor's power
 
@@ -3206,7 +3212,7 @@
     if (window.Watch) Watch.place(camera, dt); // 2026-11-18: the raised watch arm
     updateFlights(dt); updateShards(dt); Grenades.update(dt);
     // 2026-11-23 (R1361): Fuel Can puddles spread; floor fire, a lit flicked butt or a burning flare touching one lights it
-    FuelSpill.update(dt, { fires: Weapons.fireZones(), addFire: function (x, z, c) { Weapons.addFire(x, z, c); }, onNoise: onNoise,
+    FuelSpill.update(dt, { fires: Weapons.fireZones(), addFire: function (x, z, c, w, near) { Weapons.addFire(x, z, c, w, near); }, onNoise: onNoise,
       sparks: [Smoking.buttSpark()].concat(CONFIG.fuelSpill.flares ? Weapons.flares() : []).filter(Boolean) });
     PlanterFire.update(dt, { fires: Weapons.fireZones(), addFire: function (x, z, c, w) { Weapons.addFire(x, z, c, w); }, onNoise: onNoise }); // 2026-11-26: fire touching an overgrown planter lights it
     LightSticks.update(dt, player.x, player.z); LightSticks.takeLanded().forEach(function (e) { Sfx.from({ x: e.x, z: e.z }, 10).thunk(); stickMark(e.x, e.z); }); // 2026-11-22
@@ -3260,7 +3266,8 @@
     Pirates.update(dt, { t: run.time, player: player, boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), sightNear: CONFIG.pirates.fastLookups === false ? null : pirateSightNear, shotNear: CONFIG.pirates.fastLookups === false ? null : pirateShotNear, solids: blocking, passable: Doors.passable, seen: seen, blockers: Astropods.blockers(),
       onNoise: onNoise, hurtPlayer: hurtByPirate, playerArmour: armourLevel, playerHead: playerHeadLevel, lamps: Look.lamps(), flashLevel: Look.beam().level, flashShape: Look.beam(), flares: Weapons.flares(), sticks: LightSticks.points(), fires: Weapons.fireZones(),
       openBox: openBox, powerOn: Power.on(myFloor()), powerAt: powerAt, fuseboxes: Power.all(), flipPower: pirateFlipPower, noSpawn: noSpawn, raid: Director.pirateCtx(player), cleared: clearedRoom,
-      smoking: SmokeRules.lit(Smoking.state()), smokeLight: Smoking.detectLight(), trust: trust, playerSpace: sp ? sp.id : null }); // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
+      smoking: SmokeRules.lit(Smoking.state()), smokeLight: Smoking.detectLight(), trust: trust, playerSpace: sp ? sp.id : null,
+      playerLow: playerLow, mercAttacked: function () { return !!run.mercHurt; } }); // 2026-11-28 (Laurent): the low-ready standoff // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
     if (!noSpawn) Director.confront(dt, player, sp ? sp.id : null); // D8 (2026-11-27): Peaks tip off Pirates near you to where you are
     if (ring.visible) { ring.userData.t -= dt; ring.material.opacity = Math.max(0, ring.userData.t) * 0.9; if (ring.userData.t <= 0) ring.visible = false; }
     // Centipedes (C3, 2026-11-17): stalk on ceilings, drop and coil round you; spawn in Centipede zones by Director Stakes and phase
@@ -3271,6 +3278,7 @@
     // Moths (M3, 2026-11-17): rest on Moth zone walls, swarm lights, drain your battery; never counted by the Director (R543)
     Moths.update(dt, { player: player, view: dir, passable: Doors.passable, seen: seen, los: losClear, noSpawn: noSpawn, smoke: smokeNow }); // smoke: 2026-11-20 (R937)
     // Roaches (R3, 2026-11-17): hide in room corners, bolt when they see you; never counted by the Director (R613)
+    GoreBurst.update(dt); // 2026-11-28: the Mangler's blood burst
     Roaches.update(dt, { player: player, los: losClear, fires: Weapons.fireZones(), lamps: Look.lamps(), passable: Doors.passable, inView: inViewRange, solids: solids }); // + solids: the props it climbs (2026-11-20)
     // Larvae (V3, 2026-11-22): crawl and glide, crushed underfoot with a crunch (R1209, R1210), respawn out of sight (R1216)
     Larvae.update(dt, { player: player, los: losClear, eye: { x: player.x, y: Player.eyeHeight(player), z: player.z }, feet: larvaFeet, onCrunch: larvaCrunch });
@@ -3707,7 +3715,7 @@
       alive: function () { return Moths.list().indexOf(m) >= 0; }, kill: function () { return Moths.kill(m, 'eaten'); } }); });
     return out;
   }
-  // The death blast (R1233): 30 at the centre to 5 at 3 m, to everything that is not an Astropod, with a clear line; no chain
+  // The death blast (R1233): 15 at the centre to 3 at 3 m (halved 2026-11-28), to everything that is not an Astropod, with a clear line; no chain
   function manglerBlast(pod) {
     var C = CONFIG.astropods.mangler.rules, o = { x: pod.x, y: (pod.y || 0) + 0.6 * pod.body, z: pod.z };
     var src = { family: 'blast', penetration: 1, at: o, mangler: true }; // [CLAUDE] Penetration 1, like its bite
@@ -3719,6 +3727,11 @@
     Moths.list().slice().forEach(function (m) { var q = m.model.position, d = Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z); if (MangleRules.blastDamage(C, d) > 0 && losClear(o.x, o.y, o.z, q.x, q.y, q.z) && Moths.kill(m, 'blast')) kill('moth'); });
     var pd = near([{ x: player.x, y: player.y + 1.0, z: player.z }, { x: player.x, y: Player.eyeHeight(player), z: player.z }]), pdmg = MangleRules.blastDamage(C, pd);
     if (pdmg > 0) grenadeHurtPlayer(pdmg, src, o);
+    // 2026-11-28 (Laurent): "more obvious ... red blood goes everywhere": the burst (src/gore-burst.js), splats on what the blood reaches
+    var gfy = LevelGraph.standAt ? LevelGraph.standAt(LEVEL, pod.x, pod.z) : (pod.y || 0), gcy = LevelGraph.ceilAt ? LevelGraph.ceilAt(LEVEL, pod.x, pod.z) : null;
+    if (pod.surf === 'floor' && typeof pod.y === 'number') gfy = pod.y;
+    GoreBurst.burst(o, pod.size, { floorY: gfy, ceilY: gcy == null ? gfy + 3 : gcy, cast: function (a, d, dist) {
+      return CombatRules.cast(a, d, dist, sightBoxes(a.x, a.z, a.x + d.x * dist, a.z + d.z * dist, false, false), [], 0); } });
     var sp = LevelGraph.spaceAt(LEVEL, pod.x, pod.z);
     if (!manglerRec('blast', pod, CONFIG.audio.mangler.blastRange)) Sfx.from(pod, CONFIG.audio.mangler.blastRange).mBlast(1); // M4 (R1233): Laurent's explosion recording
     if (sp) onNoise('grenadeBlast', CONFIG.grenades.blastNoise, { x: pod.x, z: pod.z, spaces: [sp.id], lure: true });
@@ -4171,7 +4184,7 @@
       hold: function (id) { var c = InvRules.allItems(inv).filter(function (x) { return GrenadeRules.kind(CONFIG.grenades, x) && (!id || x.item === id); })[0]; return c ? holdItem(c, 'inv') : false; },
       held: function () { return held && held.grenade ? { item: held.item.item, armed: held.grenade.armed, fuse: held.grenade.fuse, aiming: grenadeAim } : null; },
       live: function () { return Grenades.live(); },
-      explode: function (id, x, z) { Grenades.explode(id, x, 0, z); },
+      explode: function (id, x, z, y) { Grenades.explode(id, x, y != null ? y : LevelGraph.standAt(LEVEL, x, z), z); }, // y: default the floor there (2026-11-28)
       floor: function (id, x, z) { var it = id === 'fuel' ? LootRules.ammoItem(CONFIG.loot, 'fuel', CONFIG.loot.ammoFound.fuel) : LootRules.pickItem(CONFIG.loot, 'grenade:' + id); Loot.drop(it, x, z); return it.uid; },
       targets: function () { return Grenades.targets().map(function (t) { return t.id; }); }
     },

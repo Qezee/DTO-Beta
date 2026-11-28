@@ -457,6 +457,29 @@ var PirateBrain = (function () {
   // At the Extract: +extractBonus when the raid lasted at least extractMinMinutes and you hurt no Mercenary in it (R569: even when none spawned)
   function trustExtract(TC, t, runTime, hurtMerc) { return !hurtMerc && runTime >= TC.extractMinMinutes * 60 ? t + TC.extractBonus : t; }
 
+  // 2026-11-28 (Laurent): the low-ready standoff. A Mercenary-faction Pirate that is hostile to you (the Trust Factor) leaves you alone
+  // while your gun is in low ready, unless you attacked a Mercenary this raid. When it spots you out of low ready it calls its line
+  // ("You there!") and holds its fire; you have exactly LG.grace s to go to low ready, then it stands down; else it fights as usual.
+  //   st: its own memory ({} at first): phase '' (watching) | 'warn' (the grace window) | 'aggro' (fighting as usual), t: s in warn
+  //   i: { eligible: hostile by trust, not attacked this raid, not rampaging; low: you are in low ready; spots: it spots you now
+  //        (meter full, sees you); gaveUp: it is back to its business (meter empty, not fighting or searching) }
+  //   -> { spared: treat it as calm now, hold: it may not fire at you, warned: the window starts this frame, stoodDown: you made it }
+  function lowReadyStep(st, dt, LG, i) {
+    var out = { spared: false, hold: false, warned: false, stoodDown: false };
+    if (!LG || !LG.on || !i.eligible) { st.phase = ''; st.t = 0; return out; }
+    if (st.phase === 'warn') {
+      st.t += dt;
+      if (i.low) { st.phase = ''; st.t = 0; out.stoodDown = true; }
+      else if (st.t >= LG.grace) st.phase = 'aggro';
+    } else if (st.phase === 'aggro') {
+      if (i.gaveUp) st.phase = '';
+    } else if (!i.low && i.spots) { st.phase = 'warn'; st.t = 0; out.warned = true; }
+    else st.phase = '';
+    out.spared = st.phase === '' && i.low;
+    out.hold = st.phase !== 'aggro';
+    return out;
+  }
+
   // Flee: sprint for the Extract (V.pick.exit -> { x, z } or null); the runtime takes it off the map when it gets there.
   // Cower: walk crouched to the far corner of its room (V.pick.cower -> { x, z, face }), then stay crouched there facing the door.
   function erraticStep(p, dt, V, T) {
@@ -496,5 +519,5 @@ var PirateBrain = (function () {
   }
 
   return { hostile: hostile, isMerc: isMerc, isRogue: isRogue, create: create, step: step, setMode: setMode, setGoal: setGoal, erraticKind: erraticKind, rollErratic: rollErratic, reach: reach, lockedIn: lockedIn,
-    mercMood: mercMood, trustShot: trustShot, trustKill: trustKill, trustExtract: trustExtract };
+    mercMood: mercMood, lowReadyStep: lowReadyStep, trustShot: trustShot, trustKill: trustKill, trustExtract: trustExtract };
 })();

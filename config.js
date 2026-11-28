@@ -1299,6 +1299,18 @@ var CONFIG = {
     // 2026-11-26 (Laurent, Sabotage): with the flag on, every restock puts this row on that trader's shelf at 0 Bolts (a FREE row,
     // one copy; not taken = gone at the next restock). Laurent's pick: on her shelf, not straight into the stash.
     freeRestock: [{ flag: 'prisoner.freeCigarette', trader: 'prisoner', item: 'valuable:cigarette', count: 1 }],
+    // 2026-11-28 (Laurent): the Prisoner's FACTIONS tab, her third tab (as the Matron's MARKET). It shows each faction's Trust Factor
+    // with you, and BRIBE pays `bribe` Bolts (from the stash) for +1 to that faction's Trust Factor [FIXED: Laurent, the three prices].
+    // Mercenaries: the Trust Factor of CONFIG.trust (save.trust), the one their mood reads. Pirates and Rogues: their own number
+    // (save.factionTrust), starting at `start` [CLAUDE: 0, as they shoot on sight]; it has no effect in raids yet.
+    factions: {
+      trader: 'prisoner',
+      list: [
+        { id: 'pirate',    name: 'PIRATES',     bribe: 100, start: 0 },
+        { id: 'rogue',     name: 'ROGUES',      bribe: 500, start: 0 },
+        { id: 'mercenary', name: 'MERCENARIES', bribe: 50 }            // start: CONFIG.trust.start
+      ]
+    },
     // 2026-11-22 (Laurent): buying a row with more than one copy asks how many (pop-up: - / + / ACCEPT / DECLINE, Space accepts, Tab
     // declines). An Always row (unlimited) goes up to buyMax at most [CLAUDE]; the credits cap it too.
     buyMax: 20,
@@ -1318,6 +1330,31 @@ var CONFIG = {
       hot: 1.5,             // R1409: a line at this multiplier or more is HOT; the Scrapper leaves its items off his shelf
       events: { every: [2, 4], spike: 2, dip: 0.5, last: [2, 3] }, // R1407: about every 3 restocks one spike line spikes and another dips,
                             // for 2 to 3 restocks. Sizes x2 and x0.5 [CLAUDE: not given]
+      // 2026-11-28 (Laurent: "Build with defaults"; market-demand-plan.md, R1891 to R1907). Every number here is a [CLAUDE] default.
+      // 1. Wanted list: each restock she wants `count` items from her lines (never one already HOT), x`mult` for `units` units each,
+      //    until filled or the next restock. Units sold to fill it still count for the line.
+      wanted: { count: 2, mult: 1.5, units: 5 },
+      // 4. Pre-orders: with no order running and no cooldown, a restock offers one at `chance`: an item from her lines, `need` units,
+      //    `restocks` to deliver, at `mult` x her price on the day you accept (locked). Not accepted = gone at the next restock.
+      //    Each delivery paid when made; delivered units don't move the line. Missed deadline: what was paid stays, no offer for `cooldown`.
+      preorder: { chance: 1 / 3, need: [6, 12], restocks: 3, mult: 1.3, cooldown: 3 },
+      // 7. Rumours: the next spike and dip are rolled one restock early (always true). One line per spike line and direction; Laurent
+      //    writes them (TODO_RUMOUR until then). Shown as her greeting and under the chart.
+      rumours: {
+        plushies: { up: 'TODO_RUMOUR_PLUSHIES_UP', down: 'TODO_RUMOUR_PLUSHIES_DOWN' },
+        pictures: { up: 'TODO_RUMOUR_PICTURES_UP', down: 'TODO_RUMOUR_PICTURES_DOWN' },
+        amulets:  { up: 'TODO_RUMOUR_AMULETS_UP',  down: 'TODO_RUMOUR_AMULETS_DOWN' },
+        soil:     { up: 'TODO_RUMOUR_SOIL_UP',     down: 'TODO_RUMOUR_SOIL_DOWN' }
+      },
+      // 6. Linked lines: at a restock, a line that is HOT adds `lift` to each line it links to (only while it is HOT, never above that
+      //    line's own top). Coffee and Alcohol stand in for each other; Food lifts Soda.
+      links: [{ from: 'coffee', to: 'alcohol', lift: 0.25 }, { from: 'alcohol', to: 'coffee', lift: 0.25 }, { from: 'food', to: 'soda', lift: 0.25 }],
+      // 8. Her limit: `units` per line per restock at the full price, x`past` after that until the next restock (pre-order units don't count).
+      limit: { units: 10, past: 0.5 },
+      // 9. Her selling prices: an item of her lines on her shelf costs its STOCKroom price x the line multiplier, never under `spread` x
+      //    what she pays for it now. What you buy from her counts as minus sales for a supply line (Food, Coffee, Alcohol) at the next
+      //    restock; craze and spike lines ignore it [CLAUDE: they have no supply level].
+      herSell: { spread: 1.5 },
       lines: [
         { id: 'food',       name: 'FOOD',        kind: 'supply', colour: '#e8b04a', start: 0.5, perSale: 0.08, use: 0.15, hotMax: 2, floor: 0.4,
           items: ['valuable:mre', 'valuable:rationCrackers', 'valuable:waterBottle'] },
@@ -2195,6 +2232,22 @@ var CONFIG = {
       // 2026-11-25 (Laurent): the Hybrid Chitin Piece, a piece of Mangler, dropped by astropods.js bioDrop() as well as the
       // Astropod-table roll every Astropod gets
       loot: { drop: 'hybridChitin', dropChance: 1 }, // every Mangler [CLAUDE, as the Centipede's Dark Chitin Piece]
+      // 2026-11-28 (Laurent): "Make the animation of an exploding Mangler more obvious ... Maybe red blood goes everywhere".
+      // The blast (src/gore-burst.js): a red flash, flesh chunks and plate shards, a red spray, and droplets that leave splats
+      // on the floor, walls, props and ceiling within reach. Every number [CLAUDE]; x the Mangler's size where it says so.
+      burst: {
+        flesh: 0x7a1912, plate: 0xd5dccd,  // its own colours (look.ghoul flesh and skin)
+        blood: 0x4e0503, bloodGlow: 0x120000, // droplets and splats; a faint glow so it reads in the dark
+        chunks: { flesh: 46, plate: 18, speed: [2.5, 7], size: [0.035, 0.1], plateSize: [0.05, 0.12], life: 3.0 }, // m/s, m, s
+        drops: 150, dropSpeed: [3, 9], dropSize: [0.012, 0.03], // droplets (each leaves a splat), m/s, m
+        reach: 6,                          // m: the farthest a wall or prop is looked for (one ray per droplet, at the blast)
+        gravity: 9.8, drag: 0.55, bounce: 0.25,
+        mist: { count: 220, colour: 0x8a120c, size: 0.09, opacity: 0.85, speed: 4.5, life: 0.9 }, // a red spray hanging a moment
+        flash: { colour: 0xff3a1e, size: 1.4, time: 0.16 }, // m across at the end, s
+        pool: { count: 5, spread: 0.4, size: [0.2, 0.38] }, // blobs under it, m
+        splat: { size: [1.5, 2.8], grow: 0.12, hold: 40, fade: 4, opacity: 0.88, shadeVar: 0.3 }, // x droplet size; s; s on the ground; s shrinking away
+        keep: 8                            // bursts whose blood stays at once; the oldest goes first
+      },
       // M2 (2026-11-22): the rules, rules/mangler.js (tests in tests/mangler.test.js). Brief v2.99 section 4, Manglers.
       rules: {
         enabled: true,         // M3: Manglers on this map (Registree "Manglers", per map, on by default) [FIXED: R1229, R1243]
@@ -2228,7 +2281,9 @@ var CONFIG = {
           huntRange: 8,        // m: an idle Mangler goes for one it may eat this close (walking route needed)
           bite: 0.7            // m from its mouth to the creature to snap it up
         },
-        blast: { swell: 0.3, centre: 30, edge: 5, radius: 3 }, // s, HP at 0 m, HP at the edge, m; not to Astropods, never chains [FIXED: R1233]
+        // s, HP at 0 m, HP at the edge, m; not to Astropods, never chains [FIXED: R1233]. 2026-11-28 (Laurent): "deal less damage":
+        // halved, centre 30 -> 15 and edge 5 -> 3 [CLAUDE numbers; swell and radius unchanged]
+        blast: { swell: 0.3, centre: 15, edge: 3, radius: 3 },
         door: {
           hp: 40,              // one Mangler about 6 s [FIXED: R1238]
           hpShut: 160,         // Disabled or Blocked door [FIXED: R1238]
@@ -2486,7 +2541,9 @@ var CONFIG = {
     // 2026-11-28 (Laurent: "The Intensity Director shouldn't have Pirates spawn in rooms the player has cleared"): a room you have walked
     // into this raid is cleared; no Pirate batch spawns in it after that (they can still walk in). kinds: the space kinds that count
     // (corridors and junctions stay open, so Pirates can still come up behind you through the halls) [CLAUDE: cleared = entered, rooms only]
-    cleared: { on: true, kinds: ['room'] },
+    // forget (2026-11-28, Laurent: "after 5 minutes, a cleared room can spawn pirates again unless recleared"): s after you were last in it;
+    // walking into it again clears it again and restarts the time
+    cleared: { on: true, kinds: ['room'], forget: 300 },
     pirates: {                // D5 (R356): the Pirate levers. The director never picks a type to spawn; it steers by pathing only: when a Pirate chooses where to walk,
                               // a pulled type picks a spot near you (out of sight, 10 m+), a pushed type a spot far from you. All [CLAUDE] placeholders except the fit (R356: Rat = Silence,
                               // Seeker = Build-up, Bandit and Hunter = Peak, Raider group = Extraction peak or a high-Stakes Peak at random).
@@ -6349,7 +6406,7 @@ var CONFIG = {
         strideMul: 0.6,               // x the feel's stride: shorter, quicker steps so the hands land within the arms' reach (R1267 ghoul form)
         tripShort: 0.55,              // a tripped step covers this fraction of the way
         joltRoll: 0.22, joltPitch: 0.12, joltDrop: 0.08, joltDecay: 7, // rad, rad, m (x size), 1/s: the lurch on a trip
-        swell: { time: 0.3, amount: 0.22, shiver: 0.05, rate: 38 }      // death swell before the blast (R1233): scale +22%, shivering
+        swell: { time: 0.3, amount: 0.45, shiver: 0.1, rate: 38 }       // death swell before the blast (R1233): scale +45%, shivering (2026-11-28, Laurent "more obvious": was +22%, shiver 0.05)
       },
       stride: 14,            // rad/s leg cycle when no speed is given (the old fixed skitter rate)
       stridePerMps: 4.7,     // rad/s per m/s when the caller passes its speed; divided by size
@@ -6514,6 +6571,13 @@ var CONFIG = {
     extractMinMinutes: 10,   // [FIXED: Laurent]; counts even if no Mercenary spawned (R569)
     hostileAt: 0,            // this or lower: Mercenaries shoot you on sight [FIXED: Laurent]
     helpAt: 10,              // this or higher: they help you (shoot what attacks you or is near you) and never turn on you (R563) [FIXED: Laurent]
+    // 2026-11-28 (Laurent): the low-ready standoff (PirateBrain.lowReadyStep). A Mercenary-faction Pirate hostile by the Trust Factor
+    // does not attack you while your gun is in low ready (L, or lowered at a wall), unless you hurt a Mercenary this raid. Spotting
+    // you out of low ready, it calls its line and holds its fire; grace s after the line you must be in low ready, or it fights as usual.
+    // [FIXED: Laurent] the rule and the 1 s. [CLAUDE]: "attacked" = a shot, blow or blast that hurt a Mercenary (run.mercHurt, as for
+    // the extraction bonus); the line plays each time the window opens (even within the voice rearm); once fighting, low ready does
+    // not stop it until it has lost you and gone back to its business.
+    lowReady: { on: true, grace: 1 },
     storageKey: 'dto.trust'
   },
 

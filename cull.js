@@ -25,7 +25,7 @@
 var Cull = (function () {
   var cfg = { maxRooms: 4, pad: 1, remeasure: 2, moveEps: 0.05, bonePad: 0.5 };
   var level = null, rects = [], roomIdx = {}, roomNames = [], recs = new WeakMap(), floorLists = new Map();
-  var draw = null, hidden = [], moving = [], turn = 0, floorsSeen = null, floorSet = new Set(), last = { units: 0, always: 0, moving: 0, hidden: 0, ms: 0 };
+  var draw = null, hidden = [], hn = 0, moving = [], turn = 0, floorsSeen = null, floorSet = new Set(), last = { units: 0, always: 0, moving: 0, hidden: 0, ms: 0 };
   var box = (typeof THREE !== 'undefined') ? new THREE.Box3() : null;
 
   // 2026-11-24 performance part 5: fast (cfg.fast, default on) = applyFast and the floor lists below; false = the code before (to compare)
@@ -33,7 +33,7 @@ var Cull = (function () {
   function setLevel(lv, c) {
     level = lv; cfg = Object.assign({ maxRooms: 4, pad: 1, remeasure: 2, moveEps: 0.05, bonePad: 0.5 }, c || {});
     fast = cfg.fast !== false; fastLists = new Map(); prevDraw = null; drawGen++; sceneObjs = []; sceneRecs = [];
-    rects = []; roomIdx = {}; roomNames = []; recs = new WeakMap(); floorLists = new Map(); moving = []; hidden = []; floorsSeen = null;
+    rects = []; roomIdx = {}; roomNames = []; recs = new WeakMap(); floorLists = new Map(); moving = []; hidden = []; hn = 0; floorsSeen = null;
     (lv.spaces || []).forEach(function (s) {
       var r = s.splitOf || s.id;
       if (!(r in roomIdx)) { roomIdx[r] = roomNames.length; roomNames.push(r); }
@@ -122,7 +122,7 @@ var Cull = (function () {
   // updateWorld leaves its matrices alone while it is hidden
   // (a frame stamp on the object, not a set: 27,000 set entries a frame cost Asclepius 1.6 ms; restore() moves the stamp on)
   var stillStamp = 1;
-  function hide(o, still) { o.visible = false; hidden.push(o); if (still) o._cullStill = stillStamp; }
+  function hide(o, still) { o.visible = false; hidden[hn++] = o; if (still) o._cullStill = stillStamp; }
 
   // opt (debug, check()): { old: true } the code before whatever cfg.fast says, { noRemeasure: true } skip the turn's re-measuring
   function apply(scene, floors, walk, opt) {
@@ -176,7 +176,7 @@ var Cull = (function () {
       }
       if (o.visible && rec.rooms && !seen(rec.rooms)) hide(o, !rec.moved && !o.userData.hostile);
     }
-    last = { units: units, always: alw, moving: moving.length, hidden: hidden.length, ms: performance.now() - t0 };
+    last = { units: units, always: alw, moving: moving.length, hidden: hn, ms: performance.now() - t0 };
   }
 
   // 2026-11-24 performance part 5 (Asclepius: 29,000 units, 27,000 hidden each frame; apply about 2.2 ms): the same units hidden
@@ -232,7 +232,7 @@ var Cull = (function () {
         L.offN = m; L.gen = drawGen;
       }
       var U = L.units, hs = L.hs, offs = L.off, st = stillStamp;
-      for (i = 0; i < L.offN; i++) { var k = offs[i]; o = U[k]; if (o.visible) { o.visible = false; hidden.push(o); hs[k] = st; } }
+      for (i = 0; i < L.offN; i++) { var k = offs[i]; o = U[k]; if (o.visible) { o.visible = false; hidden[hn++] = o; hs[k] = st; } }
       L.frame = st;
     }
     var kids = scene.children, nf = floorArr.length;
@@ -261,12 +261,14 @@ var Cull = (function () {
       }
       if (o.visible && rec.rooms && !seen(rec.rooms)) hide(o, !rec.moved && !o.userData.hostile);
     }
-    last = { units: units, always: alw, moving: moving.length, hidden: hidden.length, ms: performance.now() - t0, fast: true };
+    last = { units: units, always: alw, moving: moving.length, hidden: hn, ms: performance.now() - t0, fast: true };
   }
 
   function restore() {
-    for (var i = 0; i < hidden.length; i++) hidden[i].visible = true;
-    hidden.length = 0; stillStamp++;
+    // 2026-11-28 stutter fix: emptied by a count, not by hidden.length = 0 (V8 frees an array's storage at length 0, so 27,000
+    // pushes a frame grew it again from nothing: about 400 KB of garbage a frame on Asclepius). Slots are cleared, the storage kept.
+    for (var i = 0; i < hn; i++) { hidden[i].visible = true; hidden[i] = null; }
+    hn = 0; stillStamp++;
   }
 
   // 2026-11-24 performance (Laurent: "run like butter"): three.js works out every object's place in the world (updateMatrixWorld)
@@ -328,7 +330,7 @@ var Cull = (function () {
   function check(scene, floors, walk, layer) {
     function run(old) {
       apply(scene, floors, walk, { old: old, noRemeasure: true });
-      var h = hidden.slice(), tr = [], f = fast; if (old) fast = false;
+      var h = hidden.slice(0, hn), tr = [], f = fast; if (old) fast = false;
       try { updateWorld(scene, floors, layer, tr); } finally { fast = f; }
       restore();
       return { hidden: h, walked: tr };

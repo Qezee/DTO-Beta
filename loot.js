@@ -205,6 +205,7 @@ var Loot = (function () {
       var c = b.def;
       var cx = Math.max(c.x - c.w / 2, Math.min(px, c.x + c.w / 2)), cz = Math.max(c.z - c.d / 2, Math.min(pz, c.z + c.d / 2));
       var dx = cx - px, dz = cz - pz, d = Math.sqrt(dx * dx + dz * dz);
+      if (!(d < R)) return; // 2026-11-28 stutter fix: out of reach can never win below (both tests need d < R), so the aim ray is not cast for all 1,741 containers a frame
       var tx = c.x - px, tz = c.z - pz, tl = Math.sqrt(tx * tx + tz * tz) || 1;
       var facing = aim ? aimHits(c, px, ey, pz, vx, vy, vz, R + 2.5) : (tx * fx + tz * fz) / tl > 0.55;
       // 2026-11-28 (Laurent): a dead Pirate lying on a prop or container: between a body and a container both in reach and aimed at,

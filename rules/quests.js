@@ -500,5 +500,5 @@ var QuestRules = (function () {
   return { needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
     rows: rows, view: view, options: options, BUCKETS: BUCKETS,
     find: find, blocked: blocked, offered: offered, accept: accept, hasLighter: hasLighter, goals: goals, progressOf: progressOf, refresh: refresh,
-    raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, settle: settle, rivals: rivals };
+    raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, take: take, settle: settle, rivals: rivals };
 })();

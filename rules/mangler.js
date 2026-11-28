@@ -114,7 +114,7 @@ var MangleRules = (function () {
   }
   function astropodMayEat(prey) { return !(prey && prey.mangler); }
 
-  // ---- Death blast (R1233): 30 at the centre down to 5 at 3 m, nothing past it ----
+  // ---- Death blast (R1233): CONFIG blast.centre at the centre down to blast.edge at 3 m (15 to 3 since 2026-11-28), nothing past it ----
   function blastDamage(C, d) {
     var B = C.blast;
     if (d > B.radius) return 0;

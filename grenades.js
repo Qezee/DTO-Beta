@@ -3,7 +3,7 @@
 //   Grenades.init(scene, ctx)          ctx: { hit() -> segment test like game.js throwHit(true) (+ box / ceil on wall hits), hitSurf() the same without enemies,
 //                                      boxes() -> blocking boxes for the blast (walls, props, doors), blastHit(t, dmg, src) (an
 //                                      Astropod or Pirate target), hurtPlayer(dmg, src, from), player() -> { x, y, z (chest) },
-//                                      onNoise(kind, r, at), addFire(x, z, cfg), fireZones(), inFire(f, x, y, z, extra),
+//                                      onNoise(kind, r, at), addFire(x, z, cfg, wall, near), fireZones(), inFire(f, x, y, z, extra),
 //                                      drops() (floor items), pickDrop(d), shake(strength) }
 //   Grenades.launch(it, o, d, fuse)    an armed grenade thrown from o along d (ThrowRules launch and speed)
 //   Grenades.dropLive(it, x, y, z, fuse) an armed grenade let go at a point (put away with the fuse running)
@@ -51,7 +51,7 @@ var Grenades = (function () {
     Sfx.whoosh('bare');
     return add(it, p, fuse, false);
   }
-  function dropLive(it, x, y, z, fuse) { return add(it, { x: x, y: Math.max(0, y), z: z, vx: 0, vy: 0, vz: 0, t: 0 }, fuse, y <= 0.01); }
+  function dropLive(it, x, y, z, fuse) { var g = floorBelow(x, z, y); return add(it, { x: x, y: Math.max(g, y), z: z, vx: 0, vy: 0, vz: 0, t: 0 }, fuse, y <= g + 0.01); } // g: the floor under it, a sunk room's too (2026-11-28)
 
   // The surface normal at a wall hit (h.box: the axis-aligned box it hit; h.ceil: the ceiling)
   function normalOf(h, p) {
@@ -84,7 +84,7 @@ var Grenades = (function () {
     var rest = GrenadeRules.bounce(g.p, n, G());
     if (h.kind === 'target') { g.skipT = G().enemySkip; rest = false; g.enemyHits = (g.enemyHits || 0) + 1; g.lastN = n; } // never comes to rest on an enemy
     if (h.kind === 'target') Sfx.from(g.p, 20).thunk(); else Sfx.from(g.p, 20).clang();
-    if (rest) { g.resting = true; g.p.y = h.kind === 'top' ? h.y : 0; g.mesh.position.set(g.p.x, g.p.y + 0.045, g.p.z); g.mesh.rotation.set(0, Math.random() * 6.28, 0); }
+    if (rest) { g.resting = true; g.p.y = h.y; /* a floor hit's y is the floor there, a sunk room's too (2026-11-28; was 0) */ g.mesh.position.set(g.p.x, g.p.y + 0.045, g.p.z); g.mesh.rotation.set(0, Math.random() * 6.28, 0); }
     g.spin *= 0.6;
   }
   function blastLive(g) {
@@ -100,9 +100,12 @@ var Grenades = (function () {
     var d = { x: dx / dist, y: dy / dist, z: dz / dist };
     return CombatRules.cast(o, d, dist, boxes, [], 0).dist >= dist - 0.05;
   }
+  // 2026-11-28 (Laurent): the floor nearest below height y at (x, z) (a sunk room's floor, a raised floor; not a walkway above)
+  function floorBelow(x, z, y) { return typeof LEVEL !== 'undefined' && LEVEL ? LevelGraph.standBelow(LEVEL, x, z, y) : 0; }
   function explode(type, x, y, z) {
     var t = G().types[type]; if (!t) return;
-    var o = { x: x, y: Math.max(G().blastY, y + 0.1), z: z }, boxes = ctx.boxes(), sp = LevelGraph.spaceAt(LEVEL, x, z);
+    var fl = floorBelow(x, z, y); // 2026-11-28: blastY counts from the floor under the blast, not from 0 m (in a sunk room it went off in the air)
+    var o = { x: x, y: Math.max(fl + G().blastY, y + 0.1), z: z }, boxes = ctx.boxes(), sp = LevelGraph.spaceAt(LEVEL, x, z);
     var src = t.family === 'fuel' ? { family: 'fuel', grenade: type } : { family: 'blast', penetration: t.penetration || 0, grenade: type };
     src.at = o; // 2026-11-18: where it went off (game.js: sparks off the side of a Pirate's plate facing the blast)
     // Damage: each enemy target once, by its nearest sphere in sight
@@ -120,10 +123,10 @@ var Grenades = (function () {
     }
     if (t.fire) { // Flame: a centre patch and a ring of patches (floor fire, water puts it out as usual)
       var F = t.fire, cfg = { patchRadius: F.patchRadius, patchTime: F.patchTime, patchDps: F.patchDps, family: 'fuel', grenadeFire: true };
-      ctx.addFire(x, z, cfg);
+      ctx.addFire(x, z, cfg, null, y); // y: where it went off, so a sunk room's floor gets the fire (2026-11-28)
       for (var k = 0; k < F.ring; k++) {
         var a = k / F.ring * Math.PI * 2, fx2 = x + Math.cos(a) * F.ringR, fz2 = z + Math.sin(a) * F.ringR;
-        if (clear({ x: x, y: 0.2, z: z }, { x: fx2, y: 0.2, z: fz2 }, boxes)) ctx.addFire(fx2, fz2, cfg);
+        if (clear({ x: x, y: fl + 0.2, z: z }, { x: fx2, y: fl + 0.2, z: fz2 }, boxes)) ctx.addFire(fx2, fz2, cfg, null, y);
       }
     }
     // Sound and noise

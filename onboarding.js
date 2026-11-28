@@ -153,6 +153,8 @@ var Onboarding = (function () {
     if (now - lastLogic > 150) { lastLogic = now; try { lastStage = logic(now); } catch (e) { lastStage = 'off'; if (window.console) console.error(e); } }
     var st = lastStage, w = where(), loading = (typeof Loading !== 'undefined' && Loading.shown()) || (typeof Intro !== 'undefined' && Intro.on());
     // the overlay
+    // 2026-11-28: off or loading clears the last lit area too (pick sets it); the COMPLETE area kept the dim up after the hand-in
+    if (st === 'off' || loading) { blockAll = false; area = null; }
     target = st !== 'off' && !loading ? pick(st) : null;
     if (blockAll && !target) noTargetT = noTargetT || now; else noTargetT = 0;
     if (noTargetT && now - noTargetT > 5000) blockAll = false; // never lock the player out if the control never shows

@@ -161,6 +161,15 @@ var LevelGraph = (function () {
     [level.platforms, level.steps, level.propFloors].forEach(function (list) { (list || []).forEach(function (b) { if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.top > g) g = b.top; }); }); // S5: propFloors, the shuttle's bay floor and ramp (world.js)
     return g;
   }
+  // 2026-11-28: the floor nearest below the height near at (x, z): the floor there, or a raised floor or stair step whose top
+  // is not above near (+ 0.3 m); a walkway overhead does not count (Depot's walkways over the sunk deck). near null = standAt
+  function standBelow(level, x, z, near) {
+    if (near == null) return standAt(level, x, z);
+    var g = floorAt(level, x, z);
+    [level && level.platforms, level && level.steps, level && level.propFloors].forEach(function (list) { (list || []).forEach(function (b) {
+      if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && b.top > g && b.top <= near + 0.3) g = b.top; }); });
+    return g;
+  }
   // Floors (2026-11-17, F2): a two-floor map lays its floors side by side, level.floorShift m apart along x
   // (map-loader.js convertMap), so the floor of any point follows from its x. One-floor levels: floor 1 (or the map's floor).
   function floorOf(level, x) {
@@ -189,7 +198,7 @@ var LevelGraph = (function () {
   function floorList(level) { return level && level.floors && level.floors.length ? level.floors.map(function (o) { return o.floor; }) : [1]; }
 
   return {
-    floorAt: floorAt, standAt: standAt, floorOf: floorOf, floorShift: floorShift, floorList: floorList, floorOfObj: floorOfObj, ceilAt: ceilAt,
+    floorAt: floorAt, standAt: standAt, standBelow: standBelow, floorOf: floorOf, floorShift: floorShift, floorList: floorList, floorOfObj: floorOfObj, ceilAt: ceilAt,
     spaceAt: spaceAt, contains: contains, validate: validate, adjacency: adjacency,
     reachable: reachable, loopCount: loopCount, deadEnds: deadEnds, byId: byId
   };

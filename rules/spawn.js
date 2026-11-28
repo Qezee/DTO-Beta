@@ -86,6 +86,9 @@ var SpawnRules = (function () {
   // 2026-11-28 (Laurent): spawn spots outside the rooms the player has cleared (walked into this raid). cleared(spaceId) -> bool, or null for all
   function notCleared(candidates, cleared) { return cleared ? candidates.filter(function (s) { return !cleared(s.space); }) : candidates; }
 
-  return { notCleared: notCleared, interval: interval, candidates: candidates, create: create, due: due, spawned: spawned, failed: failed,
+  // 2026-11-28 (Laurent): a cleared room spawns Pirates again `forget` s after you were last in it (unless you clear it again). forget null: forever
+  function stillCleared(lastIn, now, forget) { return forget == null || now - lastIn < forget; }
+
+  return { stillCleared: stillCleared, notCleared: notCleared, interval: interval, candidates: candidates, create: create, due: due, spawned: spawned, failed: failed,
     stepLoot: stepLoot, lootRuleOn: lootRuleOn, allowed: allowed, pick: pick, pickNear: pickNear };
 })();

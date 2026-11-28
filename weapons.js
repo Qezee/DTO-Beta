@@ -648,7 +648,7 @@ var Weapons = (function () {
     var f = { mesh: g, light: light, halo: halo, pod: pod, t: 0, lureT: 0, cfg: cfg, ox: 0, oz: 0, oy: y };
     if (pod) { f.ox = x - pod.x; f.oz = z - pod.z; }
     flares.push(f);
-    if (cfg.fire) addFire(x, z, flareFireCfg(cfg), null); // 2026-11-22 Yellow Flare: sticky fire where it lands, far longer than the Torch's
+    if (cfg.fire) addFire(x, z, flareFireCfg(cfg), null, y); // 2026-11-22 Yellow Flare: sticky fire where it lands, far longer than the Torch's
   }
   // 2026-11-22 (Laurent): the Yellow Flare's fire patch config (CONFIG.ammoKinds.flare.yellow.flare.fire): same shape as a weapon's patch numbers
   var flareFireCfgs = {};
@@ -681,7 +681,7 @@ var Weapons = (function () {
       }
       // 2026-11-22 White: Astropods near it burrow (out of sight, as any burrow), looking at it or not; Yellow: a stuck-on Astropod keeps a fire under it
       if (f.cfg.repel && typeof Astropods !== 'undefined') Astropods.repel(fp.x, fp.z, f.cfg.repel.range);
-      if (f.cfg.fire && f.pod && f.pod.hp > 0) { f.fireT = (f.fireT || 0) - dt; if (f.fireT <= 0) { f.fireT = 1.5; addFire(fp.x, fp.z, flareFireCfg(f.cfg), null); } }
+      if (f.cfg.fire && f.pod && f.pod.hp > 0) { f.fireT = (f.fireT || 0) - dt; if (f.fireT <= 0) { f.fireT = 1.5; addFire(fp.x, fp.z, flareFireCfg(f.cfg), null, f.pod.y); } }
       return true;
     });
   }
@@ -706,8 +706,26 @@ var Weapons = (function () {
     scene.add(m);
     return m;
   }
-  function addFire(x, z, cfg, wall) {
-    var F = CONFIG.fire, surf = wall ? 'wall' : 'floor', y = wall ? wall.y : 0;
+  // 2026-11-28 (Laurent: "on lowered floors, fire appears in the air"): a floor patch sits on the floor under it (a sunk room's
+  // floor, a raised floor or stair step), not at 0 m. near: the height the fire came down at; a walkway or raised floor above
+  // it (Depot's walkways over the sunk deck) does not count. Without near: the highest one (LevelGraph.standAt)
+  function deckAt(x, z, near) {
+    if (typeof LevelGraph === 'undefined' || typeof LEVEL === 'undefined' || !LEVEL) return 0;
+    return LevelGraph.standBelow(LEVEL, x, z, near);
+  }
+  // How far along d the flame or pellet meets the floor: the floor under your feet, or a sunk room's floor when it goes down
+  // past a walkway's edge (as fxShot's landings); Infinity when it does not point down
+  function floorDist(ctx, d) {
+    if (!(d.y < 0)) return Infinity;
+    var o = ctx.origin, feet = ctx.feetY || 0, fd = (o.y - feet) / -d.y;
+    if (typeof LEVEL !== 'undefined' && LEVEL && LEVEL.sinks && LEVEL.sinks.length && typeof LevelGraph !== 'undefined') {
+      var lx = o.x + d.x * fd, lz = o.z + d.z * fd, lowF = LevelGraph.floorAt(LEVEL, lx, lz);
+      if (lowF < feet - 0.5 && LevelGraph.standAt(LEVEL, lx, lz) < feet - 0.5) fd = (o.y - lowF) / -d.y;
+    }
+    return fd;
+  }
+  function addFire(x, z, cfg, wall, near) { // near: the height the fire came down at (deckAt)
+    var F = CONFIG.fire, surf = wall ? 'wall' : 'floor', y = wall ? wall.y : deckAt(x, z, near);
     if (!LevelGraph.spaceAt(LEVEL, x, z)) return;
     var r = cfg.patchRadius * (wall ? F.wallRadius : 1);
     if (!wall && fireBlocker && fireBlocker(x, z, r)) return; // 2026-11-12: water puts out floor fire touching it
@@ -720,7 +738,7 @@ var Weapons = (function () {
     if (wall) {
       m.position.set(x + wall.nx * 0.02, y, z + wall.nz * 0.02);
       m.rotation.set(0, Math.atan2(wall.nx, wall.nz), 0); // local +z = the wall's normal
-    } else m.position.set(x, 0.03 + Math.random() * 0.01, z);
+    } else m.position.set(x, y + 0.03 + Math.random() * 0.01, z);
     m.scale.setScalar(r); m.visible = true;
     fires.push({ id: ++fireSeq, pal: pal, x: x, y: y, z: z, surf: surf, nx: wall ? wall.nx : 0, nz: wall ? wall.nz : 0, r: r, t: 0, cfg: cfg, mesh: m });
   }
@@ -753,20 +771,20 @@ var Weapons = (function () {
   function flameFloor(ctx, d, cfg) {
     var o = ctx.origin, F = CONFIG.fire, fh = flameHit(ctx, d, cfg.range), wallD = fh.wallD, dist = wallD;
     var flat = Math.sqrt(d.x * d.x + d.z * d.z) || 1;
-    var floorD = d.y < 0 ? o.y / -d.y : Infinity; // aiming down: the flame reaches the floor first
+    var floorD = floorDist(ctx, d); // aiming down: the flame reaches the floor first (2026-11-28: the floor you stand on, not 0 m)
     if (wallD < cfg.range && wallD < floorD) {
-      var hp = fh.hp, face = fh.face;
-      if (face && face.ny === 0 && hp.y >= F.wallMinY) {
+      var hp = fh.hp, face = fh.face, g = deckAt(hp.x - d.x / flat * 0.4, hp.z - d.z / flat * 0.4, hp.y); // wall heights from the floor at its foot
+      if (face && face.ny === 0 && hp.y >= g + F.wallMinY) {
         var top = cfg.patchRadius * F.wallRadius * 0.6;
-        addFire(hp.x, hp.z, cfg, { y: Math.min(hp.y, F.wallMaxY - top), nx: face.nx, nz: face.nz });
-        if (hp.y < F.wallMinY + cfg.patchRadius) addFire(hp.x - d.x / flat * 0.4, hp.z - d.z / flat * 0.4, cfg); // low on the wall: the floor at its foot too
+        addFire(hp.x, hp.z, cfg, { y: Math.min(hp.y, g + F.wallMaxY - top), nx: face.nx, nz: face.nz });
+        if (hp.y < g + F.wallMinY + cfg.patchRadius) addFire(hp.x - d.x / flat * 0.4, hp.z - d.z / flat * 0.4, cfg, null, hp.y); // low on the wall: the floor at its foot too
         return;
       }
     }
     dist = Math.min(dist, floorD);
     var back = wallD < cfg.range && dist === wallD ? 0.4 : 0;
     var reach = Math.max(0, dist * flat - back);
-    addFire(o.x + d.x / flat * reach, o.z + d.z / flat * reach, cfg);
+    addFire(o.x + d.x / flat * reach, o.z + d.z / flat * reach, cfg, null, o.y + d.y * dist);
   }
   // 2026-11-17 Dragonspit Shells (R471, Laurent: "on pellet impact"): a very small fire where each pellet lands: an enemy
   // hit = the floor under it; else the floor, or a wall like the Torch's flame. Nothing within range = no fire. One patch
@@ -777,8 +795,8 @@ var Weapons = (function () {
     if (!F) F = spitCfgs[key] = { fromWeapon: cfg /* 2026-11-26: quest Fire weapon kills */, family: 'fuel', range: cfg.range, patchRadius: k.patchRadius, patchDps: k.patchDps,
       patchTime: CONFIG.weapons.torch.patchTime * k.burnShare };
     var o = ctx.origin;
-    if (h.target) { var c = CombatRules.centre(h.target); addFire(c.x, c.z, F); return; }
-    var floorD = d.y < 0 ? o.y / -d.y : Infinity;
+    if (h.target) { var c = CombatRules.centre(h.target); addFire(c.x, c.z, F, null, c.y); return; }
+    var floorD = floorDist(ctx, d);
     if (h.dist >= cfg.range && floorD >= cfg.range) return;
     flameFloor(ctx, d, F);
   }
@@ -797,7 +815,7 @@ var Weapons = (function () {
       if (f.t >= f.cfg.patchTime) { freeFire(f); return false; }
       var life = 1 - f.t / f.cfg.patchTime;
       // Visibility [Laurent: "make sure it doesn't negate visibility too much"]: dimmer when the eye is in or near it
-      var ex = o.x - f.x, ey = o.y - (f.surf === 'wall' ? f.y : 0.3), ez = o.z - f.z, ed = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      var ex = o.x - f.x, ey = o.y - (f.surf === 'wall' ? f.y : f.y + 0.3), ez = o.z - f.z, ed = Math.sqrt(ex * ex + ey * ey + ez * ez);
       var fade = ed < f.r * F.nearFadeRange ? F.nearFade + (1 - F.nearFade) * Math.max(0, ed / (f.r * F.nearFadeRange)) : 1;
       if (typeof FireModel !== 'undefined' && f.mesh.isGroup) FireModel.animate(f.mesh, fireClock, { life: life, fade: fade });
       else f.mesh.material.opacity = (0.25 + Math.random() * 0.2) * Math.min(1, life * 3) * fade;
@@ -1031,7 +1049,7 @@ var Weapons = (function () {
       flameT = 0.12;
       CombatRules.coneTargets(o, ctx.dir, cfg.range, cfg.coneAngle, ctx.boxes, ctx.targets).forEach(function (h) {
         ctx.onHit(h.t, 'body', cfg.bodyDamage, 'stream', cfg);
-        if (h.t.pod) addFire(h.t.pod.x, h.t.pod.z, cfg);
+        if (h.t.pod) addFire(h.t.pod.x, h.t.pod.z, cfg, null, h.t.pod.y);
       });
       flameFloor(ctx, ctx.dir, cfg);
       return;
@@ -1087,7 +1105,7 @@ var Weapons = (function () {
       if (ctx.passRay) ctx.passRay(o, d, CombatRules.cast(o, d, cfg.range, ctx.boxes, [], 0).dist, 'fire'); // Moth M3: the flame burns every Moth in it
       CombatRules.castAll(o, d, cfg.range, ctx.boxes, ctx.targets).forEach(function (sh) {
         ctx.onHit(sh.target, sh.part, CombatRules.gunDamage(cfg, sh.part, sh.dist), 'stream', cfg);
-        if (sh.target.pod) addFire(sh.target.pod.x, sh.target.pod.z, cfg);
+        if (sh.target.pod) addFire(sh.target.pod.x, sh.target.pod.z, cfg, null, sh.target.pod.y);
       });
       flameFloor(ctx, d, cfg);
       return;
@@ -2047,7 +2065,7 @@ var Weapons = (function () {
     // R353: a Pirate's Torch leaves fire exactly as the player's: where the flame ends, and under each Astropod it hits
     flameHit: function (origin, dir, range, boxes, near) { return flameHit({ origin: origin, boxes: boxes, near: near || null }, dir, range); }, // debug (part 5 checks)
     flameAt: function (origin, dir, cfg, boxes, near) { flameFloor({ origin: origin, boxes: boxes, near: near || null }, dir, cfg); }, // near(x0, z0, x1, z1): the boxes over a square (part 5)
-    addFire: function (x, z, cfg, wall) { addFire(x, z, cfg, wall); }, // wall { y, nx, nz } (2026-11-26, planter-fire.js): a patch on a face
+    addFire: function (x, z, cfg, wall, near) { addFire(x, z, cfg, wall, near); }, // wall { y, nx, nz } (2026-11-26, planter-fire.js): a patch on a face
     flareLightCount: function () { return flareLights.length; },
     testFlare: function (x, y, z) { addFlare(x, y, z, null, CONFIG.weapons.flare); }, // debug: a red flare stuck at a point (performance checks)
     flares: function () { return flares.map(function (f) { return { x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, t: f.t, onPod: !!f.pod, blind: f.cfg.blind || null }; }); }, // blind: White's { range, cone, time } (pirates.js blindStep)

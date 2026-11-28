@@ -155,7 +155,24 @@ var LightRules = (function () {
   }
 
   // The k lamps nearest to (x, z) that pass ok(i), nearest first
+  // 2026-11-28 stutter fix: the k nearest kept in a short list as the lamps are read (Asclepius has 1,825 lamps and k is the
+  // light pool's size, a handful): no array of every lamp and no full sort each frame. Same answer as nearestSorted below
+  // (a stable sort: equal distances keep the lower index first, so a lamp goes after the ones as near as it).
+  var selI = [], selD = [];
   function nearest(lamps, x, z, k, ok) {
+    var n = 0;
+    for (var i = 0; i < lamps.length; i++) {
+      if (ok && !ok(i)) continue;
+      var L = lamps[i], d = (L.x - x) * (L.x - x) + (L.z - z) * (L.z - z) + (L.pen || 0);
+      if (n === k && !(d < selD[n - 1])) continue;
+      var p = n < k ? n++ : n - 1;
+      while (p > 0 && selD[p - 1] > d) { selD[p] = selD[p - 1]; selI[p] = selI[p - 1]; p--; }
+      selD[p] = d; selI[p] = i;
+    }
+    return selI.slice(0, n);
+  }
+  // The old full sort, kept for the rule test that compares the two
+  function nearestSorted(lamps, x, z, k, ok) {
     var idx = [];
     for (var i = 0; i < lamps.length; i++) if (!ok || ok(i)) idx.push(i);
     idx.sort(function (a, b) {
@@ -166,5 +183,5 @@ var LightRules = (function () {
     return idx.slice(0, k);
   }
 
-  return { place: place, behindClear: behindClear, roll: roll, crackleStart: crackleStart, crackle: crackle, nearest: nearest };
+  return { place: place, behindClear: behindClear, roll: roll, crackleStart: crackleStart, crackle: crackle, nearest: nearest, nearestSorted: nearestSorted };
 })();

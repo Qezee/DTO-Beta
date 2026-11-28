@@ -976,6 +976,26 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #hub .mkRow i { width: 10px; height: 3px; flex: none; }
 #hub .mkRow span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #hub .mkRow em { font-style: normal; color: #ff4a4a; font-weight: 700; }
+/* 2026-11-28 (market-demand-plan.md): LINKED and FULL on the rows; the rumour, Wanted and pre-order boxes; the WANTED tag on tiles */
+#hub .mkRow em.mkLink { color: #4ac0e8; font-size: 10px; }
+#hub .mkRow em.mkFull { color: var(--ink); opacity: 0.7; font-size: 10px; }
+#hub .mkBox { flex: none; border: 1px solid var(--amber-lo); padding: 5px 8px; font-size: 12px; letter-spacing: 1px; display: flex; flex-direction: column; gap: 3px; }
+#hub .mkHead { font: 700 11px var(--label); letter-spacing: 2px; opacity: 0.8; }
+#hub .mkRumour div:not(.mkHead) { font-style: italic; }
+#hub .mkWant { display: flex; gap: 8px; align-items: baseline; }
+#hub .mkWant span { flex: 1; }
+#hub .mkWant.done { opacity: 0.45; }
+#hub .mkBtns { display: flex; gap: 6px; margin-top: 2px; }
+#hub .mkBtns button { padding: 3px 10px; }
+/* 2026-11-28 (Laurent): the Prisoner's FACTIONS tab */
+#hub .fcBox { gap: 8px; padding: 8px 10px; }
+#hub .fcRow { display: flex; align-items: center; gap: 14px; font-size: 14px; letter-spacing: 2px; }
+#hub .fcName { flex: 1; font: 700 14px var(--label); letter-spacing: 2px; }
+#hub .fcTrust { min-width: 56px; text-align: right; }
+#hub .fcPrice { min-width: 130px; text-align: right; }
+#hub .fcPrice small { opacity: 0.7; font-size: 10px; }
+#hub .fcRow button { padding: 4px 14px; }
+#hub .mkTag { position: absolute; right: 2px; top: 1px; font-size: 9px; line-height: 1; letter-spacing: 1px; color: #ffd84a; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: none; z-index: 2; }
 /* 2026-11-24 (Laurent): the LIGHTER COLOUR swatches in UPGRADES; locked ones dimmed, no hint */
 #hub .ltSwatches { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 4px 10px; border-bottom: 1px dotted var(--amber-lo); }
 #hub .ltSw { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 74px; padding: 5px 2px; }

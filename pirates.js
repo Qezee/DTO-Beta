@@ -850,7 +850,28 @@ var Pirates = (function () {
   // 2026-11-17 (R561 to R569): how a Mercenary treats you now: 'help' | 'neutral' | 'hostile' (null: not a Mercenary)
   function trustNow() { var c = env.ctx; return c && c.trust ? c.trust() : CONFIG.trust.start; }
   function isMerc(p) { return PirateBrain.isMerc(P(), p.type); } // 2026-11-22: the Mercenary faction (Mercenary, Ex-Marine)
-  function moodOf(p) { return isMerc(p) ? PirateBrain.mercMood(CONFIG.trust, trustNow(), p.grudge) : null; }
+  function rawMood(p) { return isMerc(p) ? PirateBrain.mercMood(CONFIG.trust, trustNow(), p.grudge) : null; }
+  // 2026-11-28 (Laurent): a trust-hostile Mercenary sparing you in low ready (lowReadyStep below) counts as neutral
+  function moodOf(p) { var m = rawMood(p); return m === 'hostile' && p.lrSpared ? 'neutral' : m; }
+  // 2026-11-28 (Laurent): the low-ready standoff (CONFIG.trust.lowReady, PirateBrain.lowReadyStep). After its brain step: is it
+  // sparing you (p.lrSpared, read by moodOf next frame), may it fire at you (p.lrHold), must it call its line now (p.lrWarn, voiceStep)
+  var LR_BUSY = ['alerted', 'search', 'hunt', 'investigate', 'flank'];
+  function lowReadyStep(p, dt, ctx, pc) {
+    var LG = CONFIG.trust.lowReady, was = !!p.lrSpared;
+    var eligible = !!LG && isMerc(p) && rawMood(p) === 'hostile' && p.erratic !== 'rampage' && !(ctx.mercAttacked && ctx.mercAttacked());
+    if (!eligible && !p.lrSt) { p.lrSpared = p.lrHold = false; return; }
+    p.lrSt = p.lrSt || {};
+    var r = PirateBrain.lowReadyStep(p.lrSt, dt, LG, { eligible: eligible, low: !!(ctx.playerLow && ctx.playerLow()),
+      spots: !!(pc && pc.seen) && p.meter >= 1 && p.target === 'player', gaveUp: p.meter <= 0 && LR_BUSY.indexOf(p.mode) < 0 });
+    p.lrSpared = r.spared; p.lrHold = r.hold;
+    if (r.warned) { p.lrWarn = true; var LS = stats.lowReady = stats.lowReady || {}; LS.warned = (LS.warned || 0) + 1; }
+    if (r.stoodDown || (r.spared && !was && p.target === 'player')) { // it lets you be: forget you, back to its business
+      if (r.stoodDown) { var LS2 = stats.lowReady = stats.lowReady || {}; LS2.stoodDown = (LS2.stoodDown || 0) + 1; }
+      p.meter = 0; p.target = null; p.lastSeen = null; p.hunting = false; p.lrWarn = false; PirateBrain.setMode(p, 'wander'); PirateBrain.setGoal(p, null);
+    }
+    if (p.lrSt.phase === 'aggro' && r.hold === false && !p.lrAggroCounted) { p.lrAggroCounted = true; var LS3 = stats.lowReady = stats.lowReady || {}; LS3.aggro = (LS3.aggro || 0) + 1; }
+    if (p.lrSt.phase !== 'aggro') p.lrAggroCounted = false;
+  }
   function mercCalm(p) { var m = moodOf(p); return m === 'help' || m === 'neutral'; }
 
   // What this Pirate could target now (hostility table), and what it sees
@@ -1652,6 +1673,13 @@ var Pirates = (function () {
       }
     }
     var quiet = p.erratic === 'flee' || p.erratic === 'cower' || p.truceT > 0;
+    // 2026-11-28 (Laurent): the low-ready window opened: its line now, even within the rearm; the 1 s counts from the line
+    if (p.lrWarn) {
+      var wl = quiet ? null : PirateVoice.lineFor(VC, p.type, p.leader, false), wok = wl ? PirateVoice.free(voiceG, env.t, VC, p.squad) : 'skip';
+      if (wok === 'gap') { if (p.lrSt) p.lrSt.t = 0; return; } // another Pirate just spoke: the line (and the window) next frame
+      p.lrWarn = false;
+      if (wok === 'ok') { say(p, wl); p.voice.armed = false; p.voice.away = 0; return; }
+    }
     var friendly = isMerc(p) && mercCalm(p) && p.erratic !== 'rampage', spots = false;
     if (!quiet && friendly) {
       var pd = dist2(p.x, p.z, pl.x, pl.z), f = pd <= D.sightRange && seePlayer(p, pl) ? PirateSense.sightFill(D, pd, lightAt(pl.x, pl.z), T.fillMul, pl.crouchAmt > 0.5) : 0;
@@ -1788,6 +1816,7 @@ var Pirates = (function () {
     if (p.erratic === 'flee') p.avoidSpaces = threatSpaces(p, V);
     var pcV = null; for (var vi = 0; vi < V.cands.length; vi++) if (V.cands[vi].key === 'player') { pcV = V.cands[vi]; break; } // before the Rogue's brain hides it
     PirateBrain.step(p, dt, V, C, Math.random);
+    lowReadyStep(p, dt, ctx, pcV); // 2026-11-28 (Laurent): a trust-hostile Mercenary and your low ready
     voiceStep(p, dt, ctx, pcV); // 2026-11-20: its line when it spots you
     nearbyStep(p, ctx);         // 2026-11-23: busy noises when it is in the room next to yours
     radioStep(p, dt, ctx, pcV); // 2026-11-24: on Ring Station it radios the others when it spots you
@@ -1850,7 +1879,7 @@ var Pirates = (function () {
       if (tgt === ctx.player && p.headOnly) { var th = Player.headAt(tgt); tx = th.x; tz = th.z; ty = th.y - 0.1; } // 2026-11-18: only the leaned head shows
       var want = Math.atan2(tx - p.x, tz - p.z), err = angleDiff(want, p.yaw);
       if (!p.act && (p.moving === 0 || p.wantFire)) p.yaw += clamp(err, -C.move.turnRate * 1.5 * dt, C.move.turnRate * 1.5 * dt);
-      if (p.wantFire && !(p.yellHoldT > 0) && Math.abs(angleDiff(want, p.yaw)) < 0.25) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
+      if (p.wantFire && !(p.yellHoldT > 0) && !(p.lrHold && tgt === ctx.player) && Math.abs(angleDiff(want, p.yaw)) < 0.25) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
     }
     // ---- footsteps
     if (p.moving > 0.2 && !p.model.userData.anim) {
@@ -1986,6 +2015,7 @@ var Pirates = (function () {
     if (p.contactT > 0) p.contactT -= dt;
     if (p.truceT > 0 || p.erratic === 'flee' || p.lock && (p.lock.phase === 'fuse')) return;
     if (isMerc(p) && mercCalm(p) && p.erratic !== 'rampage') return; // 2026-11-17: a calm Mercenary only bumps you
+    if (p.lrHold) return; // 2026-11-28 (Laurent): a Mercenary in the low-ready standoff does not strike you either
     var d = dist2(p.x, p.z, pl.x, pl.z); if (d > p.radius + CONFIG.player.radius + K.reach) return;
     if (p.contactT > 0) return;
     p.contactT = K.every; p.swingT = K.swingTime;
@@ -2251,7 +2281,7 @@ var Pirates = (function () {
   }
   function state() {
     return list.map(function (p) {
-      return { id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
+      return { id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, lowReady: p.lrSt ? p.lrSt.phase || 'watch' : null, rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
         target: p.target, goal: p.goal ? { x: +p.goal.x.toFixed(1), z: +p.goal.z.toFixed(1) } : null, squad: p.squad, leader: p.leader, weapon: p.weaponId, mag: p.w.mag, flashlight: p.flashlight,
         loot: InvRules.usedCells(p.inv) + '/' + p.inv.cols * p.inv.rows, items: carried(p).map(function (o) { return o.kind + ':' + (o.weapon || o.family || o.unique || o.item || o.cat); }), act: p.act, wantFire: p.wantFire, hunting: p.hunting, tactic: p.tactic, sub: p.sub, retreat: p.retreat,
         erratic: p.erratic || null, lock: p.lock ? { phase: p.lock.phase, t: +p.lock.t.toFixed(1), door: p.lock.door ? p.lock.door.id : null } : null, entryDoor: p.entryDoor || null, space: p.space,
@@ -2266,6 +2296,8 @@ var Pirates = (function () {
     plated: function (p, part) { return !!(p && p.armourHp > 0 && !(part === 'head' && CONFIG.armour.headshotsIgnore)); }, // 2026-11-18: would this hit land on its plate (sparks, no blood)
     shiftIn: shiftIn, followRide: followRide, // F4
     spotting: function () { return list.some(function (p) { return p.meter >= 1 && p.target === 'player'; }); }, // 2026-11-22: a Pirate has you spotted (stands you up from a seat, R1293)
+    // 2026-11-28 debug: Pirate i (default 0) turns to you with a full meter, as if it just spotted you: Pirates.spotTest()
+    spotTest: function (i) { var p = list[i || 0], pl = env.ctx && env.ctx.player; if (!p || !pl) return null; p.yaw = Math.atan2(pl.x - p.x, pl.z - p.z); p.meter = 1; p.target = 'player'; p.lastSeen = { x: pl.x, z: pl.z }; p.loseT = 0; return p.id; },
     init: init, reset: reset, clear: clearAlive, clearAll: clearAll, update: update, hear: hear, hit: hit, targets: targets, flash: flash,
     // 2026-11-20 debug: play line key (CONFIG.pirates.voice.lines) from Pirate i (or 3 m in front of you with no Pirate): Pirates.say('heyYou')
     // 2026-11-23 debug: play a next-door noise ('drop' | 'bump' | 'reload') from Pirate i, or 6 m in front of you: Pirates.nearbyTest('drop')
