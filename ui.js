@@ -308,7 +308,7 @@ var UI = (function () {
     }
     $('chargeFill').classList.toggle('full', st.charge >= 1);
     $('ammoBox').classList.toggle('low', !st.melee && st.mag <= Math.floor(st.magSize / 4));
-    $('ammoNote').textContent = st.melee ? (st.gauge ? 'CHARGING' : '') : st.reload >= 0 ? 'RELOADING' : st.mag === 0 && st.reserve === 0 ? 'NO AMMO' : st.mag === 0 ? 'RELOAD [R]' : '';
+    $('ammoNote').textContent = st.melee ? (st.gauge ? 'CHARGING' : '') : st.reload >= 0 ? 'RELOADING' : st.mag === 0 && st.reserve === 0 ? 'NO AMMO' : st.mag === 0 && reloadNote() ? 'RELOAD [R]' : '';
     $('reloadBar').classList.toggle('on', st.reload >= 0);
     $('reloadFill').style.width = Math.max(0, st.reload) * 100 + '%';
     $('hurt').style.opacity = st.hurt; // 2026-11-22: red hit, orange burn, light blue shock (CONFIG.player.hitTint)
@@ -420,6 +420,8 @@ var UI = (function () {
     el.textContent = text; el.classList.toggle('empty', /EMPTY/.test(text)); el.classList.add('on');
     clearTimeout(wordT); wordT = setTimeout(function () { el.classList.remove('on'); }, (secs || 2) * 1000);
   }
+  // 2026-11-28 (Laurent): the empty-magazine RELOAD note only on CONFIG.hub.reloadNoteModes (not Hardcore); no save: shown
+  function reloadNote() { var M = CONFIG.hub && CONFIG.hub.reloadNoteModes, s = typeof Save !== 'undefined' && Save.live && Save.live() ? Save.current() : null; return !M || !s || M.indexOf(s.mode) >= 0; }
   function toast(text, secs) { // secs: how long it stays (default 1.4 s)
     var el = $('toast'); el.textContent = text; el.classList.add('on');
     clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, (secs || 1.4) * 1000);

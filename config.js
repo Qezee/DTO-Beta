@@ -480,9 +480,34 @@ var CONFIG = {
     // adds pitchGrow to the climb (up to x maxGrow) and yawGrow to the side kick, and the side kick leans one way
     // (wander rad, flips side at random). While firing, the climb recovers at only `recoverWhileFiring` of its speed.
     climb: {
-      carbine: { window: 0.13, autoScale: 0.6, pitchGrow: 0.06, maxGrow: 1.5, yawGrow: 0.2, wander: 0.006, flip: 0.25, recoverWhileFiring: 0.1 }
+      carbine: { window: 0.13, autoScale: 0.6, pitchGrow: 0.06, maxGrow: 1.5, yawGrow: 0.2, wander: 0.006, flip: 0.25, recoverWhileFiring: 0.1 },
       // autoScale: share of the single-shot climb each full-auto round starts from (about 0.3 rad over 10 rounds left alone)
+      // 2026-11-28 (Laurent, recoil review item 3): the other automatics climb too [CLAUDE numbers]. Kestrel the most ("lots of
+      // recoil"), Gremlin a little less, the Plasma Repeater light (plasma kicks less). A whole magazine held down, left alone, climbs about:
+      // Kestrel 32 deg, Carbine 29, Gremlin 23, Repeater 10
+      smg:     { window: 0.1,  pitchGrow: 0.05, maxGrow: 1.6,  yawGrow: 0.25, wander: 0.008, flip: 0.3,  recoverWhileFiring: 0.15 },
+      bullpup: { window: 0.12, pitchGrow: 0.04, maxGrow: 1.4,  yawGrow: 0.2,  wander: 0.006, flip: 0.25, recoverWhileFiring: 0.25 },
+      pulse:   { window: 0.15, pitchGrow: 0.05, maxGrow: 1.5,  yawGrow: 0.15, wander: 0.004, flip: 0.25, recoverWhileFiring: 0.05 }
     },
+    // 2026-11-28 (Laurent, recoil review item 1): the spread cone widens [CLAUDE numbers]. Degrees added to the gun's own
+    // spreadHip / spreadAim (added, not multiplied: many guns aim at 0). Rounds and Plasma guns only (shell guns keep their
+    // pellet pattern, Fuel its stream). A gun may set its own `bloom: { perShot, max }` in CONFIG.weapons.
+    bloom: {
+      perShot: 0.3,         // deg each shot adds
+      max: 3,               // deg the firing bloom stops at
+      aimScale: 0.4,        // share of the firing bloom while aiming down sights
+      delay: 0.1,           // s after the last shot before the cone narrows
+      decay: 6,             // deg/s it narrows by
+      walk: 0.8,            // deg at full walking speed (less when slower)
+      crouchWalk: 0.3,      // deg at full crouch-walking speed
+      air: 3,               // deg in the air (jump or fall)
+      moveAimScale: 0.5     // share of the walking and air spread while aiming
+    },
+    // 2026-11-28 (Laurent, recoil review item 5): crouched, the aim climb, screen kick and gun motion are x recoilMul; stacks with the
+    // attachments and stays above CONFIG.attachments.recoilFloor [CLAUDE number]
+    crouch: { recoilMul: 0.75 },
+    // 2026-11-28 (Laurent, recoil review item 4): recovery gives back only the climb the player has not pulled down themself
+    pullDownCounts: true,
     // Tracers (R371 "a tail to each bullet"): a glowing streak running from the muzzle to where the round lands. speed m/s
     // it travels (drawn only: damage lands at once), tail m long, width m at the head. Impacts show when it arrives.
     tracer: { speed: 320, tail: 4.5, width: 0.014, tailWidth: 0.35, pool: 64,
@@ -1154,6 +1179,7 @@ var CONFIG = {
     stashUpgradeCost: [],    // R983: Upgrade items each +20 needs ([{ item, count }]); empty = none
     stashUpgradeBolts: 20,   // 2026-11-26 (Laurent): each stash upgrade costs this many Bolts more than the one before (1st 20, 2nd 40, 3rd 60 ...); 0 = free
     easyAutoReload: true,    // 2026-11-27 (Laurent): on Easy, pulling the trigger on an empty weapon starts a reload (when there is ammo to load); false = dry click as on Hard
+    reloadNoteModes: ['easy', 'normal'], // 2026-11-28 (Laurent): the HUD's "RELOAD [R]" note (empty magazine) only on these modes; on Hardcore the Prologue's first-raid reminder (CONFIG.hub.onboarding.reloadTip) is the only one
     easyLoss: 0.5,           // R968: Easy loses this share of the carried loot (by item, rounded down, R981)
     // XP (R972, R976 to R980, Centipede 30 Laurent 2026-11-20). Worked out only on extraction.
     xp: {
@@ -1547,6 +1573,10 @@ var CONFIG = {
       raidMap: 'test-map',               // the space map dot START RAID is forced onto (The RIG)
       equip: { weapon: 'p9', ammo: 'ballistic' }, // the equip goal: this weapon in a weapon slot, rounds of this family in the loadout (grid, quick slots, bag, or loaded), and any flashlight worn (light slot, or mounted on a gun)
       lightTip: { text: 'Flashlights and similar devices need a new battery every 15 minutes, or they run out.', button: 'CONTINUE' }, // [CLAUDE wording] from Laurent's line; the button label is his
+      // 2026-11-28 (Laurent): the reload reminder, once, in the Prologue's raid (the first raid) when the player is fully in (the
+      // loading screen gone, the mouse taken, `delay` s more); stays `secs` s. {key} = the Reload key as bound. On Hardcore it is the
+      // only reload reminder there is (CONFIG.hub.reloadNoteModes takes the HUD's RELOAD note off). save.onboard.reloadTip = shown.
+      reloadTip: { text: 'Press {key} to reload', delay: 1.5, secs: 6 }, // [CLAUDE wording, delay and time]
       dim: 0.72,                         // the overlay's darkness [CLAUDE]
       pad: 6                             // px: the lit rectangle's margin round the control [CLAUDE]
     },

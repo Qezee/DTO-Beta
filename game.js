@@ -1939,6 +1939,12 @@
     if (!d || (d.state.state === 'open' && !d.state.locked)) return;
     d.state.locked = false; d.state.state = 'open'; d.state.t = 1; d.state.wantClose = false;
   }
+  // 2026-11-28 (recoil review): how the player moves, for the gun's spread and recoil (CombatRules.coneDeg, crouchRecoil)
+  function weaponMove() {
+    var P = CONFIG.player;
+    return { speed: Math.sqrt(player.vx * player.vx + player.vz * player.vz), walkSpeed: P.walkSpeed, crouchSpeed: P.crouchSpeed,
+      crouch: player.crouchAmt || 0, air: !player.onGround && !player.swimming && !player.climbing };
+  }
   function rangeStep(dt, a) {
     var R = CONFIG.hubWalk.range, rg = HubWalk.range(), cp = Math.cos(player.pitch), origin = eyePos();
     var dir = { x: -Math.sin(player.yaw) * cp, y: Math.sin(player.pitch), z: -Math.cos(player.yaw) * cp };
@@ -1951,7 +1957,7 @@
     var rec = Weapons.update(dt, a, {
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y, forceLow: out,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.current() && Save.current().mode === 'easy'),
-      sprinting: !!player.sprinting, runPhase: player.bobPhase || 0,
+      sprinting: !!player.sprinting, runPhase: player.bobPhase || 0, move: weaponMove(), pitch: player.pitch, // move, pitch: 2026-11-28 recoil review
       boxes: boxes, near: null, targets: [], onNoise: none,
       feed: function (type, n, prefer) { return RangeRules.feed(CONFIG.ammoKinds, type, n, prefer); },
       feedCell: function (type, n, prefer) { return RangeRules.cell(CONFIG.ammoKinds, type, n, prefer); },
@@ -3016,6 +3022,7 @@
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.live() && Save.current().mode === 'easy'), // 2026-11-27 (Laurent): Easy reloads on an empty trigger pull
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, // sprint pose, sprint cancels a reload; v1.67: lowered during a pull-up too
+      move: weaponMove(), pitch: player.pitch, // 2026-11-28 (recoil review): moving and jumping widen the cone, crouching cuts recoil; a pull-down counts
       boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Whipfins.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
       onNoise: onNoise,
       // R396: a reload of a weapon with ammo kinds takes its rounds straight from the grid: the favoured kind first

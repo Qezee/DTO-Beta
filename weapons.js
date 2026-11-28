@@ -14,6 +14,9 @@ var Weapons = (function () {
   // R371 Weapon Overhaul: screen kicks running, a clock, the full-auto string (rounds in a row), its side lean, the
   // Fuel ignition light pop, whether the player aims (the shake is smaller then)
   var shakes = [], feelT = 0, lastShotT = -9, streak = 0, wanderSign = 1, ignitePop = 0, aimingNow = false, tmpV = new THREE.Vector3();
+  // 2026-11-28 (recoil review): bloomAdd deg the cone has widened from firing (hip units); expectPitch the view pitch left at the end of
+  // the last frame (so a pull-down since then is the player's own; null = unknown)
+  var bloomAdd = 0, expectPitch = null;
   // Melee weapons (Chivalry-style rework): the attack in progress, the pose shown, effects
   var atk = null, prevAim = false, lastImpact = null, curPose = null, swayX = 0, swayY = 0, clock = 0, dip = 0;
   var trails = [], ring = null, preview = null;
@@ -504,7 +507,7 @@ var Weapons = (function () {
     slots.forEach(function (s) { s.state = CombatRules.createWeapon(s.cfg, 0); if (s.hydra) hydraLoad(s, null, s.cfg.magSize); }); // the Hydra in a loadout: its first set full of rounds
     waterPrev = -1; waterFists = false; waterOn = false; // 2026-11-27 (Whipfins)
     cur = 0; prev = 0; swing = 0; swingTime = 0; meleeCd = 0; kick = 0; kickNow = 0; yawNow = 0; switchT = 0;
-    shakes = []; streak = 0; lastShotT = -9; ignitePop = 0;
+    shakes = []; streak = 0; lastShotT = -9; ignitePop = 0; bloomAdd = 0; expectPitch = null;
     sprintK = 0; raiseBuf = null; lowered = false; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
     burstLeft = 0; charge = -1; flameT = 0; cancelAttack(); lastImpact = null; dip = 0; wantReload = false;
     flares.forEach(removeFlare); flares = [];
@@ -567,7 +570,7 @@ var Weapons = (function () {
     if (i < 0 || i >= slots.length || i === cur || slots[i].thrown) return false;
     var s = slots[cur];
     s.state.reloading = 0; // a reload in progress is cancelled (nothing is lost)
-    prev = cur; cur = i; burstLeft = 0; charge = -1; cancelAttack();
+    prev = cur; cur = i; burstLeft = 0; charge = -1; cancelAttack(); bloomAdd = 0; // a fresh gun: no bloom (recoil review)
     switchT = CONFIG.weaponTest.switchTime;
     slots[cur].state.reserve = pools[slots[cur].cfg.ammo];
     showView();
@@ -961,6 +964,7 @@ var Weapons = (function () {
     var cfg = s.state.shotKind ? CombatRules.ammoCfg(s.cfg, s.state.shotKind) : s.cfg, mode = cfg.fireMode, o = ctx.origin;
     pc = cfg.tracerColour !== undefined ? cfg.tracerColour : 0x8fe0ff; // 2026-11-21: plasma bolts, chains and marks in the loaded Charge's colour (blue regular)
     var M = s.mods, rm = AttachRules.recoil(CONFIG.attachments, M, !!ctx.aiming); // 2026-11-21: attachments: recoil of every kick, shake and gun motion
+    rm = CombatRules.crouchRecoil(rm, ctx.move && ctx.move.crouch, GF().crouch, CONFIG.attachments.recoilFloor); // 2026-11-28 (recoil review 5): crouched, x0.75
     if (M.slugRangeMul !== 1 && cfg.ammoKind === 'slug') { // Choke: a Slug flies further (the Slug's range and falloff x the Choke's)
       cfg = Object.assign({}, cfg, { range: cfg.range * M.slugRangeMul, falloffStart: cfg.falloffStart * M.slugRangeMul, falloffEnd: cfg.falloffEnd * M.slugRangeMul });
     }
@@ -969,7 +973,8 @@ var Weapons = (function () {
     if (thruGlass) { var gc = {}; for (var gk in ctx) gc[gk] = ctx[gk]; gc.boxes = Glass.shotClear(ctx.boxes); ctx = gc;
       var nr0 = gc.near; gc.near = nr0 ? function (x0, z0, x1, z1) { return nr0(x0, z0, x1, z1, true); } : null; } // part 5: near's boxes cleared of glass the same way (game.js pirateShotNear thru)
     function glassHit(d, dist) { if (thruGlass) ctx.glassRay(o, d, dist); if (ctx.passRay) ctx.passRay(o, d, dist, 'round'); } // Moth M3: rounds kill every Moth on their path and fly on (R551)
-    var spread = ctx.aiming ? cfg.spreadAim : cfg.spreadHip;
+    var spread = CombatRules.coneDeg(cfg, !!ctx.aiming, bloomAdd, ctx.move, GF().bloom, ctx.spreadMul); // 2026-11-28 (recoil review 1): + firing bloom + moving
+    if (CombatRules.blooms(cfg)) bloomAdd = CombatRules.bloomShot(bloomAdd, GF().bloom, cfg); // this shot widens the next one
     var stream = mode === 'stream' || mode === 'cone';
     var noiseKey = charged ? cfg.chargedNoise : cfg.noise;
     if (!stream) ctx.onNoise('gunshot', CONFIG.noise[noiseKey]);
@@ -1671,6 +1676,7 @@ var Weapons = (function () {
     var ev = s.hydra && s.hydra.job ? hydraStep(s, dt, ctx) : CombatRules.step(w, cfg, dt);
     if (s.hydra) { cfg = s.cfg; w = s.state; mode = cfg.fireMode; }
     feelT += dt; aimingNow = !!ctx.aiming; ignitePop = Math.max(0, ignitePop - dt);
+    bloomAdd = CombatRules.bloomStep(bloomAdd, feelT - lastShotT, dt, GF().bloom); // 2026-11-28 (recoil review 1): the cone narrows again
     shakes.forEach(function (k) { k.t += dt; }); shakes = shakes.filter(function (k) { return k.t < k.k.time; });
     if (a.fireSelect && CombatRules.toggleSelect(w, cfg)) Sfx.selector(); // R373: Military Carbine single shot / full auto
     if (a.fireSelect && s.hydra && switchT <= 0 && offT < 0) { // 2026-11-21 (Laurent): the Hydra's selector key switches its two loaded sets
@@ -1840,11 +1846,14 @@ var Weapons = (function () {
     }
 
     var pitchKick = kickNow, yawKick = yawNow; kickNow = 0; yawNow = 0;
+    // 2026-11-28 (recoil review 4): the view moved down since last frame by the player's own hand: that much of the climb needs no recovery
+    if (GF().pullDownCounts && ctx.pitch != null && expectPitch != null) kick = CombatRules.pullDown(kick, ctx.pitch - expectPitch);
     if (kick > 0) {
       var CLr = GF().climb[s.id], rf = CLr && feelT - lastShotT < CLr.window ? CLr.recoverWhileFiring : 1; // R373: the climb stays while the string goes on
       var rec = Math.min(kick, (kick * cfg.recoilRecover * dt + 0.0005) * rf); pitchKick -= rec; kick -= rec;
     }
     if (dip > 0) { var up = Math.min(dip, dip * 10 * dt + 0.0005); pitchKick += up; dip -= up; } // a heavy blow dips the view, then it comes back
+    expectPitch = ctx.pitch != null ? ctx.pitch + pitchKick : null; // where this frame leaves the view (recoil review 4)
     swing = Math.max(0, swing - dt / (swingTime || CONFIG.melee.cooldown));
     if (isMelee || offU < 0) OffhandShiv.place(offRig, -1);
     if (fistRigs) { var fUp = Fists.place(fistRigs, fists ? fistU : -1, fistSide, dt); if (fUp) Hands.updateArms(fUp, camera, 1); }
@@ -1960,7 +1969,7 @@ var Weapons = (function () {
   return {
     boltBusy: boltBusy,
     init: init, reset: reset, update: update, equip: equip, aimBlend: aimBlend, hudInfo: hudInfo, viewShake: viewShake,
-    feel: function () { return { shakes: shakes.length, streak: streak, kick: +kick.toFixed(4), shake: viewShake() }; }, // R371 test hook
+    feel: function () { return { shakes: shakes.length, streak: streak, kick: +kick.toFixed(4), shake: viewShake(), bloom: +bloomAdd.toFixed(3) }; }, // R371 test hook (+ bloom, 2026-11-28)
     holster: holster, holstered: function () { return holstered; },
     // 2026-11-18: the left hand is in use (reload, off-hand Shiv, gun-butt, ammo check): the watch can't come up (R745)
     leftBusy: function () { var s = slots[cur]; return offT >= 0 || swing > 0 || chk.t >= 0 || !!(s && s.state.reloading > 0); },

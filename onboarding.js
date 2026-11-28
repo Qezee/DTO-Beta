@@ -5,12 +5,13 @@
 //            every other key is swallowed): the Old Man's QUESTS tab, ACCEPT on the Prologue, the RAID tab, START RAID on The RIG;
 //            after the extract (handIn): the TRADERS tab, his QUESTS tab, COMPLETE on the Prologue
 //   #obTip   the battery tip the first time a flashlight is worn during the Prologue, outside a raid (one button: CONTINUE)
+//   #obReload the reload reminder, once, in the Prologue's raid when the player is fully in (2026-11-28, Laurent; O.reloadTip)
 // It ticks the Prologue's 'equip' goal (the loadout check) itself; 'stash' (Hub, the STASH tab) and 'raid' (game.js startRun) are
 // ticked by their callers through Onboarding.step. game.js calls Onboarding.init({ loadout, where }); hub.js asks forced() / want().
 // Debug: DTO.prologue (game.js), ?prologue=1 in the address (a save with no Prologue state starts it from "Find the Old Man").
 var Onboarding = (function () {
   var O = null, h = null, box = null, dim = null, ring = null, panes = [], tip = null, target = null, area = null, blockAll = false, noTargetT = 0;
-  var lastLogic = 0, lastStage = '';
+  var lastLogic = 0, lastStage = '', reloadEl = null, reloadReadyT = 0, reloadHideT = 0;
   function cfg() { return (O = O || (CONFIG.hub && CONFIG.hub.onboarding) || null); }
   function defs() { return (CONFIG.hub.quests && CONFIG.hub.quests.list) || []; }
   function keyOf() { return typeof HubRules !== 'undefined' ? HubRules.keyOf : function () { return ''; }; }
@@ -30,6 +31,22 @@ var Onboarding = (function () {
     dim.addEventListener('mousedown', swallow, true); dim.addEventListener('click', swallow, true); dim.addEventListener('contextmenu', swallow, true);
     tip = el('obTip'); tip.innerHTML = '<div class="box2 obTipBox"><div class="obTipText"></div><button class="big lit" id="obTipBtn"></button></div>';
     tip.querySelector('#obTipBtn').onclick = closeTip;
+    reloadEl = el('obReload');
+  }
+  // ---- the reload reminder (2026-11-28, Laurent): once, in the raid the Prologue sends you on, when you are fully in ----
+  function reloadText() { var T = O.reloadTip || {}, k = typeof Keybinds !== 'undefined' && Keybinds.name ? Keybinds.name('reload') : 'R'; return String(T.text || 'TODO_RELOAD_TIP').replace('{key}', k); }
+  function reloadTick(now, st, w, loading) {
+    var T = O.reloadTip, s = save();
+    if (reloadHideT && now > reloadHideT) { reloadHideT = 0; reloadEl.classList.remove('on'); }
+    if (reloadHideT && w !== 'raid') { reloadHideT = 0; reloadEl.classList.remove('on'); } // paused, died, extracted: gone
+    if (!T || !s || !s.onboard || s.onboard.reloadTip || st !== 'extract') { reloadReadyT = 0; return; }
+    var inNow = w === 'raid' && !loading && !!document.pointerLockElement; // fully in: playing, no loading screen, the mouse taken
+    if (!inNow) { reloadReadyT = 0; return; }
+    if (!reloadReadyT) { reloadReadyT = now; return; }
+    if (now - reloadReadyT < (T.delay || 0) * 1000) return;
+    s.onboard.reloadTip = true; Save.write(); reloadReadyT = 0;
+    reloadEl.textContent = reloadText().toUpperCase(); reloadEl.classList.add('on');
+    reloadHideT = now + (T.secs || 6) * 1000;
   }
   function swallow(e) { e.preventDefault(); e.stopPropagation(); }
 
@@ -148,6 +165,7 @@ var Onboarding = (function () {
     if (txt) { box.querySelector('small').textContent = head ? String(head).toUpperCase() : ''; box.querySelector('span').textContent = String(txt).toUpperCase(); }
     box.classList.toggle('on', !!txt);
     box.classList.toggle('inHub', w === 'hub');
+    reloadTick(now, st, w, loading);
   }
   // A Step goal done by the game: ticks it, saves, and plays the quest nod
   function step(id) {

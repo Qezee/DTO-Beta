@@ -288,6 +288,48 @@ var CombatRules = (function () {
     return { x: x / l, y: y / l, z: z / l };
   }
 
+  // ---- 2026-11-28 (Laurent, recoil review): the spread cone widens, crouching cuts recoil, a pull-down counts ----
+  // B = CONFIG.gunFeel.bloom. Does this gun's cone widen? Rounds and Plasma guns that fire single rounds (not shell guns, not streams)
+  function blooms(cfg) {
+    return (cfg.family === 'ballistic' || cfg.family === 'plasma') && cfg.ammo !== 'shells' && cfg.fireMode !== 'stream' && cfg.fireMode !== 'cone';
+  }
+  // The firing bloom (deg, hip units) after one more shot
+  function bloomShot(add, B, cfg) {
+    var G = (cfg && cfg.bloom) || {}, per = G.perShot !== undefined ? G.perShot : B.perShot, max = G.max !== undefined ? G.max : B.max;
+    return Math.min(max, (add || 0) + per);
+  }
+  // The firing bloom dt s later, `since` s after the last shot: it holds for B.delay, then narrows at B.decay deg/s
+  function bloomStep(add, since, dt, B) {
+    if (!(add > 0) || since < B.delay) return add || 0;
+    return Math.max(0, add - B.decay * dt);
+  }
+  // Degrees moving adds. m: { speed m/s across the floor, walkSpeed, crouchSpeed, crouch 0..1, air bool }
+  function moveSpread(B, m, aiming) {
+    if (!m) return 0;
+    var k = aiming ? B.moveAimScale : 1;
+    if (m.air) return B.air * k;
+    var sp = m.speed || 0, c = m.crouch || 0;
+    var walk = B.walk * Math.min(1, sp / (m.walkSpeed || 1)), crouch = B.crouchWalk * Math.min(1, sp / (m.crouchSpeed || 1));
+    return (walk * (1 - c) + crouch * c) * k;
+  }
+  // The cone (half-angle deg) a shot flies in: the gun's own + the firing bloom (less aimed) + moving; x mul (the Precision stat)
+  function coneDeg(cfg, aiming, add, m, B, mul) {
+    var base = aiming ? cfg.spreadAim : cfg.spreadHip;
+    if (!blooms(cfg)) return base * (mul || 1);
+    return (base + (add || 0) * (aiming ? B.aimScale : 1) + moveSpread(B, m, aiming)) * (mul === undefined ? 1 : mul);
+  }
+  // The recoil share while crouched (crouch 0..1 blends from standing), stacked on k (the attachments), never under floor
+  function crouchRecoil(k, crouch, C, floor) {
+    var c = Math.max(0, Math.min(1, crouch || 0)), out = k * (1 + (C.recoilMul - 1) * c);
+    return out < (floor || 0) ? floor || 0 : out;
+  }
+  // The climb still to recover after the player moved the view by `moved` rad of pitch (down < 0): a pull-down takes off
+  // that much, so recovery only gives back what the player has not already pulled down themself
+  function pullDown(kick, moved) {
+    if (!(kick > 0) || !(moved < 0)) return kick;
+    return Math.max(0, kick + moved);
+  }
+
   // Every target the ray passes through before the first wall, nearest first (for piercing shots).
   function castAll(o, d, maxDist, boxes, targets) {
     var wall = cast(o, d, maxDist, boxes, [], 0).dist, out = [];
@@ -405,6 +447,7 @@ var CombatRules = (function () {
     falloff: falloff, gunDamage: gunDamage, meleeDamage: meleeDamage, contactDamage: contactDamage,
     reloadDuration: reloadDuration, toggleSelect: toggleSelect, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
     raySphere: raySphere, rayBox: rayBox, cast: cast,
-    kindsOf: kindsOf, syncRounds: syncRounds, loadRounds: loadRounds, nextKind: nextKind, ammoCfg: ammoCfg
+    kindsOf: kindsOf, syncRounds: syncRounds, loadRounds: loadRounds, nextKind: nextKind, ammoCfg: ammoCfg,
+    blooms: blooms, bloomShot: bloomShot, bloomStep: bloomStep, moveSpread: moveSpread, coneDeg: coneDeg, crouchRecoil: crouchRecoil, pullDown: pullDown
   };
 })();

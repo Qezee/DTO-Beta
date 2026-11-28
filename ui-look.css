@@ -1162,6 +1162,11 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #obBox small:empty { display: none; }
 #obBox span { display: block; font-size: 14px; letter-spacing: 2px; line-height: 1.35; }
 #obBox.inHub { top: 168px; } /* in the menu: under the tab row */
+/* 2026-11-28: the reload reminder in the first raid, centred under the crosshair [CLAUDE placement] */
+#obReload { position: fixed; left: 50%; top: 60%; z-index: 62; padding: 9px 22px 10px; pointer-events: none; transform: translate(-50%, 8px);
+  background: rgba(4,3,2,0.82); border-top: 1px solid var(--amber); border-bottom: 1px solid var(--amber); box-shadow: inset 0 0 0 1px var(--amber-dim);
+  font-family: var(--mono); font-size: 15px; letter-spacing: 3px; color: var(--txt); text-shadow: var(--glowHud); opacity: 0; transition: opacity 0.5s, transform 0.5s; }
+#obReload.on { opacity: 1; transform: translate(-50%, 0); }
 #obDim { position: fixed; inset: 0; z-index: 60; display: none; pointer-events: none; }
 #obDim.on { display: block; }
 #obDim .obPane { position: fixed; background: rgba(0,0,0,var(--obDim, 0.72)); pointer-events: auto; }
