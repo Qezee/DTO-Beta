@@ -1572,13 +1572,14 @@ var Pirates = (function () {
     if (p.armourId && (P().types[p.type] || {}).dropArmour !== false) { var ai = LootRules.pickItem(CONFIG.loot, 'armour:' + p.armourId); if (ai) { ai.armour = p.armourMax > 0 ? p.armourHp / p.armourMax : 1; bodyItems.push(ai); } } // 2026-11-17: the Mercenary's Security Plate, as worn down as it was; never a type with dropArmour false (the Raider, Laurent 2026-11-24)
     if (p.helmetId) { var hi = LootRules.pickItem(CONFIG.loot, 'helmet:' + p.helmetId); if (hi) bodyItems.push(hi); } // 2026-11-21 (R1110): its helmet
     var da = deathAmmo(p); if (da) bodyItems.push(da); // 2026-11-24 (Laurent): a stack of the gun's base ammo with every dropped weapon
-    var box = Loot.addCorpse({ x: lx, z: lz }, bodyItems);
+    var box = Loot.addCorpse({ x: lx, z: lz, base: p.y || 0 }, bodyItems); // 2026-11-28 (Laurent): a body on a prop or container is looted where it lies (its height)
     box.body = p.model; // 2026-11-19: the body glows while its F prompt is up (AimGlow)
     // Lying on the floor (the grey box tips over; a model plays its dead pose)
     // 2026-11-13 playtest fix: a model falls over through its dead animation, played every frame from poseAll (corpses), not
     // posed once here (a single step with dt 0 never left the standing pose)
     var falls = !!(p.model.userData.anim && modelOn());
-    if (!falls) { p.model.rotation.y = fallYaw; p.model.rotation.x = front ? Math.PI / 2 : -Math.PI / 2; p.model.position.y = 0.2; }
+    if (falls) p.model.position.y = p.y || 0; // 2026-11-28: it falls where it stood (on a prop or container too)
+    if (!falls) { p.model.rotation.y = fallYaw; p.model.rotation.x = front ? Math.PI / 2 : -Math.PI / 2; p.model.position.y = (p.y || 0) + 0.2; }
     if (p.model.userData.flame) p.model.userData.flame.visible = false;
     if (p.label) { scene.remove(p.label); p.label = null; } if (p.cone) { scene.remove(p.cone); p.cone = null; } if (p.pathLine) { scene.remove(p.pathLine); p.pathLine = null; } if (p.marker) { scene.remove(p.marker); p.marker = null; }
     corpses.push({ p: p, model: p.model, box: box, fallT: falls ? 0 : -1, yaw0: p.yaw, turn: angleDiff(fallYaw, p.yaw), front: front });

@@ -138,7 +138,7 @@ var Loot = (function () {
     var d = Object.assign({ id: 'pirate-body-' + (++corpseN), type: 'pirateBody', sector: 'common', w: 0.9, d: 0.9, h: 0.3 }, def);
     var b = { def: d, lamp: null, look: null, floor: false, corpse: true, items: items.slice(), revealed: 0, t: 0, opened: false, openAmt: 0 };
     b.lamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.14), lampOn);
-    b.lamp.position.set(d.x, d.h + 0.25, d.z); scene.add(b.lamp);
+    b.lamp.position.set(d.x, (d.base || 0) + d.h + 0.25, d.z); scene.add(b.lamp);
     boxes.push(b);
     return b;
   }
@@ -195,10 +195,10 @@ var Loot = (function () {
       if (a > b) { var q = a; a = b; b = q; }
       t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) return false;
     }
-    return true;
+    return t0 + 1e-6; // 2026-11-28: how far along the ray it enters the box (always > 0, so a hit stays truthy)
   }
   function target(px, pz, yaw, clear, ey, pitch) {
-    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, R = CONFIG.loot.containerReach || CONFIG.player.interactRange, bestD = R;
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, R = CONFIG.loot.containerReach || CONFIG.player.interactRange, bestD = R, bestT = Infinity;
     var aim = typeof pitch === 'number' && typeof ey === 'number', cp = Math.cos(pitch || 0), vx = fx * cp, vy = Math.sin(pitch || 0), vz = fz * cp;
     boxes.forEach(function (b) {
       if (b.floor) return;
@@ -207,12 +207,15 @@ var Loot = (function () {
       var dx = cx - px, dz = cz - pz, d = Math.sqrt(dx * dx + dz * dz);
       var tx = c.x - px, tz = c.z - pz, tl = Math.sqrt(tx * tx + tz * tz) || 1;
       var facing = aim ? aimHits(c, px, ey, pz, vx, vy, vz, R + 2.5) : (tx * fx + tz * fz) / tl > 0.55;
-      if (d < bestD && facing) {
+      // 2026-11-28 (Laurent): a dead Pirate lying on a prop or container: between a body and a container both in reach and aimed at,
+      // the one the view ray meets first wins (the body when you look at it, the drawer when you look at its front)
+      var byRay = aim && facing && best && (b.corpse || best.corpse) && d < R;
+      if (byRay ? facing < bestT : d < bestD && facing) {
         if (clear) {
           var y0 = c.base || 0, y1 = y0 + (c.h || 1), cy = Math.max(y0, Math.min(ey, y1));
           if (!clear(cx, cy, cz, c.x, y0 + (y1 - y0) * 0.75, c.z)) return;
         }
-        best = b; bestD = d;
+        best = b; bestD = d; bestT = aim ? facing : Infinity;
       }
     });
     return best ? { box: best, dist: bestD } : null;

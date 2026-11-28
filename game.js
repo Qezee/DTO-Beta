@@ -455,7 +455,6 @@
       SaveRules.addRecord(sv, { died: true, time: run.time, kills: run.killsBy }); // kills made before an MIA still count
     }
     out.restocked = HubRules.restock(H, sv, run.time / 60, Math.random); // STOCKroom: every way a raid ends counts (R1004)
-    if (died) out.walletBack = !!HubRules.walletBuyBack(H, sv, sv.mode, stripMarks(lo)); // 2026-11-22 keycards M4: the Scrapper's buy-back, after the restock
     if (typeof Hub !== 'undefined' && Hub.questRaid) Hub.questRaid(sv, { map: typeof MapPick !== 'undefined' ? MapPick.current() : '', kills: Object.assign({}, run.killsBy, run.questKills), found: found, died: died, lit: !!run.lit }); // 2026-11-21 trader quests: kills (MIA too) and the extract
     sv.raidLong = false;
     sv.inRaid = false;

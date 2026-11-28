@@ -189,6 +189,7 @@ var HubRules = (function () {
   function shelf(H, save, id, rand) {
     if (isMachine(H, id)) { var mt = tstock(H, id); return mt ? StockRules.roll(mt, rand || Math.random) : []; } // 2026-11-24: a machine's shelf is its always-rows, made fresh each time (nothing saved, nothing to restock)
     var sh = save.shelves || (save.shelves = {});
+    if (sh[id] && sh[id].some(function (r) { return r.buyBack; })) sh[id] = sh[id].filter(function (r) { return !r.buyBack; }); // 2026-11-28: the Scrapper's wallet buy-back is gone; old saves drop its row
     if (!sh[id]) {
       var ts = tstock(H, id); sh[id] = ts ? StockRules.roll(ts, rand || Math.random, gate(save)) : [];
       if (ts && ts.noHot) sh[id] = sh[id].filter(function (r) { return !hot(H, save, r.key); }); // R1409: the Scrapper leaves hot items off
@@ -219,23 +220,6 @@ var HubRules = (function () {
     if (rs) { var it = r.item; if (!it && typeof CONFIG !== 'undefined' && typeof LootRules !== 'undefined') try { it = LootRules.pickItem(CONFIG.loot, r.key, null, function () { return 0; }, CONFIG.meds, CONFIG.weapons); } catch (e) {} return it ? goingPrice(H, it, save) * (rs.mul || 1) : 0; }
     if (r.given) return 0;
     return r.sold ? r.price : price(H, r.key, 'buy', id, save) || 0;
-  }
-  // 2026-11-22 (keycards M4, CONFIG.hub.walletBuyBack): after a death, put the lost Keycard Wallet on the Scrapper's shelf.
-  // lo = the loadout carried into the death (before it was emptied). Call after the raid's restock. Returns the row or null.
-  function walletBuyBack(H, save, mode, lo) {
-    var B = H.walletBuyBack; if (!B || !lo || (B.modes || []).indexOf(mode) < 0 || !trader(H, B.trader) || !isOpen(save, B.trader)) return null;
-    var stashName = typeof CONFIG !== 'undefined' ? CONFIG.loot.containers.stash.needsKey : 'Stash Key';
-    function cards(w) { return ((w.inner && w.inner.items) || []).filter(function (k) { return k.kind === 'key' && k.unique && k.unique !== stashName; }).length; }
-    var found = [];
-    (function walk(list) { list.forEach(function (it) { if (!it) return; if (it.item === B.item && it.inner) found.push(it); else if (it.inner) walk(it.inner.items || []); }); })(
-      [].concat((lo.inv && lo.inv.items) || [], lo.inv && lo.inv.worn ? [lo.inv.worn] : [], lo.inv && lo.inv.wallet ? [lo.inv.wallet] : [], (lo.inv && lo.inv.quick) || []));
-    var best = null; found.forEach(function (w) { if (cards(w) > 0 && (!best || cards(w) > cards(best))) best = w; });
-    if (!best) return null;
-    var sh = shelf(H, save, B.trader);
-    for (var i = sh.length - 1; i >= 0; i--) if (sh[i].buyBack) sh.splice(i, 1); // only the latest lost wallet (Laurent, plan point 4)
-    var row = { key: keyOf(best), count: 1, sold: true, buyBack: true, item: JSON.parse(JSON.stringify(best)), price: B.price };
-    sh.push(row);
-    return row;
   }
   // A raid ended after `minutes` (any way it ended, R1004): every trader, locked ones too (R1005), gets a new shelf when the timer
   // reached restockMin. Returns true if it restocked.
@@ -403,7 +387,7 @@ var HubRules = (function () {
 
   function unlock(H, save, id) { if (trader(H, id) && !isOpen(save, id)) save.unlocked.push(id); }
 
-  return { giftItem: giftItem, isMachine: isMachine, never: never, hot: hot, scrapPrice: scrapPrice, walletBuyBack: walletBuyBack, trader: trader, isOpen: isOpen, keyOf: keyOf, stock: stock, price: price, buy: buy, buyable: buyable, buyMany: buyMany, sell: sell,
+  return { giftItem: giftItem, isMachine: isMachine, never: never, hot: hot, scrapPrice: scrapPrice, trader: trader, isOpen: isOpen, keyOf: keyOf, stock: stock, price: price, buy: buy, buyable: buyable, buyMany: buyMany, sell: sell,
     units: units, sellCredits: sellCredits, isBolts: isBolts, balance: balance, earn: earn, canEarn: canEarn, spend: spend, bank: bank, holdGift: holdGift, boltStacks: boltStacks, rowId: rowId, shelf: shelf, shelfRow: shelfRow, rowPrice: rowPrice, restock: restock, keyRarity: keyRarity, equipped: equipped, takeEquipped: takeEquipped,
     canUpgradeStash: canUpgradeStash, upgradeStash: upgradeStash, stashUpgradePrice: stashUpgradePrice, stashWorth: stashWorth, goingPrice: goingPrice, resaleOf: resaleOf, unlock: unlock, hasAddon: hasAddon, canBuildAddon: canBuildAddon, buildAddon: buildAddon };
 })();

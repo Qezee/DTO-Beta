@@ -102,9 +102,12 @@ var ProgressRules = (function () {
   // rescued keys come out of a lost Storage item; the caller puts them back in the grid (or the stash when full).
   function death(H, mode, loadout, rand) {
     var lo = clone(loadout), lost = [], rescued = [];
+    // 2026-11-28 (Laurent): the worn Keycard Wallet (KEYCARDS slot) and its keycards are kept on the modes in H.walletKept (every mode, R1888)
+    var keepWallet = (H.walletKept || []).indexOf(mode) >= 0;
     if (mode !== 'easy') {
-      lost = flatten([].concat(lo.weapons || [], [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn, lo.inv.wallet], lo.inv.items, lo.inv.quick || []));
-      return { loadout: { inv: emptyGrid(lo.inv), weapons: [], armour: null, light: null, helmet: null, face: null }, lost: lost, rescued: [], resetCharacter: mode === 'hardcore' };
+      lost = flatten([].concat(lo.weapons || [], [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn, keepWallet ? null : lo.inv.wallet], lo.inv.items, lo.inv.quick || []));
+      var inv = emptyGrid(lo.inv); if (keepWallet && lo.inv.wallet) inv.wallet = lo.inv.wallet;
+      return { loadout: { inv: inv, weapons: [], armour: null, light: null, helmet: null, face: null }, lost: lost, rescued: [], resetCharacter: mode === 'hardcore' };
     }
     // Easy: equipped weapons, armour, flashlight and keys are kept (2026-11-28: the worn Keycard Wallet too, it holds only keys); half the rest is lost, counted by item (a Storage
     // item with everything in it is one item), the count of lost items rounded down, picked at random.

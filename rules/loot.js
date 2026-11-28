@@ -151,7 +151,10 @@ var LootRules = (function () {
     if (!s) return out;
     ((p.add || {})[s] || []).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
     var rem = (p.remove || {})[s] || [];
-    return out.filter(function (k) { return rem.indexOf(k) < 0; });
+    out = out.filter(function (k) { return rem.indexOf(k) < 0; });
+    // 2026-11-28: this map's own adds (CONFIG.loot.mapPoolAdd, set by a map rule), in every container type but the loot on props
+    if (L.mapPoolAdd && (L.mapPoolSkip || []).indexOf(type) < 0) (L.mapPoolAdd[s] || []).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
+    return out;
   }
   // A group entry ('valuable:book'): the group's members of the group's own rarity (its first member's); a member of another
   // rarity (Astropod Ecology, Prime) is an entry of its own
@@ -165,6 +168,7 @@ var LootRules = (function () {
     if (p[0] === 'weapon') return L.weaponGrid[p[1]] || Object.keys(L.weaponsByRarity).some(function (r) { return L.weaponsByRarity[r].indexOf(p[1]) >= 0; }) ? weaponRarity(L, p[1]) : null;
     if (p[0] === 'ammo') { if (!L.ammoFound || !L.ammoFound[p[1]]) return null; var ks = ammoKinds(p[1]); if (p[2]) return ks && ks[p[2]] ? ks[p[2]].rarity || 'common' : null; return regularRarity(p[1]); }
     if (p[0] === 'med' && p.length > 2) return M && M[p[1]] && medKinds(M, p[1]).indexOf(p[2]) >= 0 ? p[1] : null;
+    if (p[0] === 'key' && p.length > 1) return L.keyPoolRarity || 'rare'; // 2026-11-28: a named key in a pool (CONFIG.loot.mapPoolAdd)
     var list = (L.items || {})[p[0]] || [], d = list.filter(function (e) { return e.id === p[1]; })[0];
     if (d) return d.rarity;
     var g = groupMembers(L, p[0], p[1]);

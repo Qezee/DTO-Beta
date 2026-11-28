@@ -1194,6 +1194,7 @@ var CONFIG = {
     easyAutoReload: true,    // 2026-11-27 (Laurent): on Easy, pulling the trigger on an empty weapon starts a reload (when there is ammo to load); false = dry click as on Hard
     reloadNoteModes: ['easy', 'normal'], // 2026-11-28 (Laurent): the HUD's "RELOAD [R]" note (empty magazine) only on these modes; on Hardcore the Prologue's first-raid reminder (CONFIG.hub.onboarding.reloadTip) is the only one
     easyLoss: 0.5,           // R968: Easy loses this share of the carried loot (by item, rounded down, R981)
+    walletKept: ['easy', 'normal', 'hardcore'], // 2026-11-28 (Laurent): the Keycard Wallet worn in the KEYCARDS slot, with its keycards, is kept on death on these modes (Easy, Hard, Lethal: R1888)
     // XP (R972, R976 to R980, Centipede 30 Laurent 2026-11-20). Worked out only on extraction.
     xp: {
       timeMin: 8,            // no raid-time XP before this many minutes (R979)
@@ -1231,9 +1232,7 @@ var CONFIG = {
     // `rolls` times at `chance` %, one copy per hit; the new roll replaces the shelf, items sold to the trader included (R1003, R1009);
     // always: true = always there, unlimited. buysAll: buys any item at buyPrice; `buys` gives an item its own price, or no: true refuses it.
     // Prices are per item; ammo per found stack (CONFIG.loot.ammoFound, R1007), a part stack at its share. Starts as the game was (R970, R971, R991).
-    // 2026-11-22 (Laurent, R1262 to R1265, keycards-build-plan.md M4): die on Normal and lose a Keycard Wallet with keycards in it while
-    // the Scrapper is unlocked: he sells that wallet with its cards for `price` CR until his next restock; only the latest one (a new
-    // death replaces the row); none when he is locked or the wallet held no keycard. Several wallets in one death: the one with most cards [CLAUDE].
+    // 2026-11-28 (Laurent): the Scrapper's buy-back of a lost Keycard Wallet (R1262 to R1265) is gone; the worn wallet is kept on death (hub.walletKept).
     // 2026-11-23 (Laurent): one universal HUB credit (save.credits, a number; R1400: old saves start at 0). The traders keep their
     // colours for names, plates and pages; every CR amount shows in the player's UI colour (R1401 Laurent: "Keep UI colour"; a hex here would fix one colour).
     creditColour: 'ui',
@@ -1256,7 +1255,6 @@ var CONFIG = {
     // 2026-11-26 (Laurent, Sabotage): with the flag on, every restock puts this row on that trader's shelf at 0 Bolts (a FREE row,
     // one copy; not taken = gone at the next restock). Laurent's pick: on her shelf, not straight into the stash.
     freeRestock: [{ flag: 'prisoner.freeCigarette', trader: 'prisoner', item: 'valuable:cigarette', count: 1 }],
-    walletBuyBack: { trader: 'scrapper', price: 100, modes: ['normal'], item: 'keyWallet' },
     // 2026-11-22 (Laurent): buying a row with more than one copy asks how many (pop-up: - / + / ACCEPT / DECLINE, Space accepts, Tab
     // declines). An Always row (unlimited) goes up to buyMax at most [CLAUDE]; the credits cap it too.
     buyMax: 20,
@@ -2659,6 +2657,13 @@ var CONFIG = {
     // Uncommon only, since no Bio item is listed. A Free loot spot set to one exact item in BluuPrints still gives that item
     highOnly: null,
     poolSectors: ['common', 'storage', 'medical', 'security', 'residential', 'engineering', 'admin', 'bridge'], // a Sector not listed rolls the Common pool
+    // 2026-11-28 (Laurent: "Add the Asclepius elevator key to the loot pool of all containers in the common sectors"): entries a map rule
+    // adds to every container pool of a Sector on that map only (CONFIG.mapRules 'loot.mapPoolAdd' = { sector: [entries] }; null = none).
+    // Not the loot lying on props (mapPoolSkip: floor, shelf, desk, table, pile and counter loot). A key entry ('key:<name>') rolls at
+    // keyPoolRarity's tickets [CLAUDE: rare, so a few keys a raid; uncommon or common makes it easier to find].
+    mapPoolAdd: null,
+    mapPoolSkip: ['floorLoot', 'shelfLoot', 'deskLoot', 'tableLoot', 'pileLoot', 'counterLoot'],
+    keyPoolRarity: 'rare',
     // pools[type] = { master: [entries], add: { sector: [entries] }, remove: { sector: [entries] } }. A Sector's pool is the Master
     // plus its own adds, less its own removes. A Master add or remove applies to every Sector, overriding a Sector's own edit
     // of that item (the Loot Board does that). A container with no Sector (debug) rolls the Master. Started empty 2026-11-23.
@@ -3146,6 +3151,8 @@ var CONFIG = {
     deathAnimTime: 3,        // s a dead Pirate's model keeps playing its fall (PirateAnim dead lasts 0.5 s since 2026-11-17, then settles) [2026-11-13 playtest fix]
     deathTurnTime: 0.3,      // s a dying Pirate takes to turn toward (or away from) where its last hit came from as it falls (2026-11-18, Laurent: it falls away from the hit) [CLAUDE]
     corpseLootBack: 0.3,     // m (toward where the body falls, since 2026-11-18) from where it stood: the dead body's loot point, under the chest (the model falls backwards, hips where it stood) [2026-11-13 playtest fix]
+    // 2026-11-28 (Laurent: "Should be able to loot pirates that die on top of props or containers"): the body's loot box sits at the height
+    // it died at (on a crate, a counter, a locker); aimed at together with the container under it, the one the view ray meets first wins (Loot.target).
     ffa: true,               // R256: Pirates attack each other (free for all). false: they never attack each other. Raiders never attack Raiders either way (R346)
     lootCorpses: false,      // false: Pirates leave dead Pirates alone (the player finds the loot); true: they strip corpses too (placeholder)
 
@@ -3228,7 +3235,7 @@ var CONFIG = {
                              // (was 0.5 = 5 x 2, R260). Its own gear does not count toward it: that is in gearGrid below
     gearGrid: { cols: 5, rows: 4 }, // 2026-11-17: the spawn gear (weapon, its ammo, Stash Key, Crowbar, Cigarettes), kept apart from the loot grid.
                              // Biggest loadout is 9 cells (Carbine 2x3 + ammo + key + Crowbar 3x1 + Cigarettes); sized so nothing is ever dropped [CLAUDE]
-    hit: { bodyY: 0.9, bodyR: 0.38, headY: 1.6, headR: 0.2 }, // hit spheres when the player shoots a Pirate (placeholder)
+    hit: { bodyY: 0.9, bodyR: 0.38, headY: 1.6, headR: 0.28 }, // hit spheres when the player shoots a Pirate (placeholder). 2026-11-28 (Laurent: "Increase the headshot hitbox registration for bullets hitting Pirates"): headR 0.28 (was 0.2) [CLAUDE amount]; standing it still ends above the body sphere (1.32 vs 1.28)
     playerHit: { bodyR: 0.4, headR: 0.2 }, // hit spheres on the player when a Pirate shoots (body at half eye height, head at eye height) (placeholder)
 
     // Population (R257, R263, R342, R343)
@@ -8402,7 +8409,8 @@ CONFIG.mapRules = {
       'pirates.maxAlive': 12,
       'pirates.firstSpawnAt': 90,
       'pirates.gap': [120, 210],
-      'pirates.batch.size': [3, 4]
+      'pirates.batch.size': [3, 4],
+      'loot.mapPoolAdd': { common: ['key:Asclepius Elevator Key'] } // 2026-11-28 (Laurent): in every container of the Common Sectors
     } }
   }
 };

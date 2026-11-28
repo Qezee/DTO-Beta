@@ -458,7 +458,7 @@ var Hub = (function () {
     var gives = side === 'sell' && giftsTo(it); if (gives && price !== null) el.title = el.title.replace(/sell for 0 Bolts\. Double-click to sell\./, 'give it away (no Bolts).');
     if (srow) { // copies on the shelf (R1006): x2, the infinity sign for Always items; an item you sold is marked SOLD
       var n = document.createElement('span'), r = srow.row;
-      n.textContent = r.free ? 'FREE' : r.given ? 'GIVEN' : r.gift ? 'GIFT' : r.buyBack ? 'LOST' : r.sold ? 'SOLD' : r.always ? '\u221e' : r.count > 1 ? 'x' + r.count : ''; // 2026-11-22: LOST = your Keycard Wallet bought back (CONFIG.hub.walletBuyBack)
+      n.textContent = r.free ? 'FREE' : r.given ? 'GIVEN' : r.gift ? 'GIFT' : r.sold ? 'SOLD' : r.always ? '\u221e' : r.count > 1 ? 'x' + r.count : '';
       n.style.cssText = 'position:absolute;left:3px;top:1px;font-size:11px;line-height:1;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;z-index:2';
       if (n.textContent) el.appendChild(n);
     }

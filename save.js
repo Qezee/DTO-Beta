@@ -92,12 +92,11 @@ var Save = (function () {
   var cut = null;
   function settle(n, s) {
     if (!s || !s.inRaid) return;
-    var carried = s.loadout, d = ProgressRules.death(H, s.mode, s.loadout, Math.random);
+    var d = ProgressRules.death(H, s.mode, s.loadout, Math.random);
     s.loadout = d.loadout;
     d.rescued.forEach(function (k) { if (!InvRules.autoAdd(s.loadout.inv, k, CONFIG.loot.stackLimit) && !InvRules.autoAdd(s.stash, k, CONFIG.loot.stackLimit)) d.lost.push(k); });
     if (d.resetCharacter) SaveRules.resetCharacter(s);
     if (s.raidLong && typeof HubRules !== 'undefined') HubRules.restock(H, s, Infinity, Math.random); // STOCKroom (R1004): it reached the restock time
-    if (typeof HubRules !== 'undefined' && HubRules.walletBuyBack) HubRules.walletBuyBack(H, s, s.mode, carried); // 2026-11-22 keycards M4, after the restock
     s.raidLong = false;
     s.inRaid = false; s.smoked = 0; s.raids++; s.deaths++;
     put(n, s);
