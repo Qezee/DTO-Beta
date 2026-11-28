@@ -54,6 +54,7 @@ var KeyRules = (function () {
     ];
     QK.forEach(function (k, i) { L.push({ id: 'quick' + (i + 1), name: 'QUICK SLOT ' + (i + 1), group: 'ITEMS', def: [k, null] }); });
     L.push({ id: 'inventory', name: 'INVENTORY', group: 'ITEMS', def: ['Tab', null] });
+    L.push({ id: 'discardItem', name: 'DISCARD ITEM (INVENTORY, OVER IT)', group: 'ITEMS', def: ['Delete', null] }); // 2026-11-27 (Laurent)
     L.push({ id: 'useMed', name: 'USE FIRST MED', group: 'ITEMS', def: ['KeyH', x('useMed')] });
     L.push({ id: 'flashlight', name: 'FLASHLIGHT', group: 'ITEMS', def: [C.look.flashlight.key, x('flashlight')] });
     L.push({ id: 'gunLight', name: 'GUN LIGHT / LASER TIP', group: 'ITEMS', def: [C.attachments.gunLight.key, x('gunLight')] });

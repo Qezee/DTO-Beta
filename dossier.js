@@ -3,7 +3,7 @@
 // highlighted one: a panel slides in from the right edge with the rarity band and ladder, the name, the model turning on its
 // own (drag it to turn it), each stat with a segment bar and the description. One at a time: another double-click swaps it.
 // Esc, the X, B, X or the left stick again closes it. Numbers: CONFIG.inventory.dossier. Stats are read from config, never typed.
-//   Dossier.show(it, action)   action: what a right-click does to it here ('USE', 'EQUIP', 'OPEN', 'TO INVENTORY') or null
+//   Dossier.show(it, action)   action: what an Alt-click does to it here ('USE', 'EQUIP', 'TAKE IN HAND'; the shop's right-click 'BUY', 'SELL') or null
 //   Dossier.hide(), Dossier.shown(), Dossier.item(), Dossier.stats(it), Dossier.descKey(it)
 // 2026-11-22 (Laurent): an arrow button moves the panel to the left edge and back (kept per browser, localStorage dto.dossierSide).
 // Parts (2026-11-22, Laurent): a weapon shows its attachment slots with what is on them and its ammo type (the Hydra one per set),
@@ -170,7 +170,7 @@ var Dossier = (function () {
       '<div class="dsStats"></div><div class="dsParts"></div>' +
       (typeof ItemTags !== 'undefined' ? '<div class="dsH">TAGS <span>ALL ' + esc(name(it).toUpperCase()) + '</span></div><div class="dsTags">' + ItemTags.colours().map(function (c) { return '<i data-tag="' + c.id + '" title="' + esc(c.name) + '" style="--tc:' + c.hex + '"></i>'; }).join('') + '</div>' : '') +
       '<div class="dsH">DESCRIPTION</div><div class="dsDesc">' + (desc ? esc(desc) : '<span class="todo">' + esc(D.todoText) + '</span>') + '</div>' +
-      '<div class="dsFoot"><span class="key">ESC</span>CLOSE<span class="key">DRAG</span>TURN' + (action ? '<span class="key">RMB</span>' + esc(action) : '') + '</div>';
+      '<div class="dsFoot"><span class="key">ESC</span>CLOSE<span class="key">DRAG</span>TURN' + (action ? '<span class="key">' + (/^(BUY|SELL)$/.test(action) ? 'RMB' : 'ALT+CLICK') + '</span>' + esc(action) : '') + '</div>';
     el.querySelector('.dsX').onclick = hide;
     el.querySelector('.dsSide').onclick = flip;
     dyn();
