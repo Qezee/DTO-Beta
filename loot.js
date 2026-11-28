@@ -23,7 +23,7 @@ var Loot = (function () {
       if (lk && !c.facing) c.facing = ContainerLook.autoFacing(c, LEVEL.spaces);                   // 2026-11-13: the original three have no facing
       if (lk) { b.look = ContainerLook.build(lk, c); scene.add(b.look.group); }                     // 2026-11-13: so do the original three once a model is picked
       b.lamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.14), lampOn);
-      b.lamp.position.set(c.x, (c.base || 0) + c.h + 0.025, c.z);
+      b.lamp.position.set(c.x, (c.base || 0) + (c.wall ? (c.y || 0) : 0) + c.h + 0.025, c.z);
       if (b.look && b.look.lamp) { // 2026-11-13: on a part of the model that never moves (a lid model: flat on the front of the body)
         var lp = b.look.lamp; b.look.group.updateMatrixWorld(true);
         b.lamp.position.copy(b.look.group.localToWorld(new THREE.Vector3(lp.x, lp.y, lp.z)));
@@ -188,8 +188,11 @@ var Loot = (function () {
   // 2026-11-19 (Laurent: "very close and loot right at whatever they want to loot"): within CONFIG.loot.containerReach of its
   // closest point, and with pitch given, the view ray from the eye must hit its box (grown by containerAim). No pitch: the old
   // facing test (tools and tests).
+  // 2026-11-28 (Laurent: "first aid box containers are not lootable"): a wall container (first aid box, wall cabinet) hangs at
+  // def.y above its floor (ContainerLook builds it there), so its box starts there too; it was tested on the floor, under the model
+  function bottom(c) { return (c.base || 0) + (c.wall ? (c.y || 0) : 0); }
   function aimHits(c, ex, ey, ez, vx, vy, vz, maxT) {
-    var g = CONFIG.loot.containerAim || 0, y0 = (c.base || 0) - g, y1 = (c.base || 0) + (c.h || 1) + g;
+    var g = CONFIG.loot.containerAim || 0, y0 = bottom(c) - g, y1 = bottom(c) + (c.h || 1) + g;
     var lo = [c.x - c.w / 2 - g, y0, c.z - c.d / 2 - g], hi = [c.x + c.w / 2 + g, y1, c.z + c.d / 2 + g], o = [ex, ey, ez], v = [vx, vy, vz];
     var t0 = 0, t1 = maxT;
     for (var k = 0; k < 3; k++) {
@@ -216,7 +219,7 @@ var Loot = (function () {
       var byRay = aim && facing && best && (b.corpse || best.corpse) && d < R;
       if (byRay ? facing < bestT : d < bestD && facing) {
         if (clear) {
-          var y0 = c.base || 0, y1 = y0 + (c.h || 1), cy = Math.max(y0, Math.min(ey, y1));
+          var y0 = bottom(c), y1 = y0 + (c.h || 1), cy = Math.max(y0, Math.min(ey, y1));
           if (!clear(cx, cy, cz, c.x, y0 + (y1 - y0) * 0.75, c.z)) return;
         }
         best = b; bestD = d; bestT = aim ? facing : Infinity;

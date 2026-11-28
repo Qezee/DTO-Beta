@@ -161,13 +161,18 @@ var InvRules = (function () {
     return !!it && it.kind === 'loot' && it.cat === C.cat && it.item === C.item;
   }
   // What a Storage item's `only` reads as on screen ('WEAPONS ONLY', 'KEYCARDS ONLY', 'BOLTS ONLY'), or ''
-  function onlyLabel(box) { return !box || !box.only ? '' : ({ weapon: 'WEAPONS ONLY', keycard: 'KEYCARDS ONLY', bolts: 'BOLTS ONLY' })[box.only] || ''; }
+  // 2026-11-28 (the Med Case, the Portable Wardrobe): 'med' = the Medical category; 'gear' = helmets, flashlights, armours
+  function isMed(it) { return !!it && (it.kind === 'med' || (it.kind === 'loot' && it.cat === 'med')); }
+  function isGear(it) { return !!it && it.kind === 'loot' && (it.cat === 'helmet' || it.cat === 'light' || it.cat === 'armour'); }
+  function onlyLabel(box) { return !box || !box.only ? '' : ({ weapon: 'WEAPONS ONLY', keycard: 'KEYCARDS ONLY', bolts: 'BOLTS ONLY', med: 'MEDS ONLY', gear: 'HELMETS, FLASHLIGHTS, ARMOURS ONLY' })[box.only] || ''; }
   function innerCells(it) { return it && it.inner ? it.inner.cols * it.inner.rows : 0; }
   function canHold(box, it) {
     if (!box || !box.inner || !it || it === box) return false;
     if (box.only === 'weapon' && it.kind !== 'weapon') return false;
     if (box.only === 'keycard' && !isKeycard(it)) return false; // 2026-11-22: the Keycard Wallet
     if (box.only === 'bolts' && !isBolts(it)) return false; // 2026-11-26: the Craftsman
+    if (box.only === 'med' && !isMed(it)) return false; // 2026-11-28: the Med Case
+    if (box.only === 'gear' && !isGear(it)) return false; // 2026-11-28: the Portable Wardrobe
     if (it.inner && innerCells(it) >= innerCells(box)) return false;
     return true;
   }
@@ -225,6 +230,6 @@ var InvRules = (function () {
 
   return { sortGrid: sortGrid, create: create, size: size, canPlace: canPlace, place: place, remove: remove, findSpot: findSpot,
     ammoTotal: ammoTotal, bestCell: bestCell, addAmmo: addAmmo, takeAmmo: takeAmmo, takeCell: takeCell, cellCap: cellCap, autoAdd: autoAdd, merge: merge, stackable: stackable, stackKey: stackKey, stackLimit: stackLimit, itemAt: itemAt, usedCells: usedCells,
-    innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isWallet: isWallet, isBolts: isBolts, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
+    innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isWallet: isWallet, isBolts: isBolts, isMed: isMed, isGear: isGear, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
     quickOk: quickOk, quickIndex: quickIndex };
 })();

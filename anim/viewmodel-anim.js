@@ -124,7 +124,7 @@ var ViewAnim = (function () {
   function reset(view) {
     var va = view.userData.va; if (!va) return;
     va.active = false; va.env = 0; va.cur = pose(va.restPos.clone(), va.restQ.clone(), 0);
-    va.sw = { x: 0, vx: 0, y: 0, vy: 0 }; va.rec = { z: 0, vz: 0, y: 0, vy: 0, p: 0, vp: 0, r: 0, vr: 0, w: 0, vw: 0 };
+    va.sw = { x: 0, vx: 0, y: 0, vy: 0 }; va.as = null; va.rec = { z: 0, vz: 0, y: 0, vy: 0, p: 0, vp: 0, r: 0, vr: 0, w: 0, vw: 0 };
   }
   function kick(view, scale) {
     var va = view.userData.va, K = va && C().recoil[va.id]; if (!K) return;
@@ -442,6 +442,9 @@ var ViewAnim = (function () {
     out.rot[1] += sx * S.yawPerM;                 // the muzzle trails
     out.rot[0] += sy * S.pitchPerM;
 
+    // ---- 2026-11-28 (Laurent): sway while aiming down sights (CONFIG.anim.viewmodel.aimSway) ----
+    aimSway(va, out, aimF * (reloading ? 0 : 1), rx, ry, look, wt, dt);
+
     // ---- Recoil (rig: pivots about the top of the grip, so the hands go with it) ----
     var K = CV.recoil[va.id], r = va.rec;
     if (K) {
@@ -491,6 +494,28 @@ var ViewAnim = (function () {
     var el = rig.localToWorld(va.hrElbow.clone().add(cur.pos.clone().sub(va.hrRest).multiplyScalar(0.7)));
     arm.up.copy(new V3(0, 1, 0).applyQuaternion(rig.getWorldQuaternion(new Q()))); arm.lookAt(el);
     if (upR) upR.animated = true;
+  }
+
+  // 2026-11-28 (Laurent): sway while aimed. The sights trail a mouse turn and spring back past centre (a softer spring
+  // than the hip sway), drift in a figure eight in step with the walk, and lean into a strafe. k = aim share (0..1).
+  function aimSway(va, out, k, rx, ry, look, wt, dt) {
+    var A = C().aimSway, s = va.as || (va.as = { x: 0, vx: 0, y: 0, vy: 0, l: 0, vl: 0 });
+    if (!A || A.on === false) return;
+    var L = A.look, kk = L.stiffness / wt, cc = L.damping / Math.sqrt(wt), mv = look.move || {};
+    var tx = k > 0.01 ? clamp(rx * L.lag * wt, L.max * wt) : 0, ty = k > 0.01 ? clamp(ry * L.lag * wt, L.max * wt) : 0;
+    spring(s, 'x', 'vx', tx, kk, cc, dt);
+    spring(s, 'y', 'vy', ty, kk, cc, dt);
+    var ws = mv.walkSpeed || 4, side = k > 0.01 && !mv.air ? clamp((mv.side || 0) / ws, 1) : 0, St = A.strafe;
+    spring(s, 'l', 'vl', side, St.stiffness, St.damping, dt);
+    if (k <= 0.001) return;
+    out.rot[1] += s.x * k; out.rot[0] += s.y * k; out.rot[2] -= s.x * L.roll * k;
+    out.pos[0] -= s.x * L.side * k;
+    var M = A.move, wk = look.walkK || 0, ph = look.runPhase || 0;
+    if (wk > 0.001) { // figure eight: one side to side per two steps, one up and down per step
+      var e = wk * k * wt, h = Math.sin(ph / 2), v = Math.sin(ph * 1 + 0.6);
+      out.rot[1] += h * M.yaw * e; out.rot[0] += v * M.pitch * e; out.pos[0] += h * M.side * e; out.pos[1] += v * M.up * e;
+    }
+    out.rot[2] -= s.l * St.roll * k * wt; out.pos[0] -= s.l * St.side * k * wt;
   }
 
   function addPose(out, p, k) { for (var i = 0; i < 3; i++) { out.pos[i] += p[i] * k; out.rot[i] += p[3 + i] * k; } }

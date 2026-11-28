@@ -183,5 +183,43 @@ var LightRules = (function () {
     return idx.slice(0, k);
   }
 
-  return { place: place, behindClear: behindClear, roll: roll, crackleStart: crackleStart, crackle: crackle, nearest: nearest, nearestSorted: nearestSorted };
+  // 2026-11-28 (Laurent: "Player should be able to shoot lights to create dark areas"): the box a round must cross to break a lamp,
+  // the fixture world.js builds plus its glowing face. ceilY: the ceiling over a ceiling lamp; corridor: the small corridor fixture.
+  // { minX, maxX, minY, maxY, minZ, maxZ }
+  function lampBox(def, ceilY, corridor) {
+    if (def.kind === 'ceiling') {
+      var hw = corridor ? 0.25 : 0.65, hd = corridor ? 0.25 : 0.21;
+      return { minX: def.x - hw, maxX: def.x + hw, minY: ceilY - 0.13, maxY: ceilY, minZ: def.z - hd, maxZ: def.z + hd };
+    }
+    if (def.stand) { var r = def.rail ? 0.09 : 0.06; return { minX: def.x - r, maxX: def.x + r, minY: def.y - r, maxY: def.y + r, minZ: def.z - r, maxZ: def.z + r }; }
+    var nx = def.nx || 0, nz = def.nz || 0, ax = def.x + nx * 0.17, az = def.z + nz * 0.17; // from the wall out to the face
+    return { minX: nx ? Math.min(def.x, ax) : def.x - 0.18, maxX: nx ? Math.max(def.x, ax) : def.x + 0.18, minY: def.y - 0.12, maxY: def.y + 0.12,
+      minZ: nz ? Math.min(def.z, az) : def.z - 0.18, maxZ: nz ? Math.max(def.z, az) : def.z + 0.18 };
+  }
+  // Where a ray from o along d (unit) first crosses box b grown by pad m, or -1
+  function rayLamp(o, d, b, pad) {
+    var tmin = 0, tmax = 1e9, lo = [b.minX - pad, b.minY - pad, b.minZ - pad], hi = [b.maxX + pad, b.maxY + pad, b.maxZ + pad], oo = [o.x, o.y, o.z], dd = [d.x, d.y, d.z];
+    for (var k = 0; k < 3; k++) {
+      if (Math.abs(dd[k]) < 1e-9) { if (oo[k] < lo[k] || oo[k] > hi[k]) return -1; continue; }
+      var t1 = (lo[k] - oo[k]) / dd[k], t2 = (hi[k] - oo[k]) / dd[k];
+      if (t1 > t2) { var tt = t1; t1 = t2; t2 = tt; }
+      if (t1 > tmin) tmin = t1; if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) return -1;
+    }
+    return tmin;
+  }
+  // The lamps a round breaks on its way: every box (index i, live(i) true) the line o + d t crosses for t in 0..dist (dist: where the
+  // round stopped: a wall, a body, its range). Returns [{ i, t }] nearest first. A quick test on the line's square first (1,825 lamps on Asclepius).
+  function shotLamps(boxes, o, d, dist, pad, live) {
+    var out = [], ex = o.x + d.x * dist, ez = o.z + d.z * dist, x0 = Math.min(o.x, ex) - pad, x1 = Math.max(o.x, ex) + pad, z0 = Math.min(o.z, ez) - pad, z1 = Math.max(o.z, ez) + pad;
+    for (var i = 0; i < boxes.length; i++) {
+      var b = boxes[i];
+      if (!b || b.maxX < x0 || b.minX > x1 || b.maxZ < z0 || b.minZ > z1 || (live && !live(i))) continue;
+      var t = rayLamp(o, d, b, pad);
+      if (t >= 0 && t <= dist) out.push({ i: i, t: t });
+    }
+    return out.sort(function (a, b) { return a.t - b.t; });
+  }
+
+  return { place: place, behindClear: behindClear, roll: roll, crackleStart: crackleStart, crackle: crackle, nearest: nearest, nearestSorted: nearestSorted, lampBox: lampBox, shotLamps: shotLamps };
 })();

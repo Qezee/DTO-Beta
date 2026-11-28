@@ -273,6 +273,9 @@ var UI = (function () {
     if (st.healing) tags.push(['good', 'HEALING']);
     if (st.slowResist > 0) tags.push(['good', 'SLOW RESIST ' + Math.ceil(st.slowResist) + ' s']); // 2026-11-17: the Injector
     if (st.regen) tags.push(['good', 'REGEN']);
+    if (st.bleed > 0) tags.push(['bad', CONFIG.bleed.hud.label + ' x' + st.bleed]); // 2026-11-28 Bleeds (R1926)
+    if (st.bleedImmune > 0) tags.push(['good', 'NO NEW BLEED ' + Math.ceil(st.bleedImmune) + ' s']); // the Coagulant
+    var bm = $('bleedMark'); if (bm) { var bk = st.bleed > 0 ? String(st.bleed) : ''; if (bm.dataset.n !== bk) { bm.dataset.n = bk; bm.classList.toggle('on', !!bk); $('bleedN').textContent = bk; } }
     if (st.staminaBoost > 0) tags.push(['good', 'PER4M ' + Math.floor(st.staminaBoost / 60) + ':' + ('0' + Math.floor(st.staminaBoost % 60)).slice(-2)]); // 2026-11-17: stamina boost left
     var tk = tags.join('|');
     if (tk !== hpTagKey) { hpTagKey = tk; $('hpStatus').innerHTML = tags.map(function (t) { return '<div class="st ' + t[0] + '">' + t[1] + '</div>'; }).join(''); }

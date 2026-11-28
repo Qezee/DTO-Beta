@@ -394,29 +394,50 @@ var Hub = (function () {
       return '<div class="mkRow" title="' + (left === null ? '' : left ? left + ' more at the full price this restock' : 'She has enough until the next restock: x' + C.limit.past + ' of the price') + '"><i style="background:' + l.colour + '"></i><span>' + esc(l.name) + '</span><b>x' + v.toFixed(2) + '</b>' +
         (m.lines[l.id].link ? '<em class="mkLink">LINKED</em>' : '') + (h ? '<em>HOT</em>' : '') + (left === 0 ? '<em class="mkFull">FULL</em>' : '') + '</div>';
     }).join('');
-    return '<div class="mkWrap"><svg class="mkChart" viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet">' + g + '</svg>' +
-      '<div class="mkRows">' + rows + '</div>' + marketExtras(s, m) + '<div class="hubNote">Prices change at each restock. What you sell her now counts at the next one. She takes ' + (C.limit ? C.limit.units : '') + ' of each line per restock at the full price, then pays less. Sell from here: drag an item from your side onto this panel, right-click it, or pick it and press SELL.</div></div>';
+    return '<div class="mkWrap">' + marketExtras(s, m) + '<div class="mkHead mkChartHead">PRICES, LAST ' + C.history + ' RESTOCKS</div><svg class="mkChart" viewBox="0 0 ' + W + ' ' + Hh + '" preserveAspectRatio="xMidYMid meet">' + g + '</svg>' +
+      '<div class="mkRows">' + rows + '</div><div class="hubNote">Prices change at each restock. What you sell her now counts at the next one. She takes ' + (C.limit ? C.limit.units : '') + ' of each line per restock at the full price, then pays less. Sell from here: drag an item from your side onto this panel, right-click it, or pick it and press SELL.</div></div>';
   }
 
   // 2026-11-28 (market-demand-plan.md): under the chart, the rumours (7), the Wanted list (1) and the pre-order (4)
   var mkNames = {};
   function mkName(k) { if (!mkNames[k]) { var it = make(k); mkNames[k] = it ? itemName(it).toUpperCase() : k; } return mkNames[k]; }
+  // 2026-11-28 (Laurent: "make them more obvious for the player to read and understand"): the three boxes sit at the top of the
+  // MARKET panel, above the chart, side by side when there is room. Each has a coloured edge, a title, one plain line saying what it
+  // means, and the numbers in Bolts [CLAUDE: layout, colours, words].
   function marketExtras(s, m) {
-    var C = H.market, T = HubRules.trader(H, 'matron'), out = '';
+    var C = H.market, T = HubRules.trader(H, 'matron'), L = CONFIG.loot, out = '';
+    function bolts(n) { return crHtml(T, n); }
+    function one(key, mode) { var p = HubRules.price(H, key, 'sell', 'matron', s, mode); return p === null ? 0 : Math.max(H.sellMin || 1, Math.floor(p)); }
+    function have(key) { return QuestRules.have(s, key, HubRules.keyOf); }
+    // 7. Rumours: her words, with the line and which way it goes
     var ru = MarketRules.rumours(C, m);
-    if (ru.length) out += '<div class="mkBox mkRumour"><div class="mkHead">WORD IN THE HALL</div>' + ru.map(function (r) { return '<div>&gt; ' + esc(r.text) + '</div>'; }).join('') + '</div>';
+    if (ru.length) out += '<div class="mkBox mkRumour"><div class="mkHead">WORD IN THE HALL</div><div class="mkSub">What she has heard. It comes true at the next restock.</div>' +
+      ru.map(function (r) { return '<div class="mkRu"><span class="mkDir ' + r.dir + '">' + esc(r.name) + (r.dir === 'up' ? ' &#9650; UP' : ' &#9660; DOWN') + '</span><q>' + esc(r.text) + '</q></div>'; }).join('') + '</div>';
+    // 1. The Wanted list: her price now against the usual one, how many more, how many you have
     var w = (m.wanted || []);
-    if (w.length) out += '<div class="mkBox"><div class="mkHead">WANTED THIS RESTOCK</div>' + w.map(function (x) {
-      return '<div class="mkWant' + (x.left ? '' : ' done') + '"><span>' + esc(mkName(x.key)) + '</span><b>x' + x.mult + '</b><small>' + (x.left ? x.left + ' MORE' : 'FILLED') + '</small></div>'; }).join('') + '</div>';
-    var o = m.order;
-    if (o && o.state === 'offer') out += '<div class="mkBox mkOrder"><div class="mkHead">PRE-ORDER</div><div>' + esc(o.need + ' x ' + mkName(o.key)) + ' within ' + ((C.preorder && C.preorder.restocks) || 3) + ' restocks, ' + crHtml(T, HubRules.orderPrice(H, s)) + ' each, locked when you accept. Can\'t be dropped once accepted.</div>' +
-      '<div class="mkBtns"><button data-mkorder="accept" class="lit">ACCEPT</button><button data-mkorder="decline">DECLINE</button></div></div>';
-    else if (o && o.state === 'open') {
-      var have = QuestRules.have(s, o.key, HubRules.keyOf), n = Math.min(have, o.need - o.got);
-      out += '<div class="mkBox mkOrder"><div class="mkHead">PRE-ORDER: ' + esc(mkName(o.key)) + '</div><div>' + o.got + ' / ' + o.need + ' delivered, ' + crHtml(T, o.price) + ' each. ' + o.left + (o.left === 1 ? ' restock' : ' restocks') + ' left. You have ' + have + '.</div>' +
-        '<div class="mkBtns"><button data-mkorder="deliver"' + (n > 0 ? ' class="lit"' : ' disabled') + '>DELIVER ' + n + '</button></div></div>';
-    } else if (m.cooldown > 0) out += '<div class="mkBox"><div class="mkHead">PRE-ORDER</div><div class="dim">None for ' + m.cooldown + (m.cooldown === 1 ? ' restock' : ' restocks') + '. The last one was late.</div></div>';
-    return out;
+    if (w.length) out += '<div class="mkBox mkWanted"><div class="mkHead">WANTED THIS RESTOCK</div><div class="mkSub">She pays x' + w[0].mult + ' for these until she has enough or the next restock.</div>' +
+      w.map(function (x) {
+        var hv = have(x.key);
+        return '<div class="mkWant' + (x.left ? '' : ' done') + '"><b class="mkItem">' + esc(mkName(x.key)) + '</b>' +
+          (x.left ? '<span class="mkPrice">' + bolts(one(x.key, 'ref')) + ' <s>USUALLY ' + one(x.key, 'line') + '</s></span><small>' + x.left + ' MORE' + (hv ? ' / YOU HAVE ' + hv : '') + '</small>' : '<small>FILLED</small>') + '</div>'; }).join('') + '</div>';
+    // 4. The pre-order: what, how many, pay, deadline, what you have; a bar of what is delivered
+    var o = m.order, P = C.preorder || {};
+    function rows(list) { return '<div class="mkFacts">' + list.map(function (r) { return '<span>' + r[0] + '</span><b>' + r[1] + '</b>'; }).join('') + '</div>'; }
+    function rs(n) { return n + (n === 1 ? ' RESTOCK' : ' RESTOCKS') + ' (' + (n === 1 ? 'ABOUT 1 RAID' : 'ABOUT ' + n + ' RAIDS') + ')'; }
+    if (o && o.state === 'offer') {
+      var each = HubRules.orderPrice(H, s);
+      out += '<div class="mkBox mkOrder offer"><div class="mkHead">PRE-ORDER <em>NEW OFFER</em></div><div class="mkSub">Bring her these before the deadline. Each one is paid when you hand it in.</div>' +
+        rows([['SHE WANTS', esc(o.need + ' x ' + mkName(o.key))], ['PAYS', bolts(each) + ' each, ' + bolts(each * o.need) + ' in all'], ['DEADLINE', rs(P.restocks || 3)], ['YOU HAVE', have(o.key)]]) +
+        '<div class="mkWarn">Once accepted it can\'t be dropped. Late: you keep what was paid, but no offers for ' + (P.cooldown || 3) + ' restocks.</div>' +
+        '<div class="mkBtns"><button data-mkorder="accept" class="lit">ACCEPT</button><button data-mkorder="decline">DECLINE</button></div></div>';
+    } else if (o && o.state === 'open') {
+      var hv = have(o.key), n = Math.min(hv, o.need - o.got);
+      out += '<div class="mkBox mkOrder open' + (o.left === 1 ? ' late' : '') + '"><div class="mkHead">PRE-ORDER: ' + esc(mkName(o.key)) + '</div>' +
+        '<div class="mkBar"><i style="width:' + Math.round(100 * o.got / o.need) + '%"></i><span>' + o.got + ' / ' + o.need + ' DELIVERED</span></div>' +
+        rows([['PAYS', bolts(o.price) + ' each'], ['TIME LEFT', o.left === 1 ? 'LAST RESTOCK: deliver before your next raid' : rs(o.left)], ['YOU HAVE', hv]]) +
+        '<div class="mkBtns"><button data-mkorder="deliver"' + (n > 0 ? ' class="lit"' : ' disabled') + '>' + (n > 0 ? 'DELIVER ' + n + ' FOR ' + (n * o.price) + ' BOLTS' : 'NOTHING TO DELIVER') + '</button></div></div>';
+    } else if (m.cooldown > 0) out += '<div class="mkBox mkOrder"><div class="mkHead">PRE-ORDER</div><div class="mkSub">No offers for ' + rs(m.cooldown).toLowerCase() + '. The last one was late.</div></div>';
+    return out ? '<div class="mkBoxes">' + out + '</div>' : '';
   }
   // 2026-11-28 (Laurent): the Prisoner's FACTIONS tab. Each faction's Trust Factor with you, and BRIBE: its price in Bolts for +1
   // (CONFIG.hub.factions, HubRules.bribe). Mercenaries: the Trust Factor their mood reads.
@@ -437,6 +458,13 @@ var Hub = (function () {
     if (r.ok) { say('BRIBED THE ' + f.name + ' FOR ' + r.bolts + ' CR. TRUST ' + r.trust + '.'); if (window.Sfx && Sfx.menuClick) Sfx.menuClick(); }
     else say(r.reason === 'bolts' ? 'NOT ENOUGH BOLTS: ' + r.bolts + ' CR.' : 'NO SUCH FACTION.');
     Save.write(); renderShop();
+  }
+  // 2026-11-28: a word on the MARKET tab when she has something for you: a pre-order offer, units you can deliver, or a Wanted item you have
+  function marketBadge(s) {
+    var m = s && s.market; if (!m || !H.market) return '';
+    function have(k) { return QuestRules.have(s, k, HubRules.keyOf); }
+    var o = m.order, t = o && o.state === 'offer' ? 'OFFER' : o && o.state === 'open' && o.got < o.need && have(o.key) ? 'DELIVER' : (m.wanted || []).some(function (w) { return w.left && have(w.key); }) ? 'WANTED' : '';
+    return t ? ' <small class="mkBadge">' + t + '</small>' : '';
   }
   function orderDo(what) {
     var s = Save.current(); if (!s) return;
@@ -485,7 +513,7 @@ var Hub = (function () {
       // 2026-11-21 (Laurent): a QUESTS tab beside STOCK, the trader's quests to browse, accept and complete (traderQuests)
       '<div class="tabRow shopLTabs"><button data-left="stock" class="fTab' + (shop.left === 'stock' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">STOCK</button>' +
       (mach ? '' : '<button data-left="quests" class="fTab' + (shop.left === 'quests' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">QUESTS' + (nNew ? ' <small>' + nNew + ' NEW</small>' : '') + '</button>') +
-      (hasMarket(t.id) ? '<button data-left="market" class="fTab' + (shop.left === 'market' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">MARKET</button>' : '') + // 2026-11-23 the Matron's market
+      (hasMarket(t.id) ? '<button data-left="market" class="fTab' + (shop.left === 'market' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">MARKET' + marketBadge(s) + '</button>' : '') + // 2026-11-23 the Matron's market
       (hasFactions(t.id) ? '<button data-left="factions" class="fTab' + (shop.left === 'factions' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">FACTIONS</button>' : '') + // 2026-11-28 the Prisoner's factions
       '<small>' + (shop.left === 'quests' ? 'ACCEPT, COMPLETE' : shop.left === 'market' ? 'LAST ' + H.market.history + ' RESTOCKS' : shop.left === 'factions' ? 'TRUST, BRIBE' : 'BUY') + '</small></div>' +
       '<div class="trRow"><div class="box2 shopCard"><div class="portrait">' + (t.portrait ? '<img src="' + t.portrait + '" alt="">' : mach ? esc(t.name.toUpperCase()) : 'PORTRAIT TODO') + '</div><div class="shopInfo">' +

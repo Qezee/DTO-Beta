@@ -48,8 +48,10 @@ var Dossier = (function () {
     }
     if (it.kind === 'med') {
       var m = CONFIG.meds[it.rarity][it.med] || {};
-      s.push(['Heal', m.full ? 'full' : (m.heal || 0) + ' HP', m.full ? 1 : (m.heal || 0) / 100]);
-      if (it.med !== 'injector') s.push(['Heals over', m.time ? m.time + ' s' : 'instant', m.time ? 1 - m.time / 20 : 1]);
+      if (m.heal || m.full || !m.bleedPatch) s.push(['Heal', m.full ? 'full' : (m.heal || 0) + ' HP', m.full ? 1 : (m.heal || 0) / 100]); // 2026-11-28: the Bleed meds have no Heal row
+      if (it.med !== 'injector' && (m.heal || m.full)) s.push(['Heals over', m.time ? m.time + ' s' : 'instant', m.time ? 1 - m.time / 20 : 1]); // 2026-11-28: none for the Bleed meds
+      if (m.bleedPatch) s.push(['Patches Bleed', m.bleedPatch + ' stack' + (m.bleedPatch > 1 ? 's' : ''), m.bleedPatch / 5]); // 2026-11-28 Bleeds
+      if (m.bleedImmune) s.push(['No new Bleed', m.bleedImmune + ' s', m.bleedImmune / 30]);
       if (m.pool) s.push(['Keeps healing', 'if hurt', null]);
       if (m.staminaBoost) s.push(['Stamina use', 'x' + m.staminaBoost.mul + ' / ' + m.staminaBoost.time + ' s', 1 - m.staminaBoost.mul]);
       if (m.slowResist) s.push(['Slows cut', Math.round(m.slowResist.cut * 100) + '% / ' + m.slowResist.time + ' s', m.slowResist.cut]);
@@ -87,6 +89,9 @@ var Dossier = (function () {
       s.push(['Holds', it.inner.items.length + (it.inner.items.length === 1 ? ' item' : ' items'), null]);
       if (it.only === 'weapon') s.push(['Takes', 'weapons only', null]);
       if (it.only === 'keycard') s.push(['Takes', 'keycards only', null]); // 2026-11-22 Keycard Wallet
+      if (it.only === 'bolts') s.push(['Takes', 'Bolts only', null]);
+      if (it.only === 'med') s.push(['Takes', 'meds only', null]); // 2026-11-28 Med Case
+      if (it.only === 'gear') s.push(['Takes', 'helmets, flashlights, armours', null]); // 2026-11-28 Portable Wardrobe
       s.push(['Wearable', it.noWear ? 'no' : 'on BAG', null]);
     } else if (it.cat === 'armour' && CONFIG.armour.stats[it.item]) {
       var as = CONFIG.armour.stats[it.item], ah = it.armour === undefined ? CONFIG.armour.foundHealth : it.armour;
@@ -111,12 +116,12 @@ var Dossier = (function () {
   }
 
   // 2026-11-23 (Laurent: "Add the effects of the Per4m and Spring Sticks to their Dossier tab. All other consumable with an effect
-  // should show it"): every number read from config (CONFIG.smoking.kinds, CONFIG.cola, CONFIG.rations, CONFIG.grenades). The
+  // should show it"): every number read from config (CONFIG.smoking.kinds, CONFIG.cola, CONFIG.food, CONFIG.grenades). The
   // cigarettes' secret stat (statMul) stays secret. Bars: heals on the meds' scale (HP / 100), times on 60 s
   function boostRow(s, mul, time, when) { s.push(['Stamina use', 'x' + mul + ' / ' + time + ' s' + (when || ''), 1 - mul]); }
   function healRow(s, hp, time) { s.push(['Heal', hp + ' HP' + (time ? ' over ' + time + ' s' : ''), hp / 100]); }
   function consumable(it, s) {
-    var id = it.item, SK = CONFIG.smoking && CONFIG.smoking.kinds, CK = CONFIG.cola && CONFIG.cola.kinds, RK = CONFIG.rations && CONFIG.rations.kinds;
+    var id = it.item, SK = CONFIG.smoking && CONFIG.smoking.kinds, CK = CONFIG.cola && CONFIG.cola.kinds, RK = CONFIG.food && CONFIG.food.kinds;
     if (it.kind === 'loot' && SK && SK[id]) {
       var k = SK[id], cd = typeof SmokeMode !== 'undefined' && SmokeMode.on(); // 2026-11-25: Smoke Sensitive mode, the candy bar's words
       if (k.healPerS) s.push(['Heals', k.healPerS + ' HP / s while ' + (cd ? 'biting' : 'dragging'), k.healPerS / 5]);
@@ -134,7 +139,8 @@ var Dossier = (function () {
     } else if (it.kind === 'loot' && RK && RK[id]) {
       var r = RK[id];
       if (r.heal > 0) healRow(s, r.heal, r.healTime);
-      s.push(['Eat time', CONFIG.rations.useTime + ' s', 1 - CONFIG.rations.useTime / 6]);
+      var et = typeof FoodRules !== 'undefined' ? FoodRules.total(CONFIG.food, id) : 0; // 2026-11-28: from Fire to the benefit (rules/food.js)
+      if (et) s.push([r.style === 'twist' && r.use === 'drink' ? 'Drink time' : 'Eat time', +et.toFixed(1) + ' s', 1 - et / 6]);
     } else if (it.kind === 'loot' && id === 'lightstick') {
       s.push(['Effect', 'glows where it lands', null]);
     } else if (typeof GrenadeRules !== 'undefined' && CONFIG.grenades && GrenadeRules.kind(CONFIG.grenades, it)) {

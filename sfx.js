@@ -588,7 +588,7 @@ var Sfx = (function () {
     // 2026-11-25 (Laurent): a med kit's velcro or an injector's plunger and pop (CONFIG.audio.sampleUse); it: the med used (no item:
     // a Ration or Batteries, the synth tear as before)
     medStart: function (it) {
-      var U = CONFIG.audio.sampleUse, k = it && it.kind === 'med' && U && U.on ? (it.med === 'overTime' ? 'medkit' : 'injector') : null;
+      var U = CONFIG.audio.sampleUse, k = it && it.kind === 'med' && U && U.on ? ((U.kitKinds || ['overTime']).indexOf(it.med) >= 0 ? 'medkit' : 'injector') : null;
       if (k && U.kinds[k] && recPlay('use_' + k, U.kinds[k], U)) return;
       fol('medStart', 1);
     },

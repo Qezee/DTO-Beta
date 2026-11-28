@@ -74,6 +74,7 @@ var Pirates = (function () {
   function newPirate(type, x, z, yaw, loadout) {
     var C = P(), T = C.types[type], p = PirateBrain.create(type, nextId++, x, z, yaw);
     p.kind = 'pirate'; p.y = 0; p.radius = C.radius; p.height = C.height; p.hp = p.maxHp = C.maxHp;
+    p.bleed = typeof BleedRules !== 'undefined' ? BleedRules.create() : null; // 2026-11-28: Bleeds (bleedStep)
     p.space = (spaceAt(x, z) || {}).id; p.flashlight = !!T.flashlight; p.slowT = 0; p.hurtT = 0; p.flashT = 0; p.fireAnimT = 0; p.stepT = 0.3; p.moving = 0;
     p.act = ''; p.actProgress = 0; p.lootRef = null; p.lootSkip = {}; p.lootT = 0; p.lootOpened = false; p.cutT = 0; p.cutNoiseT = 0; p.sparkT = 0; p.cutDoor = null;
     p.crouchAmt = T.crouched ? 1 : 0; p.recent = []; p.stuckT = 0; p.lastX = x; p.lastZ = z; p.avoid = null; p.cooldownTick = 0; p.light = 0; p.steerPt = null; p.dbgKey = '';
@@ -1527,6 +1528,7 @@ var Pirates = (function () {
     var soak = 0, hpBefore = p.hp;
     if (p.armourHp > 0 && !head) { soak = Math.min(p.armourHp, dmg); p.armourHp -= soak; dmg -= soak; } // its layer takes the hit first, as yours
     p.hp -= dmg; p.hurtT = 0.3; p.slowT = C.hurtSlow.time;
+    if (dmg > 0) bleedRoll(p, kind, src, byActor); // 2026-11-28 Bleeds: only a hit that took health (R1925)
     var byYou = !!(byActor && env.ctx && byActor === env.ctx.player);
     // 2026-11-18 (Rogue playtest): what the plate took, for the armour clank (game.js) and the run report
     p.lastHit = { soak: soak, through: Math.max(0, Math.min(dmg, hpBefore)), broke: soak > 0 && p.armourHp <= 0, helmet: helm > 0 }; // helmet (2026-11-21): the round met its helmet: the clank
@@ -1537,6 +1539,31 @@ var Pirates = (function () {
     if (byActor && env.ctx && byActor === env.ctx.player && p.truceT > 0) { p.truceT = 0; stats.trucesBroken = (stats.trucesBroken || 0) + 1; } // R429: hurting it ends the truce
     if (p.hp <= 0) { die(p); return true; }
     return false;
+  }
+
+  // ---- 2026-11-28 (Laurent): Bleeds on Pirates (CONFIG.bleed, rules/bleed.js). A hit that took health rolls its chance: the weapon's or
+  // ammo kind's bleedChance (the Shiv 1/4), else its source's, else 1/6. Drains never roll (R1924: CONFIG.bleed.noRollKinds: flame
+  // streams, fire, Astropods biting it, cables, falls, Leeches and hatchlings). Who gave the last stack gets the kill if it bleeds out.
+  function bleedRoll(p, kind, src, byActor) {
+    var B = CONFIG.bleed; if (!p.bleed || !B || !B.on || (B.noRollKinds || []).indexOf(kind) >= 0) return;
+    var source = kind === 'blast' ? (src && src.mangler ? 'manglerBlast' : 'blast') : kind === 'thrown' ? 'thrown' : byActor && byActor.kind === 'pirate' ? 'pirate' : null;
+    var thrownSrc = kind === 'thrown' ? null : src; // a thrown item's src is a stand-in (family melee), not a weapon
+    if (BleedRules.roll(p.bleed, B, BleedRules.chance(B, thrownSrc, source), Math.random, (byActor || src || kind), env.t || 0, byActor || null)) stats.bleedStacks = (stats.bleedStacks || 0) + 1;
+  }
+  // The ticks (1 HP a stack every 3 s): straight off health, no hurt pose or slow, no armour; the squirts (bleed-fx.js)
+  function bleedStep(p, dt, ctx) {
+    var b = p.bleed; if (!b) return;
+    var loss = BleedRules.step(b, CONFIG.bleed, dt);
+    if (typeof BleedFx !== 'undefined') BleedFx.pirate(p, dt, b.stacks);
+    if (!(loss > 0) || p.hp <= 0) return;
+    p.hp -= loss; stats.bledHp = (stats.bledHp || 0) + loss;
+    if (p.hp <= 0) {
+      var by = b.by, byYou = !!(by && ctx && by === ctx.player);
+      if (by && typeof by.x === 'number') p.hitFrom = { x: by.x, z: by.z };
+      stats.bledOut = (stats.bledOut || 0) + 1;
+      die(p);
+      if (ctx && ctx.bleedKill) ctx.bleedKill(p, byYou ? by : null);
+    }
   }
 
   // 2026-11-17 (R562): you hurt a Mercenary: it holds a grudge for the raid, and so does every Mercenary that sees it or you (not at 'help', R563)
@@ -1749,7 +1776,7 @@ var Pirates = (function () {
   function radioSound(p, kind) {
     if (p.mode === 'dead' || p.hp <= 0) return;
     var R = P().radio, RS = stats.radio = stats.radio || {}; RS[kind] = (RS[kind] || 0) + 1;
-    Sfx.from({ x: p.x, z: p.z, spaces: [p.space] }, R.range).radio(kind, R.callout);
+    Sfx.from({ x: p.x, z: p.z, spaces: [p.space] }, R.range, R.place).radio(kind, R.callout); // R.place (2026-11-28): its own fade and door muffle
   }
   // Every Rogue on the map: the same blip at about the same time
   function radioBlips() {
@@ -1817,6 +1844,7 @@ var Pirates = (function () {
     }
     weaponStep(p, dt);
     hazardHurt(p, dt, ctx); if (p.mode === 'dead') return;
+    bleedStep(p, dt, ctx); if (p.mode === 'dead') return; // 2026-11-28 Bleeds
     var low = coverLow(p);
     p.crouchAmt += ((T.crouched || p.gait === 'crouch' || p.erratic === 'cower' || p.crouchHold || low ? 1 : 0) - p.crouchAmt) * Math.min(1, 8 * dt); // crouchHold: hiding (Rogue, Mercenary, 2026-11-17); low: behind cover (2026-11-19)
     var sideLook = p.sub === 'look' && p.coverLook === 'side'; // 2026-11-20 (R942): a side look is from the plain crouch, not the low one
@@ -2315,6 +2343,7 @@ var Pirates = (function () {
   return {
     plated: function (p, part) { return !!(p && p.armourHp > 0 && !(part === 'head' && CONFIG.armour.headshotsIgnore)); }, // 2026-11-18: would this hit land on its plate (sparks, no blood)
     shiftIn: shiftIn, followRide: followRide, // F4
+    lightAt: function (x, z) { return +lightAt(x, z).toFixed(3); }, // 2026-11-28 debug (shot-out lamps): the light a Pirate sees at (x, z), as of the last update
     spotting: function () { return list.some(function (p) { return p.meter >= 1 && p.target === 'player'; }); }, // 2026-11-22: a Pirate has you spotted (stands you up from a seat, R1293)
     // 2026-11-28 debug: Pirate i (default 0) turns to you with a full meter, as if it just spotted you: Pirates.spotTest()
     spotTest: function (i) { var p = list[i || 0], pl = env.ctx && env.ctx.player; if (!p || !pl) return null; p.yaw = Math.atan2(pl.x - p.x, pl.z - p.z); p.meter = 1; p.target = 'player'; p.lastSeen = { x: pl.x, z: pl.z }; p.loseT = 0; return p.id; },

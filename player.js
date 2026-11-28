@@ -7,7 +7,7 @@ var Input = (function () {
   var ctx = { menu: false, target: '' }, fake = null, padCrouch = false;
   var xT = 0, xDone = true, xMenu = false, bT = 0, dT = 0, dDone = true, nav = { dir: '', t: 0, next: 0 };
   var forced = null; // used by automated tests: an object of actions to force
-  var mouse = {}, clicked = false, aimPrev = false, aimRawPrev = false, aimLatch = false, crouchLatch = false; // clicked: a left click since the last poll (catches very fast clicks)
+  var mouse = {}, clicked = false, midClicked = false, aimPrev = false, aimRawPrev = false, aimLatch = false, crouchLatch = false; // clicked: a left click since the last poll (catches very fast clicks)
   var wheel = 0;
   var rT = -1, rDone = false, vT = -1, vDone = false, xPend = -1; // 2026-11-18 (R743, R748): R held, View held, time since a lone X press
   var l3T = -1, l3Hold = false; // R955: s since the last L3 press (-1 none), and the toggle press still held
@@ -20,7 +20,7 @@ var Input = (function () {
     });
     window.addEventListener('keyup', function (e) { keys[KeyRules.norm(e.code)] = false; });
     window.addEventListener('blur', function () { keys = {}; mouse = {}; });
-    document.addEventListener('mousedown', function (e) { if (document.pointerLockElement) { mouse[e.button] = true; if (e.button === 0) clicked = true; lastDevice = 'kb'; } });
+    document.addEventListener('mousedown', function (e) { if (document.pointerLockElement) { if (e.button === 1) e.preventDefault(); mouse[e.button] = true; if (e.button === 0) clicked = true; if (e.button === 1) midClicked = true; lastDevice = 'kb'; } });
     document.addEventListener('mouseup', function (e) { mouse[e.button] = false; });
     document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     document.addEventListener('wheel', function (e) {
@@ -106,6 +106,8 @@ var Input = (function () {
       if (Math.abs(wheel) > 30) wheel = 0;
     }
     a.aim = !!mouse[2];
+    a.freeLook = !!mouse[1];                // 2026-11-28 (Laurent): hold the middle mouse button to free look (CONFIG.player.freeLook)
+    a.cant = midClicked; midClicked = false; // 2026-11-28 (Laurent): a middle click while aiming flips the canted hold (CONFIG.aim.cant, weapons.js)
     // 2026-11-18 (R748): hold R for the ammo check; a shorter press reloads when it is let go
     var AC = CONFIG.ammoCheck;
     if (ap('reload')) { rT = 0; rDone = false; }
@@ -254,7 +256,7 @@ var Input = (function () {
 var Player = (function () {
   function create() {
     return {
-      x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, lean: 0, // lean: -1 left .. 1 right, as it is now (game.js leanStep)
+      x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: 0, pitch: 0, lean: 0, headYaw: 0, // headYaw: the free look's head turn (rad, camera only) // lean: -1 left .. 1 right, as it is now (game.js leanStep)
       onGround: true, airTime: 0, crouchAmt: 0, hp: CONFIG.player.maxHp,
       stepTimer: 0, bobPhase: 0, noise: 0, noiseLabel: '', distance: 0,
       gait: CONFIG.player.speedGauge ? CONFIG.player.speedGauge.start : 1, gaitT: 99, // 2026-11-20: the speed gauge's level (rules/gait.js) and s since it last changed
@@ -301,8 +303,14 @@ var Player = (function () {
   // One update step. Calls emit(kind, radius) for every sound the player makes.
   // stam (optional): the Stamina holder. Sprinting drains it, a jump costs it; empty = slower sprint, lower jump.
   function update(p, a, dt, solids, emit, stam) {
-    var C = CONFIG.player, N = CONFIG.noise;
-    p.yaw -= a.lookX;
+    var C = CONFIG.player, N = CONFIG.noise, FL = C.freeLook;
+    // 2026-11-28 (Laurent): free look. Held, the mouse's turn goes to the head (p.headYaw, added to the camera only); let go
+    // (or aim, or sit), the head swings back to the front. Pitch stays shared with the body.
+    if (FL && FL.on && a.freeLook && !a.aim && !p.seat) p.headYaw = clamp((p.headYaw || 0) - a.lookX, -FL.maxYaw, FL.maxYaw);
+    else {
+      p.yaw -= a.lookX;
+      if (p.headYaw) { p.headYaw *= Math.max(0, 1 - (FL ? FL.returnSpeed : 10) * dt); if (Math.abs(p.headYaw) < 1e-3) p.headYaw = 0; }
+    }
     p.pitch = clamp(p.pitch - a.lookY, -1.45, 1.45);
     if (p.seat) { seatedStep(p, dt); return; } // 2026-11-22: seated, only looking (game.js seatStep stands you up)
 

@@ -877,7 +877,8 @@ var World = (function () {
           face.position.set(px + nx * 0.08, def.y, pz + nz * 0.08);
         }
         group.add(face);
-        lamps.push({ def: def, face: face, col: new THREE.Color(col) });
+        // 2026-11-28 (Laurent): a round through this box breaks the lamp (Look.shootLamps)
+        lamps.push({ def: def, face: face, col: new THREE.Color(col), hit: LightRules.lampBox(def, def.kind === 'ceiling' ? SpaceShape.ceilAt(sp, def.x, def.z) : 0, corr) });
       });
       for (var k in merge) {
         var mesh = new THREE.Mesh(mergeGeos(merge[k].geos), merge[k].mat);

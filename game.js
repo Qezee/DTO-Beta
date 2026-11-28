@@ -156,12 +156,14 @@
     EggClusters.init(scene); // 2026-11-19 Egg Clusters E3 (src/eggclusters.js)
     Roaches.init(scene); // 2026-11-17 Roach R3 (src/roaches.js)
     GoreBurst.init(scene); // 2026-11-28: the Mangler's blood burst (src/gore-burst.js)
+    BleedFx.init(scene); // 2026-11-28: a bleeding Pirate's squirts (src/bleed-fx.js)
     Larvae.init(scene); // 2026-11-22 Larvae V3 (src/larvae.js)
     Pirates.init(scene); // 2026-11-13: Pirates (src/pirates.js; ?pirates in the address spawns them early for testing)
     HeldView.init(camera); if (typeof SwimAnim !== 'undefined') SwimAnim.init(camera); // 2026-11-27 (Laurent): anim/swim-anim.js taken out of the loader: no stroke when it is not loaded // 2026-11-27: the swimming arms
     Smoking.init(camera, scene); // 2026-11-16 (R422 to R432): the cigarette, the red lighter, smoke and light
     Smoking.setFloor(function () { return (player && player.y) || 0; }); // 2026-11-25: a thrown candy wrapper lands on your floor
     Cola.init(camera, scene); // 2026-11-21: Epsis Cola
+    Food.init(camera, scene); // 2026-11-28: food eaten in hand
     throwVisuals();
     initGrenades(); // 2026-11-17 (R446 to R454)
     InvUI.init({ close: function () { closeInv(); }, take: takeWeapon, changed: function () {}, questLive: function () { return run.hub && window.QuestRaid && QuestRaid.liveProgress ? QuestRaid.liveProgress(inv, Object.assign({}, run.killsBy, run.questKills)) : null; }, // 2026-11-27: the inventory's QUESTS tab in a raid
@@ -530,6 +532,7 @@
     Moths.reset();
     EggClusters.reset(); // E3: placed again on the first frame of the run
     GoreBurst.clear(); // 2026-11-28: no blood left from the last run
+    BleedFx.clear();
     Roaches.reset(); // R3: spawned once, when the run starts on the loaded map (R609)
     Larvae.reset(); // V3 (2026-11-22): Astropod Larvae and Mothmaggots placed, 6 to 12 a room (Registree can turn each kind off)
     BulletFX.reset();
@@ -546,7 +549,7 @@
     Pickups.reset(); // 2026-11-19: the map's ammo spots as loose ammo items on the floor (after Loot.reset, which clears the floor)
     held = null; HeldView.hide(); Weapons.holster(false); // a held item is lost with the run
     Smoking.reset(); Smoking.setLook(lighterLook()); lighterOut = false; // R431; 2026-11-24: the save's lighter colour
-    Cola.reset(); // 2026-11-21: no can in hand, no tossed cans left
+    Cola.reset(); Food.reset(); // 2026-11-21: no can in hand, no tossed cans left (2026-11-28: nor food, nor tossed bottles)
     if (window.Watch) Watch.reset(); // 2026-11-18
     if (window.AimGlow) AimGlow.set(null); // 2026-11-19: no glow left from the last run
     clearFlights(); LightSticks.reset(); // 2026-11-22: no placed light sticks left from the last run
@@ -872,7 +875,7 @@
     return HelmetRules.headLevel(headCover(), z);
   }
   function takeLight() { var l = gear; if (l) setGear(null); return l; } // setGear keeps the light's charge on it
-  function smokingBlocks(coverFace) { if (held && (held.smoking || held.cola) && coverFace > 0) { UI.toast('PUT IT AWAY FIRST'); Sfx.deny(); return true; } return false; } // R1106
+  function smokingBlocks(coverFace) { if (held && (held.smoking || held.cola || held.food) && coverFace > 0) { UI.toast('PUT IT AWAY FIRST'); Sfx.deny(); return true; } return false; } // R1106
   // A loose mask from an older save's FACE slot (or the faceStartWith test kit): onto the worn helmet when it takes one, worn alone
   // when nothing is worn, else into your grid (the stash when the grid is full)
   function wearOldFace(m) {
@@ -1138,7 +1141,7 @@
   function quickUse(i) {
     if (!canAct()) return false;
     if (player.using) { Sfx.deny(); return false; }
-    if (colaLocked()) { if (held.quick === i && Cola.busy()) colaCut(); else Sfx.deny(); return true; } // 2026-11-21: an open can: its key interrupts, others wait
+    if (colaLocked()) { if (held.quick === i && (Cola.busy() || Food.busy())) { if (Food.busy()) foodCut(); else colaCut(); } else Sfx.deny(); return true; } // 2026-11-28: a food too // 2026-11-21: an open can: its key interrupts, others wait
     if (held && held.quick === i) { // the same key again: back in its slot (a lit cigarette is flicked away, R425)
       if (held.smoking && SmokeRules.lit(Smoking.state())) { var cq = candyNow(); held = null; Smoking.discard(); Sfx.cigDragStop(); gunBack(); flickSfx(cq); run.cigsSmoked = (run.cigsSmoked || 0) + 1; }
       else putAway();
@@ -1228,19 +1231,23 @@
     return b;
   }
   function isBattery(it) { return !!it && it.kind === 'loot' && it.item === CONFIG.look.flashlight.battery.item; }
-  function usable(it) { return !!it && (it.kind === 'med' || isBattery(it) || isRation(it)); }
-  // 2026-11-23 (Laurent): Rations (Ration Crackers, MRE) are eaten like a med is used: CONFIG.rations
-  function isRation(it) { return !!it && it.kind === 'loot' && !!(CONFIG.rations && CONFIG.rations.kinds[it.item]); }
+  function usable(it) { return !!it && (it.kind === 'med' || isBattery(it)); }
+  // 2026-11-23 (Laurent): Rations were eaten like a med; 2026-11-28 every food is eaten in hand with its own animation (food.js, CONFIG.food)
+  function isFood(it) { return !!it && it.kind === 'loot' && !!(CONFIG.food && CONFIG.food.kinds[it.item]); }
+  // 2026-11-28 (Laurent): no consuming while the watch is brought forward (it would show a third arm). The version B inventory
+  // holds the watch up on its own; using from the grid closes it, so that case is let through
+  function watchRaised() { return !!(window.Watch && Watch.share() > 0.05) && !invOpen; }
+  function watchDeny() { UI.toast('LOWER THE WATCH FIRST'); Sfx.deny(); return false; }
   function canAct() { return state === 'playing' || state === 'walk'; } // 2026-11-23: items in hand in a raid and in the walkable HUB
   function gunBack() { if (state !== 'walk') Weapons.holster(false); }  // the weapon comes back up, never in the HUB (R966)
   // Using a med takes its use time (you can walk, not shoot); the med is used up when you start
   function startMed(it) {
     if (player.using || !usable(it) || !canAct()) return false;
+    if (watchRaised()) return watchDeny();
     if (isBattery(it) && !gear && !Weapons.gunLight()) { UI.toast('NO FLASHLIGHT EQUIPPED'); Sfx.deny(); return false; } // R369: Batteries fill the equipped light
-    if (isRation(it) && headCover().faceCovered) { UI.toast(CONFIG.helmets.hud.refuse); Sfx.deny(); return false; } // no eating with the face covered (as drinking, R1106)
     InvRules.remove(inv, it);
-    var t = isBattery(it) ? CONFIG.look.flashlight.battery.useTime : isRation(it) ? CONFIG.rations.useTime : CONFIG.meds[it.rarity].useTime;
-    player.using = { item: it, left: t, total: t, chew: isRation(it) ? CONFIG.rations.chewFirst : -1 };
+    var t = isBattery(it) ? CONFIG.look.flashlight.battery.useTime : CONFIG.meds[it.rarity].useTime;
+    player.using = { item: it, left: t, total: t };
     Sfx.medStart(it.kind === 'med' ? it : null); onNoise('heal', CONFIG.noise.heal); // 2026-11-25: a kit's velcro or an injector's pop (CONFIG.audio.sampleUse); // R356: healing is heard at 3 m (a Ration's wrapper tearing too)
     walkSave();
     return true;
@@ -1253,7 +1260,8 @@
     if (it.kind === 'weapon') { UI.toast('WEAPONS: RIGHT-CLICK TO TAKE IN HAND'); Sfx.deny(); return false; }
     if (player.using) { Sfx.deny(); return false; }
     if (colaLocked()) { Sfx.deny(); return false; } // 2026-11-21: drinking (or tossing the can): nothing else in hand meanwhile
-    if ((isCig(it) || isCola(it) || isRation(it)) && headCover().faceCovered) { UI.toast(CONFIG.helmets.hud.refuse); Sfx.deny(); return false; } // 2026-11-21 (R1106): no smoking or drinking with the face covered
+    if ((usable(it) || isCig(it) || isCola(it) || isFood(it)) && watchRaised()) return watchDeny(); // 2026-11-28 (Laurent): nothing consumed while the watch is up (no third arm)
+    if ((isCig(it) || isCola(it) || isFood(it)) && headCover().faceCovered) { UI.toast(CONFIG.helmets.hud.refuse); Sfx.deny(); return false; } // 2026-11-21 (R1106): no smoking or drinking with the face covered
     if (held && held.smoking && SmokeRules.lit(Smoking.state())) { var cq = candyNow(); held = null; Smoking.discard(); Sfx.cigDragStop(); flickSfx(cq); run.cigsSmoked = (run.cigsSmoked || 0) + 1; } // a lit cigarette is used up, never put back: flicked away (seen thrown)
     if (held) putAway(true);
     var spot = from === 'box' ? { x: -1, y: -1, rot: it.rot } : spotOf(it) || { x: -1, y: -1, rot: it.rot }; // R420: from the worn grid it comes back to any free spot
@@ -1276,31 +1284,35 @@
       UI.toast('HOLDING ' + itemName(it).toUpperCase() + ' · FIRE TO OPEN AND DRINK · SWITCH WEAPON TO PUT AWAY');
       return true;
     }
+    if (isFood(it)) { // 2026-11-28: food in the right hand (food.js); Fire opens and eats it
+      held.food = true; Food.start(it.item); Sfx.swap();
+      var fk = CONFIG.food.kinds[it.item];
+      UI.toast('HOLDING ' + itemName(it).toUpperCase() + (fk.style === 'twist' && fk.use === 'drink' ? ' · FIRE TO OPEN AND DRINK' : fk.style === 'bite' ? ' · FIRE TO EAT' : ' · FIRE TO OPEN AND EAT') + ' · SWITCH WEAPON TO PUT AWAY');
+      return true;
+    }
     HeldView.show(it);
     Sfx.swap();
     if (GrenadeRules.kind(CONFIG.grenades, it)) { held.grenade = GrenadeRules.hand(); UI.toast('HOLDING ' + itemName(it).toUpperCase() + ' · AIM TO PULL THE PIN, THEN FIRE OR THROW · THROW WITHOUT AIMING = UNARMED'); return true; } // 2026-11-17 (R446)
-    UI.toast('HOLDING ' + itemName(it).toUpperCase() + (isRation(it) ? ' · FIRE TO EAT' : usable(it) ? ' · FIRE TO USE' : '') + ' · SWITCH WEAPON TO PUT AWAY');
+    UI.toast('HOLDING ' + itemName(it).toUpperCase() + (usable(it) ? ' · FIRE TO USE' : '') + ' · SWITCH WEAPON TO PUT AWAY');
     return true;
   }
-  // Using a med (or Batteries, or eating a Ration): no shooting, reloading, melee or switching until it's done (raid and HUB walk)
+  // Using a med (or Batteries): no shooting, reloading, melee or switching until it's done (raid and HUB walk)
   function usingStep(dt, a) {
     if (!player.using) return;
     a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; a.slot = -1; a.cycle = 0;
     Weapons.clearBuffer();
     var U = player.using;
     U.left -= dt;
-    if (U.chew >= 0 && U.left > 0) { U.chew -= dt; if (U.chew <= 0) { U.chew += CONFIG.rations.chewEvery; Sfx.chew(); onNoise('chew', CONFIG.noise.chew); } } // 2026-11-23: a bite of a Ration
     if (U.left <= 0) {
       var mu = U.item; player.using = null;
       if (isBattery(mu)) { fillBattery(mu); run.batteriesUsed = (run.batteriesUsed || 0) + 1; } // R331: a full battery
-      else if (isRation(mu)) { var rk = CONFIG.rations.kinds[mu.item]; if (rk.heal > 0) HealthRules.apply(player, { heal: rk.heal, time: rk.healTime }, CONFIG.player.maxHp); run.rationsEaten = (run.rationsEaten || 0) + 1; } // 2026-11-23: heals over time, like a cola
-      else { var mc = CONFIG.meds[mu.rarity][mu.med]; HealthRules.apply(player, mc, CONFIG.player.maxHp); run.medsUsed++; if (mc.staminaBoost) Stamina.boost(mc.staminaBoost.time, mc.staminaBoost.mul); } // Prime instant: PER4M boost
-      if (isRation(mu)) Sfx.swap(); else Sfx.medDone(); // a Ration: the empty wrapper goes away (no injector click)
+      else { var mc = CONFIG.meds[mu.rarity][mu.med]; HealthRules.apply(player, mc, CONFIG.player.maxHp); run.medsUsed++; if (player.bleed) run.bleedPatched = (run.bleedPatched || 0) + BleedRules.med(player.bleed, mc); /* 2026-11-28 Bleeds */ if (mc.staminaBoost) Stamina.boost(mc.staminaBoost.time, mc.staminaBoost.mul); } // Prime instant: PER4M boost
+      Sfx.medDone();
       if (held && held.item === mu) endHold(true); // R196: the weapon comes back after a med
       if (invOpen) InvUI.render();
     }
   }
-  // R49: holding an item: Fire uses a held med (eats a held Ration), switching weapon puts the item back; the weapon is put away meanwhile
+  // R49: holding an item: Fire uses a held med, switching weapon puts the item back; the weapon is put away meanwhile
   function heldStep(a) {
     if (!held || player.using) return;
     if ((a.slot !== undefined && a.slot >= 0) || a.cycle) { putAway(); a.slot = -1; a.cycle = 0; }
@@ -1484,7 +1496,7 @@
   // ---- 2026-11-21 Epsis Cola (Laurent): rules/cola.js, cola.js, models/cola-can.js, CONFIG.cola ----
   function isCola(it) { return !!it && it.kind === 'loot' && !!(CONFIG.cola && CONFIG.cola.kinds[it.item]); }
   function colaNow() { return !!(held && held.cola); }
-  function colaLocked() { var cs = colaNow() && Cola.state(); return !!cs && cs.state !== 'held'; } // opening, drinking or tossing
+  function colaLocked() { var cs = colaNow() && Cola.state(); return (!!cs && cs.state !== 'held') || foodLocked(); } // opening, drinking or tossing (2026-11-28: or eating a food)
   // Interrupted: before the tab popped it stays in hand, closed; after, no benefit and the can is tossed
   function colaCut() { var r = Cola.interrupt(); if (r === 'toss') UI.toast('STOPPED DRINKING'); return r; }
   var colaSampled = false; // the twist played Laurent's jar recording, which already holds the pop
@@ -1521,6 +1533,50 @@
       if (sp && h.v >= 1) onNoise('canClatter', CONFIG.noise.canClatter, { x: h.x, z: h.z, spaces: [sp.id] });
     });
   }
+  // ---- 2026-11-28 Food (Laurent): every food eaten in hand, run like a can: rules/food.js, food.js, CONFIG.food ----
+  function foodNow() { return !!(held && held.food); }
+  function foodLocked() { var fs = foodNow() && Food.state(); return !!fs && fs.state !== 'held'; }
+  function foodCut() { var r = Food.interrupt(); if (r === 'toss') UI.toast('STOPPED EATING'); return r; }
+  var foodSampled = false;
+  function foodStep(dt, a) {
+    var fs = Food.state();
+    if (fs && !foodNow() && fs.state !== 'toss') Food.stop(); // the food left the hand some other way (thrown, dropped)
+    if (!foodNow() || !(fs = Food.state())) return;
+    var CI = CONFIG.cola.interrupt, sw = (a.slot !== undefined && a.slot >= 0) || !!a.cycle, fk = CONFIG.food.kinds[fs.kind] || {};
+    if (fs.state === 'held') { if (a.fire && !player.using) Food.begin(); }
+    else if (Food.busy()) {
+      var moving = Math.abs(a.moveX || 0) + Math.abs(a.moveZ || 0) > 0.1;
+      if ((CI.weaponSwitch && sw) || (CI.melee && a.melee) || (CI.sprint && a.sprint && moving) || (CI.jump && a.jump) || (CI.hurt && player.hurtHit)) foodCut();
+    }
+    if (foodLocked()) { if (sw) { a.slot = -1; a.cycle = 0; } a.melee = false; a.leftStab = false; a.throwHeld = false; }
+    Food.step(dt).forEach(function (e) {
+      if (e.type === 'twist') foodSampled = Sfx.canTwist(); // the Cola's twist recording (the cap's turn)
+      else if (e.type === 'pop') {
+        if (fs.style === 'tear') { Sfx.medStart(null); onNoise('heal', CONFIG.noise.heal); } // the wrapper tearing, as the Rations before (heard 3 m)
+        else if (fs.style === 'bite') { Sfx.chew(); onNoise('chew', CONFIG.noise.chew); }  // the first bite
+        foodSampled = false;
+      }
+      else if (e.type === 'gulp') {
+        if (fs.style === 'twist') { Sfx.gulp(); onNoise('drink', CONFIG.noise.drink); } // a swallow (water, or paste squeezed)
+        else { Sfx.chew(); onNoise('chew', CONFIG.noise.chew); }                        // a bite
+      }
+      else if (e.type === 'drunk') { // the benefit, only after the whole eat
+        var hm = FoodRules.healMed(CONFIG.food, fs.kind);
+        if (hm) HealthRules.apply(player, hm, CONFIG.player.maxHp);
+        run.rationsEaten = (run.rationsEaten || 0) + 1; walkSave(); // every food counts (the old Rations count)
+      }
+      else if (e.type === 'release') { if (fs.style === 'twist') Sfx.canToss(); else Sfx.swap(); } // the empty one tossed; a pack or the empty hand goes away
+      else if (e.type === 'done') { held = null; Food.stop(); gunBack(); }
+    });
+    if (foodNow()) { a.fire = a.fireHeld = a.aim = a.reload = false; Weapons.clearBuffer(); }
+  }
+  function foodUpdate(dt) {
+    Food.update(dt, { floorY: player.y || 0, cast: function (o, d, dist) { return CombatRules.cast(o, d, dist, shotBoxes.concat(Doors.shotBoxes()), [], 0).dist; } }).forEach(function (h) {
+      Sfx.from({ x: h.x, z: h.z }, CONFIG.cola.can.clatterRange).canClatter(h.v); // the steel bottle: the can's clatter
+      var sp = LevelGraph.spaceAt(LEVEL, h.x, h.z);
+      if (sp && h.v >= 1) onNoise('canClatter', CONFIG.noise.canClatter, { x: h.x, z: h.z, spaces: [sp.id] });
+    });
+  }
   // Back where it was in the grid, else the first free spot, else on the floor at your feet; the weapon comes back up
   function putAway(quiet) {
     if (!held) return;
@@ -1534,7 +1590,7 @@
     endHold(quiet);
   }
   function endHold(quiet) {
-    held = null; HeldView.hide(); Smoking.stop(); Cola.stop(); Sfx.cigDragStop(); gunBack();
+    held = null; HeldView.hide(); Smoking.stop(); Cola.stop(); Food.stop(); Sfx.cigDragStop(); gunBack();
     if (!quiet) Sfx.swap();
     if (invOpen) InvUI.render();
   }
@@ -1601,7 +1657,9 @@
     if (god || state !== 'playing') return;
     var d = CombatRules.armoured(dmg, CombatRules.penetration(src, CONFIG.penetration), armourLevel(), CONFIG.penetration.belowFactor);
     blame(src && src.mangler ? 'mangler' : src && src.family === 'fuel' ? 'fire' : src && src.grenade ? 'grenade' : 'blast');
+    var gh0 = player.hp; if (src && src.mangler) bleedHit(gh0, d, src, 'manglerBlast', src, 'blast'); else bleedNext = null; // 2026-11-28 Bleeds: the Mangler's blast; your own grenades and fire never
     if (HealthRules.damage(player, d, false) > 0) { run.damageTaken += d; var fuel = !!(src && src.family === 'fuel'); if (fuel) fireFlash = Math.min(1, fireFlash + 0.6 + CONFIG.player.biteHit.flash); else hurtFlash = Math.min(1, hurtFlash + 0.6); biteHit(from, fuel); } // 2026-11-22: a Flame Grenade tints orange
+    bleedRoll(gh0);
   }
   // Heal button, double-click or double tap A on a med: the med comes into your hand and you start using it
   function useMedFromGrid(it) {
@@ -1896,9 +1954,10 @@
   function walkDrop() {
     rangeLeave(); // 2026-11-28: the Shooting Range's magazines put back before the loadout is written
     if (lighterOut) setLighterOut(false);
-    if (player.using) { player.using.left = 0; player.using.chew = -1; usingStep(0, {}); }
+    if (player.using) { player.using.left = 0; usingStep(0, {}); }
     if (held && held.smoking && SmokeRules.lit(Smoking.state())) { held = null; Smoking.discard(); Sfx.cigDragStop(); }
     if (held && held.cola && Cola.state() && Cola.state().state !== 'held') { held = null; Cola.stop(); }
+    if (held && held.food && Food.state() && Food.state().state !== 'held') { held = null; Food.stop(); } // 2026-11-28: a food being eaten is lost, like a can
     if (held) putAway(true);
   }
   // Leave the walk for a HUB menu tab (Esc: the tab the menu was on; a trader: TRADERS on that trader)
@@ -2007,7 +2066,8 @@
   function weaponMove() {
     var P = CONFIG.player;
     return { speed: Math.sqrt(player.vx * player.vx + player.vz * player.vz), walkSpeed: P.walkSpeed, crouchSpeed: P.crouchSpeed,
-      crouch: player.crouchAmt || 0, air: !player.onGround && !player.swimming && !player.climbing };
+      crouch: player.crouchAmt || 0, air: !player.onGround && !player.swimming && !player.climbing,
+      side: player.vx * Math.cos(player.yaw) - player.vz * Math.sin(player.yaw) }; // side: m/s to the right of the view (2026-11-28 aim sway)
   }
   function rangeStep(dt, a) {
     var R = CONFIG.hubWalk.range, rg = HubWalk.range(), cp = Math.cos(player.pitch), origin = eyePos();
@@ -2047,6 +2107,7 @@
     usingStep(dt, a);
     smokeStep(dt, a);
     colaStep(dt, a);
+    foodStep(dt, a); // 2026-11-28
     heldStep(a);
     var rWant = rangeWant(); if (rWant && !rangeIn) rangeEnter(); else if (!rWant && rangeIn) rangeLeave(); // 2026-11-28 the Shooting Range
     rangeKeepOpen();
@@ -2063,12 +2124,12 @@
       Weapons.clearBuffer();
     }
     Smoking.update(dt);
-    colaUpdate(dt);
+    colaUpdate(dt); foodUpdate(dt);
     HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, -1);
     HealthRules.step(player, dt, CONFIG.player.maxHp);
     if (window.Watch) {
       var cstW = Smoking.state();
-      Watch.step(dt, a, { blocked: watchBlock, busy: !!(colaLocked() || (cstW && (cstW.state === 'toMouth' || cstW.state === 'light'))), force: false, holo: false, inv: '', dead: false });
+      Watch.step(dt, a, { blocked: watchBlock, busy: !!(player.using || colaLocked() || (cstW && (cstW.state === 'toMouth' || cstW.state === 'light'))), force: false, holo: false, inv: '', dead: false });
     }
     var blocking = solids.concat(Doors.colliders(), Glass.colliders(), HubWalk.solids());
     var px = player.x, pz = player.z;
@@ -2076,12 +2137,13 @@
     Player.update(player, a, dt, blocking, walkStep, Stamina);
     legsUpdate();
     if (window.Watch) { Watch.place(camera, dt); Watch.draw(walkWatch()); } // the raised watch arm; its face: health, stamina, the use bar, 00:00
-    Sfx.listen(player.x, player.z, player.yaw);
+    Sfx.listen(player.x, player.z, player.yaw + (player.headYaw || 0));
     if (typeof Jukebox !== 'undefined') Jukebox.tick(player.x, player.z); // 2026-11-22: the music from where the Jukebox stands
     leanStep(a, dt);
     if (!player.seat) Player.collide(player, blocking);
     if (!LevelGraph.spaceAt(LEVEL, player.x, player.z) && LevelGraph.spaceAt(LEVEL, px, pz)) { player.x = px; player.z = pz; }
     if (rangeIn) rangeStep(dt, a); // 2026-11-28
+    aimView(dt, a, Weapons.config().family === 'melee'); // 2026-11-28: the aim field of view and the Longsight's scope in the Shooting Range
     BulletFX.update(dt, { x: player.x, y: Player.eyeHeight(player), z: player.z }, renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360))); // tracers and landings (the range)
     var sp = LevelGraph.spaceAt(LEVEL, player.x, player.z);
     Doors.update(dt, player, sp ? sp.id : null, onDoorEvent, []);
@@ -2114,6 +2176,22 @@
     padTarget = prompt && prompt.indexOf('[') >= 0 ? 'tap' : ''; // 2026-11-23: X uses what the prompt names (a trader, the terminal, a door, a seat)
   }
 
+  // Aim zoom. 2026-11-28 (Laurent: the Longsight's overlay did not show in the Shooting Range): one function for the raid and the walkable
+  // ship (walkTick; outside the range a.aim is always false there, so the view eases back to the normal field of view and the scope stays off)
+  function aimView(dt, a, meleeHeld) {
+    // 2026-11-21: a Longsight does not zoom the whole view: Look draws a zoomed circle (scopePass); the view itself stays at the normal aim field of view
+    var aimOn = a.aim && !meleeHeld && !Weapons.boltBusy(), fov = aimOn ? baseFov() * CONFIG.aim.aimFov / CONFIG.aim.fov : baseFov(); // 2026-11-25: the FIELD OF VIEW setting; the aimed view keeps its share
+    // 2026-11-21 (Laurent): the Apex Sight magnifies the whole view a little while aimed (mods.aimZoom); the gun is drawn at the unzoomed field of view (gunFov)
+    var gfov = fov; if (aimOn && Weapons.aimZoom() > 1) fov = AttachRules.zoomFov(fov, Weapons.aimZoom());
+    if (gunFov === null) gunFov = camera.fov;
+    if (Math.abs(gunFov - gfov) > 0.05) gunFov += (gfov - gunFov) * Math.min(1, dt * Weapons.aimBlend());
+    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * Weapons.aimBlend()); camera.updateProjectionMatrix(); }
+    var wv = Weapons.view(), wu = wv && wv.userData, af = wu ? (wu.sightFrac != null ? wu.sightFrac : wu.aimFrac || 0) : 0, // sightFrac: less while canted (2026-11-28)
+        scopeShow = aimOn && Weapons.zoom() > 1 && (state === 'playing' || state === 'walk');
+    Look.setScope(scopeShow ? Math.max(0, Math.min(1, (af - CONFIG.attachments.redDot.showFrom) / (1 - CONFIG.attachments.redDot.showFrom))) : 0, Weapons.zoom());
+    Look.setWeaponFov(CONFIG.attachments.zoom.weaponKeepsFov && Math.abs(gunFov - camera.fov) > 0.05 ? gunFov : null);
+    Look.setOutline(Weapons.outlineOn() && (state === 'playing' || state === 'walk'));
+  }
   function pause() { if (state !== 'playing') return; state = 'paused'; walkPausedAt = performance.now(); Settings.refresh(); UI.show('pause'); } // walkPausedAt: also the raid's, so the Esc that opened it never closes it
   function resume() {
     if (state === 'walkPaused') { state = 'walk'; UI.show(null); document.getElementById('hud').classList.add('hidden'); if (!noLock) lock(); return; } // back to walking the ship
@@ -2143,7 +2221,7 @@
     Moths.clear();
     EggClusters.clear();
     Roaches.clear();
-    GoreBurst.clear();
+    GoreBurst.clear(); BleedFx.clear();
     Larvae.clear();
     Player.reset(player, LEVEL.playerStart);
     if (document.pointerLockElement) document.exitPointerLock();
@@ -2275,7 +2353,7 @@
   function die(airlockClosed) {
     closeInv(true);
     var hr = hubRaidEnd(true); // HUB H3: what the save's mode takes (a Test run: null)
-    setSmoked(0); Smoking.reset(); Cola.reset(); lighterOut = false; // R426: the secret smoking stat resets on death like every stat [CLAUDE]
+    setSmoked(0); Smoking.reset(); Cola.reset(); Food.reset(); lighterOut = false; // R426: the secret smoking stat resets on death like every stat [CLAUDE]
     state = 'dead'; deadT = 0;
     headChanged(); // 2026-11-21: the EVA muffle and the visor edge only during a raid
     if (!airlockClosed) Sfx.playerDie();
@@ -2649,6 +2727,31 @@
   // Sounds the player makes: drive the noise meter and Astropod hearing.
   // at: where the sound comes from ({x, z, spaces}); default: the player, in the player's space.
   var roachAim = null;
+  // 2026-11-28 (Laurent: "Player should be able to shoot lights to create dark areas where pirates have a harder time spotting the
+  // player"): a round of yours broke these lamps (Look.shootLamps): the shatter, a few sparks, and the noise (CONFIG.look.lights.shot)
+  function lampShot(o, d, dist) {
+    lampO = o; lampD = d;
+    var S = CONFIG.look.lights.shot, hit = Look.shootLamps(o, d, dist, underCeilings);
+    for (var i = 0; i < hit.length; i++) {
+      var h = hit[i], at = { x: h.x, y: h.y, z: h.z, spaces: [h.space] };
+      run.lampsBroken = (run.lampsBroken || 0) + 1;
+      Sfx.from(at, S.soundRange).shatter(S.sound);
+      if (S.sparks && typeof BulletFX !== 'undefined') BulletFX.impact({ x: h.x, y: h.y, z: h.z, kind: 'surface', mat: 'metal', d: d, family: 'ballistic', floor: player.y || 0, by: 'player', quiet: true });
+      if (S.noise > 0) onNoise('glassBreak', S.noise, at);
+    }
+    return hit.length;
+  }
+  // Ceilings stop no rounds (they are not shot boxes), so a round rising past one could reach a lamp in a room beside it:
+  // the path to t must stay under the ceiling of every space it crosses (checked every 0.4 m; points inside walls skipped)
+  function underCeilings(t, i) {
+    var o = lampO, d = lampD;
+    for (var s = 0.4; s < t - 0.05; s += 0.4) {
+      var x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s, sp = LevelGraph.spaceAt(LEVEL, x, z);
+      if (sp && y > SpaceShape.ceilAt(sp, x, z) + 0.05) return false;
+    }
+    return true;
+  }
+  var lampO = null, lampD = null;
   function onNoise(kind, radius, at) {
     if (state === 'walk') return; // 2026-11-23: nobody listens in the walkable HUB (coughs, gulps, bites)
     if (kind === 'gunshot' && !at && roachAim) Roaches.shot(roachAim.o, roachAim.d, player); // 2026-11-20 (brief v2.23): a missed shot makes a Roach bolt
@@ -2972,15 +3075,17 @@
     usingStep(dt, a);
     smokeStep(dt, a); // 2026-11-16: the cigarette and the lighter (before the held-item rules: Fire is a drag)
     colaStep(dt, a); // 2026-11-21: Epsis Cola (Fire opens and drinks; before the held-item rules)
+    foodStep(dt, a); // 2026-11-28: food in hand (Fire opens and eats)
     heldStep(a);
     grenadeAim = false; grenadeFire = false;
     if (held && held.grenade && !player.using) grenadeHand(dt, a); // 2026-11-17 (R446): Aim pulls the pin; the fuse waits while Aim is held
     if (held) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; Weapons.clearBuffer(); a.leftOnly = true; a.melee = !!a.leftStab; } // a.leftOnly: the right hand is busy
     Smoking.update(dt);
-    colaUpdate(dt);
+    colaUpdate(dt); foodUpdate(dt);
     if (run.toolShown) run.toolT = (run.toolT || 0) + dt;
     HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, run.keyDoor || run.keyElev ? run.keyT / CONFIG.doors.keyTime : -1, run.toolShown ? run.toolT : -1);
     HealthRules.step(player, dt, CONFIG.player.maxHp);
+    bleedStep(dt); // 2026-11-28: Bleeds
     // With a melee weapon in hand, right click is its secondary attack (no aim zoom); no sprinting while the Hammer charges
     var meleeHeld = Weapons.config().family === 'melee';
     if (Weapons.windingUp()) a.sprint = false;
@@ -3068,7 +3173,7 @@
       var cstW = Smoking.state(), holo = invOpen && CONFIG.watch.inventory === 'B';
       Watch.step(dt, a, {
         blocked: !!(a.fire || a.aim || a.reload || a.melee || a.ammoCheck || player.sprinting || (a.sprint && a.moveZ > 0.2) || lighterOut || (a.throwHeld && throwAim.t > 0)),
-        busy: !!(Weapons.leftBusy() || LightSticks.busy() || player.climbing || player.pull || (cstW && (cstW.state === 'toMouth' || cstW.state === 'light'))),
+        busy: !!(Weapons.leftBusy() || LightSticks.busy() || player.climbing || player.pull || player.using || colaLocked() || (cstW && (cstW.state === 'toMouth' || cstW.state === 'light'))), // 2026-11-28: nor while a med, Ration or can is being used
         force: holo, holo: holo, inv: invOpen ? (openBox ? 'box:' + (openBox.def.id || 'body') : 'grid') : '', dead: state !== 'playing'
       });
     }
@@ -3102,7 +3207,7 @@
       feedCell: function (type, n, prefer) { var got = InvRules.takeCell(inv, type, n, prefer); if (invOpen) InvUI.render(); return got; },
       onStruck: function (b) { FuelSpill.shot(b); }, // 2026-11-23 (R1361): a shot Fuel Can spills
       onImpact: function (at) { Astropods.impact(at.x, at.z, player.x, player.z, Doors.passable); }, // 2026-11-23: timid Astropods run from where it lands (each pellet too)
-      passRay: function (o, d, dist, how) { kill('moth', Moths.ray(o, d, dist, how)); }, swing: function (o, yaw, reach, arc) { kill('moth', Moths.swing(o, yaw, reach, arc)); }, // Moth M3: rounds pass through Moths (R551), a swing kills several (R539)
+      passRay: function (o, d, dist, how) { kill('moth', Moths.ray(o, d, dist, how)); if (how === 'round') lampShot(o, d, dist); }, // 2026-11-28: rounds break the lamps they cross swing: function (o, yaw, reach, arc) { kill('moth', Moths.swing(o, yaw, reach, arc)); }, // Moth M3: rounds pass through Moths (R551), a swing kills several (R539)
       glassRay: function (o, d, dist) { Glass.rayBreak(o, d, dist, 'player'); }, // a Ballistic round shatters the glass it passes (2026-11-16)
       // Arc Pistol on water: the puddle under a target / under the shot, and every Astropod on the floor touching a puddle
       // R576 (2026-11-17): in shallow water the shock reaches everyone in that room's water: Astropods on the floor, Pirates,
@@ -3269,7 +3374,8 @@
       onNoise: onNoise, hurtPlayer: hurtByPirate, playerArmour: armourLevel, playerHead: playerHeadLevel, lamps: Look.lamps(), flashLevel: Look.beam().level, flashShape: Look.beam(), flares: Weapons.flares(), sticks: LightSticks.points(), fires: Weapons.fireZones(),
       openBox: openBox, powerOn: Power.on(myFloor()), powerAt: powerAt, fuseboxes: Power.all(), flipPower: pirateFlipPower, noSpawn: noSpawn, raid: Director.pirateCtx(player), cleared: clearedRoom,
       smoking: SmokeRules.lit(Smoking.state()), smokeLight: Smoking.detectLight(), trust: trust, playerSpace: sp ? sp.id : null,
-      playerLow: playerLow, mercAttacked: function () { return !!run.mercHurt; } }); // 2026-11-28 (Laurent): the low-ready standoff // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
+      playerLow: playerLow, mercAttacked: function () { return !!run.mercHurt; },
+      bleedKill: function (p, you) { if (you) { run.pirateKills = (run.pirateKills || 0) + 1; pirateKill(p, null); } } }); // 2026-11-28 Bleeds: a Pirate that bled out from your stack is your kill [CLAUDE] // 2026-11-28 (Laurent): the low-ready standoff // R428, R431; 2026-11-17 the Trust Factor; 2026-11-23 playerSpace: the next-door noises
     if (!noSpawn) Director.confront(dt, player, sp ? sp.id : null); // D8 (2026-11-27): Peaks tip off Pirates near you to where you are
     if (ring.visible) { ring.userData.t -= dt; ring.material.opacity = Math.max(0, ring.userData.t) * 0.9; if (ring.userData.t <= 0) ring.visible = false; }
     // Centipedes (C3, 2026-11-17): stalk on ceilings, drop and coil round you; spawn in Centipede zones by Director Stakes and phase
@@ -3281,6 +3387,7 @@
     Moths.update(dt, { player: player, view: dir, passable: Doors.passable, seen: seen, los: losClear, noSpawn: noSpawn, smoke: smokeNow }); // smoke: 2026-11-20 (R937)
     // Roaches (R3, 2026-11-17): hide in room corners, bolt when they see you; never counted by the Director (R613)
     GoreBurst.update(dt); // 2026-11-28: the Mangler's blood burst
+    BleedFx.update(dt); // 2026-11-28: Bleeds, the Pirates' squirts
     Roaches.update(dt, { player: player, los: losClear, fires: Weapons.fireZones(), lamps: Look.lamps(), passable: Doors.passable, inView: inViewRange, solids: solids }); // + solids: the props it climbs (2026-11-20)
     // Larvae (V3, 2026-11-22): crawl and glide, crushed underfoot with a crunch (R1209, R1210), respawn out of sight (R1216)
     Larvae.update(dt, { player: player, los: losClear, eye: { x: player.x, y: Player.eyeHeight(player), z: player.z }, feet: larvaFeet, onCrunch: larvaCrunch });
@@ -3314,7 +3421,7 @@
     Power.update(dt); // the fusebox lever swing and its 5 s delay
     Look.battery(dt, Moths.drain()); // Feedback Round 01: flashlight battery (R325, R326); Moth M3: x1 + 0.3 per Moth swarming you (R538)
     // Sound pass 1: listener, lamp hum [R287, R292], low-health heartbeat [R288, R293]
-    Sfx.listen(player.x, player.z, player.yaw); Sfx.lamps(Look.lamps(), Power.on(myFloor())); Sfx.health(player.hp);
+    Sfx.listen(player.x, player.z, player.yaw + (player.headYaw || 0)); Sfx.lamps(Look.lamps(), Power.on(myFloor())); Sfx.health(player.hp);
     // Hazards (brief v0.52): chains rattle, sensors sound the alarm, live cables hurt the player and Astropods on the floor
     Glass.update(dt);
     Hazards.update(dt, {
@@ -3356,18 +3463,7 @@
     }
     if (invOpen) InvUI.frame(player.using);
 
-    // Aim zoom
-    // 2026-11-21: a Longsight does not zoom the whole view: Look draws a zoomed circle (scopePass); the view itself stays at the normal aim field of view
-    var aimOn = a.aim && !meleeHeld && !Weapons.boltBusy(), fov = aimOn ? baseFov() * CONFIG.aim.aimFov / CONFIG.aim.fov : baseFov(); // 2026-11-25: the FIELD OF VIEW setting; the aimed view keeps its share
-    // 2026-11-21 (Laurent): the Apex Sight magnifies the whole view a little while aimed (mods.aimZoom); the gun is drawn at the unzoomed field of view (gunFov)
-    var gfov = fov; if (aimOn && Weapons.aimZoom() > 1) fov = AttachRules.zoomFov(fov, Weapons.aimZoom());
-    if (gunFov === null) gunFov = camera.fov;
-    if (Math.abs(gunFov - gfov) > 0.05) gunFov += (gfov - gunFov) * Math.min(1, dt * Weapons.aimBlend());
-    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * Weapons.aimBlend()); camera.updateProjectionMatrix(); }
-    var wv = Weapons.view(), af = wv && wv.userData.aimFrac || 0, scopeShow = aimOn && Weapons.zoom() > 1 && state === 'playing';
-    Look.setScope(scopeShow ? Math.max(0, Math.min(1, (af - CONFIG.attachments.redDot.showFrom) / (1 - CONFIG.attachments.redDot.showFrom))) : 0, Weapons.zoom());
-    Look.setWeaponFov(CONFIG.attachments.zoom.weaponKeepsFov && Math.abs(gunFov - camera.fov) > 0.05 ? gunFov : null);
-    Look.setOutline(Weapons.outlineOn() && state === 'playing');
+    aimView(dt, a, meleeHeld); // Aim zoom
 
     // Round 53 (R205): a keycard swipe unlocking a door takes keyTime; walking out of reach or putting the key away cancels it
     if (run.keyDoor) {
@@ -3385,7 +3481,7 @@
 
     // F4 (R109; R1253 2026-11-22: the map's Elevator Key) swiped at an elevator button unlocks the elevator for the run (the same keyTime swipe as a door)
     if (run.keyElev) {
-      var ke = Elevator.target(player.x, player.z, player.yaw);
+      var ke = Elevator.target(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player));
       if (!elevKey() || invOpen || !ke || ke.el !== run.keyElev || (run.keyShown && (held || !Weapons.holstered()))) keyStop();
       else if ((run.keyT += dt) >= CONFIG.doors.keyTime) {
         var kel = elevKey(); Elevator.unlock(ke.el); keyStop();
@@ -3408,7 +3504,7 @@
     var fb = invOpen ? null : Power.target(player.x, player.z, player.yaw);
     if (fb && ((fl && fl.looking) || (ct && ct.dist < fb.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < fb.dist))) fb = null;
     // F4: an elevator call button or floor panel, when it is the nearest thing in front of you
-    var et = invOpen ? null : Elevator.target(player.x, player.z, player.yaw);
+    var et = invOpen ? null : Elevator.target(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player));
     if (et && ((fl && fl.looking) || (ct && ct.dist < et.dist) || (fb && fb.dist < et.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < et.dist))) et = null;
     if (!et && run.keyElev) keyStop();
     if (et) {
@@ -3644,7 +3740,7 @@
 
     var wi = Weapons.hudInfo();
     syncArmour(); // the worn armour's item keeps its health (shown in the inventory)
-    UI.hud({ airlockSoon: run.time >= (CONFIG.extract.windowMinutes - CONFIG.extract.warnMinutes) * 60, time: run.time, extractLeft: Math.max(0, CONFIG.extract.windowMinutes * 60 - run.time), /* 2026-11-22: the watch's time left */ hp: player.hp, noise: player.noise, gait: player.gait, gaitT: player.gaitT, prompt: prompt, hold: hold, place: sp ? sp.label : '',
+    UI.hud({ bleed: player.bleed ? player.bleed.stacks : 0, bleedImmune: player.bleed ? player.bleed.immuneT : 0, /* 2026-11-28 Bleeds */ airlockSoon: run.time >= (CONFIG.extract.windowMinutes - CONFIG.extract.warnMinutes) * 60, time: run.time, extractLeft: Math.max(0, CONFIG.extract.windowMinutes * 60 - run.time), /* 2026-11-22: the watch's time left */ hp: player.hp, noise: player.noise, gait: player.gait, gaitT: player.gaitT, prompt: prompt, hold: hold, place: sp ? sp.label : '',
       weapon: wi.name, mag: wi.mag, magSize: wi.magSize, reserve: wi.reserve, unit: wi.unit, slots: wi.slots,
       charge: wi.charge, reload: wi.reload, hurt: Math.min(1, hurtFlash + biteFlash), hurtFire: fireFlash, hurtShock: shockFlash, god: god, melee: wi.melee, attack: wi.attack, gauge: wi.gauge,
       extra: player.extra, armour: player.armourHp, shield: player.shieldT, slowResist: player.slowResistT || 0, regen: player.regenEvery > 0, healing: player.heals.length > 0,
@@ -3661,7 +3757,33 @@
     if (part === 'head') { if (playerHeadLevel(from) > 0) Sfx.helmetHit(1, true); else Sfx.fleshHead(1); } // 2026-11-21 (Laurent): a round on your helmet clanks (heard from inside it); on a bare head (or the bare part of it), the flesh headshot. God mode too
     if (god || dmg <= 0) return;
     blame(from && from.type ? 'pirate:' + (from.type === 'raider' && from.leader ? 'raiderLeader' : from.type) : 'pirate');
+    var hp0 = player.hp, pwd = from && from.wd;
+    if (how === 'melee') bleedHit(hp0, dmg, null, 'pirateMelee', from, 'melee'); // 2026-11-28 Bleeds: a blow 1 in 4 (rolled after the damage below)
     if (HealthRules.damage(player, dmg, false, part === 'head' && CONFIG.armour.headshotsIgnore) > 0) { run.damageTaken += dmg; var hwd = how === 'melee' ? null : from && from.wd, tinted = tintOf(hwd) !== 'hit'; hitTint(hwd, 0.5 + (tinted ? CONFIG.player.biteHit.flash : 0)); biteHit(from, tinted); Sfx.hitBody('gun'); } // TODO sound: a player-hit-by-bullet cue // tinted: the hit flash's share goes to its colour, so it is as strong as the red
+    if (how === 'melee') bleedRoll(hp0); else if (!(pwd && pwd.fireMode === 'stream')) { bleedHit(hp0, dmg, pwd, 'pirate', from, 'gun'); bleedRoll(hp0); } // a flame stream is a drain: never (R1924)
+  }
+  // ---- 2026-11-28 (Laurent): Bleeds (CONFIG.bleed, rules/bleed.js). An enemy hit that took health (R1925: not one the armour layer
+  // soaked whole) rolls its chance; bleedHit notes the hit before the damage, bleedRoll rolls once health is known to have dropped.
+  var bleedNext = null;
+  function bleedHit(hp0, dmg, src, source, by, how) {
+    if (god || !player.bleed || !CONFIG.bleed.on) { bleedNext = null; return; }
+    bleedNext = { ch: BleedRules.chance(CONFIG.bleed, src, source), key: by || source, how: how, by: by };
+  }
+  function bleedRoll(hp0) {
+    var n = bleedNext; bleedNext = null;
+    if (!n || god || !player.bleed || !(player.hp < hp0 - 1e-6)) return false;
+    var got = BleedRules.roll(player.bleed, CONFIG.bleed, n.ch, Math.random, n.key, run.time, n.by || null);
+    if (got) run.bleedStacks = (run.bleedStacks || 0) + 1;
+    return got;
+  }
+  // The ticks: 1 HP a stack every 3 s, straight off health (armour skipped [CLAUDE]); no hurt slow unless CONFIG.bleed.hurtSlow
+  function bleedStep(dt) {
+    var b = player.bleed; if (!b || state !== 'playing') return;
+    var loss = BleedRules.step(b, CONFIG.bleed, dt);
+    if (!(loss > 0) || god || player.hp <= 0) return;
+    var hh = player.hurtHit; blame('bleed');
+    if (HealthRules.damage(player, loss, false, true) > 0) { run.damageTaken += loss; run.bledHp = (run.bledHp || 0) + loss; hurtFlash = Math.min(1, hurtFlash + CONFIG.bleed.flash); }
+    if (!CONFIG.bleed.hurtSlow) player.hurtHit = hh;
   }
 
   // 2026-11-16 (Laurent): a bite's damage (size, Penetration vs Armour; rules/podsize.js biteDamage) is split into chunks
@@ -3753,7 +3875,9 @@
     biteChunks = biteChunks.filter(function (c) { return c.t > 0; });
     due.forEach(function (c) {
       if (god || c.pod.hp <= 0 || state !== 'playing') return; // a bite from an Astropod killed mid-bite doesn't land
-      blame(c.pod.mangler ? 'mangler' : 'astropod'); if (HealthRules.damage(player, c.dmg, true) > 0) { run.damageTaken += c.dmg; hurtFlash = Math.min(1, hurtFlash + CONFIG.astropods.biteChunks.flash); }
+      blame(c.pod.mangler ? 'mangler' : 'astropod'); var bh0 = player.hp; bleedHit(bh0, c.dmg, null, c.pod.mangler ? 'mangler' : 'astropod', c.pod, 'bite');
+      if (HealthRules.damage(player, c.dmg, true) > 0) { run.damageTaken += c.dmg; hurtFlash = Math.min(1, hurtFlash + CONFIG.astropods.biteChunks.flash); }
+      bleedRoll(bh0); // 2026-11-28 Bleeds: each bite chunk that took health
     });
   }
   // Feedback Round 01 #5 (R324): each bite jolts the camera away from the Astropod and flashes the screen red.
@@ -4048,14 +4172,14 @@
     var gk = state === 'playing' ? Weapons.viewShake() : { pitch: 0, yaw: 0, roll: 0, push: 0 }; // R371: the screen kick of each shot
     var bx = Math.sin(player.yaw) * gk.push, bz = Math.cos(player.yaw) * gk.push;            // shoved back along the view
     var ck = state === 'playing' || state === 'walk' ? Smoking.shake() : { pitch: 0, roll: 0 };                    // R427: the cough shakes the screen
-    if (state === 'playing' || state === 'walk') { var cok = Cola.shake(); ck = { pitch: ck.pitch + cok.pitch, roll: ck.roll + cok.roll }; } // 2026-11-21: the head tips back to drink
+    if (state === 'playing' || state === 'walk') { var cok = Cola.shake(), fok = Food.shake(); ck = { pitch: ck.pitch + cok.pitch + fok.pitch, roll: ck.roll + cok.roll + fok.roll }; } // 2026-11-21: the head tips back to drink
     var ep = eyePos(), lr = -(player.lean || 0) * CONFIG.player.lean.roll; // 2026-11-18: lean slides the eye and rolls the view
     camera.position.set(ep.x + bo.x + bx, ep.y - sink * 1.2, ep.z + bo.z + bz);
     underwaterView(ep); // 2026-11-27 Whipfins (R1696)
     var swv = player.swimView || { pitch: 0, roll: 0 }; // 2026-11-27: the stroke rocks the view
     var wv = player.whipView; if (wv) { swv = { pitch: swv.pitch + wv.pitch, roll: swv.roll + wv.roll }; camera.position.y += wv.y; } // 2026-11-27: the Whipfin's grab
     var chv = climbHead(); swv = { pitch: swv.pitch + chv.pitch, roll: swv.roll + chv.roll }; // 2026-11-28: the pull-up tips and rolls the view
-    camera.rotation.set(player.pitch + bo.pitch + gk.pitch + ck.pitch + swv.pitch, player.yaw + bo.yaw + gk.yaw, sink * 0.6 + bo.roll + gk.roll + ck.roll + lr + swv.roll);
+    camera.rotation.set(player.pitch + bo.pitch + gk.pitch + ck.pitch + swv.pitch, player.yaw + (player.headYaw || 0) + bo.yaw + gk.yaw, sink * 0.6 + bo.roll + gk.roll + ck.roll + lr + swv.roll);
     shaftView(); // F3: in the pit under a hole the camera is on the lower floor; near a shaft the other floor is drawn through it
     // 2026-11-18: draw only as far as the fog reaches (CONFIG.look.viewPastFog); nothing past it can be seen
     var far = scene.fog ? scene.fog.far + ((CONFIG.look && CONFIG.look.viewPastFog) || 3) : 120;
@@ -4153,6 +4277,14 @@
   // Hooks for automated checks (and handy in the browser console)
   if (/[?&]flaretest/.test(location.search)) { var flareTestT = setInterval(function () { if (state === 'playing' && window.DTO) { clearInterval(flareTestT); window.DTO.flareTest(); } }, 500); } // 2026-11-22: ?flaretest sets the flare test up when the run starts
   window.DTO = {
+    // 2026-11-28 Bleeds: info(), add(n) stacks on you, pirates(n) stacks on every living Pirate, fx() the squirt counts
+    bleed: {
+      info: function () { var b = player.bleed || {}; return { stacks: b.stacks, tickT: +(b.tickT || 0).toFixed(2), decayT: +(b.decayT || 0).toFixed(1), immuneT: +(b.immuneT || 0).toFixed(1), hp: +player.hp.toFixed(2), rolled: run.bleedStacks || 0, bled: run.bledHp || 0, patched: run.bleedPatched || 0, kills: Object.assign({}, run.killsBy) }; },
+      add: function (n) { if (player.bleed) BleedRules.add(player.bleed, CONFIG.bleed, n == null ? 1 : n); return this.info(); },
+      pirates: function (n) { var out = []; Pirates.targets().forEach(function (t) { var p = t.pirate; if (p && p.bleed && p.hp > 0) { BleedRules.add(p.bleed, CONFIG.bleed, n == null ? 1 : n, player); out.push({ id: p.id, stacks: p.bleed.stacks, hp: +p.hp.toFixed(1) }); } }); return out; },
+      pirateInfo: function () { return Pirates.targets().map(function (t) { var p = t.pirate; return p && p.bleed ? { id: p.id, type: p.type, stacks: p.bleed.stacks, hp: +p.hp.toFixed(1) } : null; }).filter(Boolean); },
+      fx: function () { return BleedFx.stats(); }
+    },
     // 2026-11-28 the Shooting Range: info(), force(true | false | null) (open it or shut it on this page, null = the save decides; re-enters the ship)
     range: { info: function () { var r = HubWalk.range && HubWalk.range(); return r ? { open: r.open, inside: rangeIn, holes: r.holes, holstered: Weapons.holstered(), low: Weapons.lowReady(), mags: Weapons.slotsInfo().map(function (o) { return o.id + ':' + o.mag; }).join(), door: Doors.byId(r.door.id) && Doors.byId(r.door.id).state.state } : null; },
       force: function (on) { HubWalk.rangeForce(on); if (state === 'walk') startWalk(true); return this.info(); } },
@@ -4199,6 +4331,13 @@
       heals: function () { return player.heals.map(function (h) { return { perSec: h.perSec, left: h.left }; }); },
       boost: function () { return Stamina.boostLeft(); }
     },
+    // 2026-11-28 Food: give(id, n) into the grid, hold(id) one in hand, state() of the food in hand, thrown() bottles and tubes
+    food: {
+      give: function (id, n) { var ok = true; for (var k = 0; k < (n || 1); k++) ok = InvRules.autoAdd(inv, LootRules.pickItem(CONFIG.loot, 'valuable:' + (id || 'waterBottle')), CONFIG.loot.stackLimit) && ok; return ok; },
+      hold: function (id) { var it = inv.items.filter(function (x) { return x.kind === 'loot' && x.item === (id || 'waterBottle'); })[0]; return it ? holdItem(it, 'inv') : false; },
+      state: function () { var s = Food.state(); return s ? { state: s.state, t: s.t, popped: s.popped, drunk: s.drunk, kind: s.kind, style: s.style } : null; },
+      thrown: function () { return Food.thrown().map(function (c) { return { x: c.g.position.x, y: c.g.position.y, z: c.g.position.z, rest: c.rest }; }); }
+    },
     lightstick: { // 2026-11-22 test hooks: give(n) sticks, list() placed, count() carried, busy(), debugPlace(n) a row of n at your feet
       give: function (n) { var it = LootRules.pickItem(CONFIG.loot, 'upgrade:lightstick'); it.count = n || 20; return InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit); },
       count: function () { return InvRules.allItems(inv).filter(function (o) { return o.item === 'lightstick'; }).reduce(function (s, o) { return s + (o.count || 0); }, 0); },
@@ -4220,6 +4359,9 @@
     },
     // Round 32 look: lamp list (on, faulty, level), summary, flashlight, grain
     lights: function () { return Look.lamps(); }, lookInfo: function () { return Look.info(); },
+    // 2026-11-28 shot-out lamps: shootLamp(o, d, dist) runs a round's path (as passRay), breakLamp(id) breaks one, lightAt(x, z) = what a Pirate sees there
+    shootLamp: function (o, d, dist) { return lampShot(o, d, dist); }, breakLamp: function (id) { return Look.breakLamp(id); },
+    lightAt: function (x, z) { return Pirates.lightAt ? Pirates.lightAt(x, z) : null; },
     flashlight: function (v) { if (v !== undefined) Look.setFlash(v); return Look.flashOn(); },
     grain: function (v) { Look.setGrain(v); },
     startRun: startRun, toMenu: toMenu,
@@ -4238,7 +4380,7 @@
     doors: function () { return Doors.all().map(function (d) { return { id: d.def.id, state: d.state.state, t: +d.state.t.toFixed(3), locked: d.state.locked, cut: d.state.cut, type: d.state.type, level: d.state.level, keyed: d.state.keyed }; }); },
     giveStashKey: function () { var it = LootRules.stashKeyItem(CONFIG.loot); return InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit) ? it.uid : 0; }, // container types step 2 test hook
     giveWallet: function () { var it = LootRules.pickItem(CONFIG.loot, 'storage:keyWallet'); return InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit) ? it.uid : 0; }, // 2026-11-22 keycards M3 test hook
-    givePick: function (key, count) { var it = LootRules.pickItem(CONFIG.loot, key); if (!it) return 0; if (count) it.count = count; var ok = InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit); if (invOpen) InvUI.render(); return ok ? it.uid : 0; }, // 2026-11-26 test hook: any item by loot key ('storage:craftsman')
+    givePick: function (key, count) { var it = LootRules.pickItem(CONFIG.loot, key, null, Math.random, CONFIG.meds); if (!it) return 0; /* 2026-11-28: + CONFIG.meds, so 'med:<rarity>:<kind>' works */ if (count) it.count = count; var ok = InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit); if (invOpen) InvUI.render(); return ok ? it.uid : 0; }, // 2026-11-26 test hook: any item by loot key ('storage:craftsman')
     walletPut: function (wuid, kuid) { var w = inv.items.filter(function (o) { return o.uid === wuid; })[0], k = inv.items.filter(function (o) { return o.uid === kuid; })[0]; if (!w || !k || !InvRules.canHold(w, k)) return false; inv.items.splice(inv.items.indexOf(k), 1); return InvRules.autoAdd(w.inner, k, CONFIG.loot.stackLimit); }, // test hook: move a grid item into the wallet by the rules
     giveKey: function (name) { var it = LootRules.namedKeyItem(CONFIG.loot, name); return it && InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit) ? { uid: it.uid, map: it.map, keyHex: it.keyHex } : null; }, // 2026-11-22 keycards test hook: a named key made on this map
     keyProgress: function () { return { door: run.keyDoor, t: +run.keyT.toFixed(2) }; },
@@ -4496,8 +4638,8 @@
     elevators: function () { return Elevator.state(); }, // F4
     toElevator: function (where, fl) { var ok = toElevator(where, fl); render(); return ok ? myFloor() : null; },
     elevUnlock: function () { Elevator.unlock(); return true; },
-    elevTarget: function () { var t = Elevator.target(player.x, player.z, player.yaw); return t ? { kind: t.kind, floor: t.stop.floor, dist: +t.dist.toFixed(2), info: Elevator.describe(t) } : null; },
-    elevPress: function () { var t = Elevator.target(player.x, player.z, player.yaw); return t ? Elevator.press(t) : null; },
+    elevTarget: function () { var t = Elevator.target(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player)); return t ? { kind: t.kind, floor: t.stop.floor, dist: +t.dist.toFixed(2), info: Elevator.describe(t) } : null; },
+    elevPress: function () { var t = Elevator.target(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player)); return t ? Elevator.press(t) : null; },
     dropFrom: function (h) { player.y += h; player.onGround = false; player.vy = 0; player.airBase = player.fallTop = player.y; return player.y; },
     spawnCentipede: function (dist) { var c = Centipedes.spawnInFront(player, dist); return c ? c.id : null; },
     spawnCentipedeZone: function () { var c = Centipedes.spawnAt(null, player); return c ? c.id : null; },

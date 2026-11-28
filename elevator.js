@@ -28,13 +28,17 @@ var Elevator = (function () {
     var g = place(new THREE.Group(), at), plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.26, 0.03), plateMat); plate.position.z = 0.015; g.add(plate);
     return { group: g, light: lamp(g, 0, 0.02), last: -1 };
   }
-  // One button per stop, lowest at the bottom
+  // One button per stop, lowest at the bottom. btnY: button i's height on the panel (m, from the panel's middle)
+  // 2026-11-28: buttons 0.16 m apart (were 0.1) so each one is easy to aim at [CLAUDE]
+  var BTN_GAP = 0.16;
+  function panelH(n) { return 0.06 + BTN_GAP * n; }
+  function btnY(n, i) { return -panelH(n) / 2 + 0.03 + BTN_GAP * (i + 0.5); }
   function floorPanel(at, stops) {
     mats();
-    var g = place(new THREE.Group(), at), h = 0.12 + 0.1 * stops.length, plate = new THREE.Mesh(new THREE.BoxGeometry(0.18, h, 0.03), plateMat);
+    var g = place(new THREE.Group(), at), h = panelH(stops.length), plate = new THREE.Mesh(new THREE.BoxGeometry(0.18, h, 0.03), plateMat);
     plate.position.z = 0.015; g.add(plate);
     var lights = {};
-    stops.forEach(function (f, i) { lights[f] = { mat: lamp(g, 0, -h / 2 + 0.11 + i * 0.1), last: -1 }; });
+    stops.forEach(function (f, i) { lights[f] = { mat: lamp(g, 0, btnY(stops.length, i)), last: -1 }; });
     return { group: g, lights: lights };
   }
   // The floor sign over each door: one canvas per elevator (the floor the car is at, an arrow while it rides)
@@ -132,7 +136,10 @@ var Elevator = (function () {
   // ---- The player ----
   // The button in front of the player within reach: { el, stop (S), kind: 'call' | 'panel', dist } or null. The panel can
   // only be used from inside the car, the call button only from outside it.
-  function target(px, pz, yaw) {
+  // 2026-11-28 (Laurent: Floor 1 hard to press from Floor 2, Floor 2 from Floors 1 and 3): on the panel you aim at one floor's
+  // button (pitch, eyeY: the look ray's height where it meets the panel picks the nearest button); target.to is that floor.
+  // Without pitch (old callers) the panel keeps the old next-stop press.
+  function target(px, pz, yaw, pitch, eyeY) {
     var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, R = CONFIG.player.interactRange;
     list.forEach(function (el) {
       el.def.stops.forEach(function (S) {
@@ -143,15 +150,28 @@ var Elevator = (function () {
           if (dist > R) return;
           var dot = dist > 1e-3 ? (dx * fx + dz * fz) / dist : 1;
           if (dot < 0.55 && dist > 0.9) return;
-          if (!best || dist < best.dist) best = { el: el, stop: S, kind: c[0], dist: dist };
+          if (!best || dist < best.dist) best = { el: el, stop: S, kind: c[0], dist: dist, at: c[1] };
         });
       });
     });
+    if (best && best.kind === 'panel' && pitch != null && eyeY != null) best.to = aimedFloor(best, px, pz, yaw, pitch, eyeY);
+    if (best) delete best.at;
     return best;
+  }
+  // The floor whose panel button the look ray passes nearest (the ray meets the panel's wall plane; looking along the wall:
+  // the height at the panel's distance)
+  function aimedFloor(t, px, pz, yaw, pitch, eyeY) {
+    var at = t.at, cp = Math.cos(pitch), dx = -Math.sin(yaw) * cp, dz = -Math.cos(yaw) * cp, dy = Math.sin(pitch);
+    var toN = (at.x - px) * at.nx + (at.z - pz) * at.nz, dN = dx * at.nx + dz * at.nz, s;
+    if (dN < -0.05 && toN < 0) s = toN / dN; // facing the wall the panel is on
+    else s = t.dist / Math.max(0.05, cp);
+    var y = eyeY + dy * s - at.y, floors = t.el.st.stops, n = floors.length, pick = floors[0], bestD = Infinity;
+    floors.forEach(function (f, i) { var d = Math.abs(btnY(n, i) - y); if (d < bestD) { bestD = d; pick = f; } });
+    return pick;
   }
   // Where pressing that button sends the car: the button's own floor (call), else the next stop from here (panel; with two
   // stops, the other floor)
-  function destOf(t) { return t.kind === 'call' ? t.stop.floor : ElevatorRules.nextStop(t.el.st, t.stop.floor); }
+  function destOf(t) { return t.kind === 'call' ? t.stop.floor : t.to != null ? t.to : ElevatorRules.nextStop(t.el.st, t.stop.floor); }
   // Press it. Returns ElevatorRules.request's answer ('open', 'coming', 'queued', 'dead', 'locked', 'bad').
   // A press from the car's panel while it already stands there with its doors open sends it to the next stop.
   function press(t) {
@@ -177,6 +197,7 @@ var Elevator = (function () {
     }
     if (st.phase === 'closing' || st.phase === 'riding') return { text: 'Going to Floor ' + st.to + '...', can: false };
     if (st.at !== f) return { text: 'Elevator', can: false };
+    if (to === f) { var dh = door(t.stop); return dh && dh.state.state === 'closed' ? { text: 'Floor ' + f + ': open the doors', can: true } : { text: 'Floor ' + f + ' (here)', can: false }; }
     return { text: 'Go to Floor ' + to, can: true };
   }
   function unlock(el) { (el ? [el] : list).forEach(function (e) { e.st.unlocked = true; }); }

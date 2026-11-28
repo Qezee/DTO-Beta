@@ -1,7 +1,8 @@
 // Player health extras from meds (no graphics). A5 table 7 and R32.
 // p: an object with hp. reset() adds: extra (HP above max), extraT, heals (over-time heals), shieldT, regen.
 var HealthRules = (function () {
-  function reset(p) { p.armourHp = 0; p.armourMax = 0; p.slowT = 0; p.hurtHit = false; p.extra = 0; p.extraT = 0; p.heals = []; p.shieldT = 0; p.regenEvery = 0; p.regenT = 0; p.slowResistT = 0; p.slowCut = 0; }
+  function reset(p) { p.armourHp = 0; p.armourMax = 0; p.slowT = 0; p.hurtHit = false; p.extra = 0; p.extraT = 0; p.heals = []; p.shieldT = 0; p.regenEvery = 0; p.regenT = 0; p.slowResistT = 0; p.slowCut = 0;
+    p.bleed = typeof BleedRules !== 'undefined' ? BleedRules.create() : null; } // 2026-11-28: Bleeds end with the raid, like health
 
   function healNow(p, n, max) { p.hp = Math.min(max, p.hp + n); }
 

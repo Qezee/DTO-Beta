@@ -22,9 +22,9 @@ var ItemModels = (function () {
       B: { name: 'B. Field log', note: 'Captain\'s Journal only (2026-11-27): a black rubber field log, a flap from the back snapped shut on the front, an orange spine label. Other quest items look the same in every option.' },
       C: { name: 'C. Datalog slate', note: 'Captain\'s Journal only (2026-11-27): a closed slate polymer folio on a steel hinge, a steel clasp, a thin cyan status light. Other quest items look the same in every option.' } }, // quest items: one look each, but the Captain's Journal has three to pick from
     med: {
-      A: { name: 'A. Injector and bottle', note: 'Instant: an auto-injector pen with a rarity-colour cap (bigger ones get grip rings and a clip). Over time: a pill bottle with a cross label (bigger ones get a dosing cup on the cap).' },
-      B: { name: 'B. Spray and dressing', note: 'Instant: a spray can of wound foam with a rarity-colour nozzle (bigger ones get a side grip). Over time: a flat dressing pouch with a snap (bigger ones carry two bandage rolls strapped on top).' },
-      C: { name: 'C. Pistol injector and drip', note: 'Instant: a pistol-grip injector with a glass vial of rarity-colour fluid (bigger ones take two vials). Over time: a drip bag with a coiled tube (bigger ones sit in a hard frame).' },
+      A: { name: 'A. Injector and bottle', note: 'Instant: an auto-injector pen with a rarity-colour cap (bigger ones get grip rings and a clip). Over time: a pill bottle with a cross label (bigger ones get a dosing cup on the cap). Bleed meds (2026-11-28), Field issue: Bandages two taped gauze rolls; Tourniquet a black strap loop, windlass rod with rarity caps, clip and time tab; Hemoband an olive elastic roll with its pad and pressure bar; Coagulant a slate LysCo pen with a dark red window.' },
+      B: { name: 'B. Spray and dressing', note: 'Instant: a spray can of wound foam with a rarity-colour nozzle (bigger ones get a side grip). Over time: a flat dressing pouch with a snap (bigger ones carry two bandage rolls strapped on top). Bleed meds (2026-11-28), Sealed packs: Bandages a vacuum-packed gauze brick in clear film; Tourniquet a black rubber sleeve with the strap and rod showing; Hemoband an olive vacuum pack with a cross label; Coagulant a slate case with a glass ampoule and an orange latch.' },
+      C: { name: 'C. Pistol injector and drip', note: 'Instant: a pistol-grip injector with a glass vial of rarity-colour fluid (bigger ones take two vials). Over time: a drip bag with a coiled tube (bigger ones sit in a hard frame). Bleed meds (2026-11-28), Salvage tech: Bandages a rusty gauze dispenser can; Tourniquet a rubber hose coil with a steel cam buckle and a rarity pull ring; Hemoband a hinged cuff with a dark gel pad and a rarity dial; Coagulant a plunger applicator with clot pellets.' },
       D: { name: "D. Big dressing: strapped rolls", note: "Your picks (injector, dressing) with Rare, Epic and Prime dressings as the flat pouch with two slim bandage rolls held across its left half by two straps in the rarity colour; the cross stays in view on the right." },
       E: { name: "E. Big dressing: trauma pouch", note: "Your picks with Rare, Epic and Prime dressings as a deeper pouch: webbing bands, a front pocket, a zip with a rarity-colour pull, a carry loop and a big cross on top." },
       F: { name: "F. Big dressing: open kit", note: "Your picks with Rare, Epic and Prime dressings as a soft case lying open: two bandage rolls under a rarity-colour elastic and a dressing packet inside, the lid flat behind with its cross." }
@@ -1309,7 +1309,7 @@ var ItemModels = (function () {
     } else if (it === 'waterBottle') { // olive canteen lying down, black cap on a strap
       b.add('root', 'paint', 'od', K.cyl(0.042, 0.2, 10), [0, 0.042, 0], X);
       b.add('root', 'paint', 'od', K.cyl(0.042, 0.03, 10, 0.016), [0.115, 0.042, 0], [0, -PI / 2, 0]);
-      b.add('root', 'polymer', 'black', K.cyl(0.018, 0.02, 8), [0.14, 0.042, 0], X);
+      b.pivot('cap', 'root', [0.14, 0.042, 0]); b.add('cap', 'polymer', 'black', K.cyl(0.018, 0.02, 8), [0, 0, 0], X); // 2026-11-28: the cap on its own pivot (food.js twists it off)
       b.add('root', 'cloth', 'black', K.box(0.15, 0.002, 0.012), [0.06, 0.0855, 0], null, { noWear: true });
       stencil(L, 'WATER', 0.016, [-0.03, 0.042, 0.0424]);
     } else if (it === 'ledPicture') { // rugged olive frame standing on its foot, the picture lit
@@ -1344,7 +1344,7 @@ var ItemModels = (function () {
     } else if (it === 'waterBottle') { // dented steel bottle, tape on it, a steel cap
       b.add('root', 'steel', 'steel', K.cyl(0.036, 0.2, 9), [0, 0.036, 0], [0, PI / 2, 0.15]);
       b.add('root', 'steel', 'steel', K.cyl(0.036, 0.03, 9, 0.015), [0.115, 0.036, 0], [0, -PI / 2, 0]);
-      b.add('root', 'steel', 'black', K.cyl(0.016, 0.022, 8), [0.14, 0.036, 0], X);
+      b.pivot('cap', 'root', [0.14, 0.036, 0]); b.add('cap', 'steel', 'black', K.cyl(0.016, 0.022, 8), [0, 0, 0], X); // 2026-11-28: the cap on its own pivot (food.js twists it off)
       b.add('root', 'cloth', 'shivTape', K.cyl(0.0375, 0.03, 9), [-0.04, 0.036, 0], X, { noWear: true });
     } else if (it === 'ledPicture') { // frame lying face up, glass cracked, the picture dim
       b.add('root', 'rusty', 'scrap', K.box(0.15, 0.014, 0.12, 0.003), [0, 0.007, 0]);
@@ -1380,7 +1380,7 @@ var ItemModels = (function () {
       b.add('root', 'glass', 'sciWhite', K.cyl(0.035, 0.2, 10), [0, 0.035, 0], X);
       b.add('root', 'plastic', 'water', K.cyl(0.031, 0.17, 10), [-0.012, 0.031, 0], X);
       b.add('root', 'glass', 'sciWhite', K.cyl(0.035, 0.025, 10, 0.014), [0.112, 0.035, 0], [0, -PI / 2, 0]);
-      b.add('root', 'plastic', 'lysSafety', K.cyl(0.016, 0.02, 8), [0.135, 0.035, 0], X);
+      b.pivot('cap', 'root', [0.135, 0.035, 0]); b.add('cap', 'plastic', 'lysSafety', K.cyl(0.016, 0.02, 8), [0, 0, 0], X); // 2026-11-28: the cap on its own pivot
       b.add('root', 'plastic', 'lysBody', K.cyl(0.0355, 0.06, 10), [-0.04, 0.035, 0], X);
       LysKit.mark(b, 'root', 'up', 0.0712, 0, 0, 0.009, PI / 2);
     } else if (it === 'ledPicture') { // slate LysCo frame on a stand, the picture lit
@@ -1904,6 +1904,31 @@ var ItemModels = (function () {
       b.add('root', lys ? 'paint' : 'polymer', lys ? 'lysSafety' : 'black', K.box(0.016, 0.012, 0.11), [-(W6 / 2 + 0.01), H6 * 0.5, 0]); // the folded handle, on the left side
       brandFront(-W6 * 0.02, H6 * 0.45, D6 / 2, 0.16);
       tagRarity(b, sp, 0.05, [W6 * 0.36, H6 + 0.0095, D6 / 2 - 0.005]);
+    } else if (it === 'medCase') {
+      // 2026-11-28 [CLAUDE look, until Laurent gives one]: a hard medical case, two halves, a raised plus on the lid, a rubber
+      // seal line, two latches and a top handle
+      var W7 = 0.38, H7 = 0.14, D7 = 0.34;
+      b.add('root', 'paint', body, K.box(W7, H7 * 0.6, D7, 0.02), [0, H7 * 0.3, 0]);
+      b.add('lid', 'paint', body, K.box(W7, H7 * 0.4, D7, 0.02), [0, H7 * 0.8, 0]);
+      b.add('root', 'polymer', 'black', K.box(W7 + 0.004, 0.008, D7 + 0.004), [0, H7 * 0.6, 0]);              // the seal
+      b.add('lid', 'paint', 'stencil', K.box(0.11, 0.006, 0.032), [-W7 * 0.22, H7 + 0.003, 0.04], null, { noWear: true }); // the plus
+      b.add('lid', 'paint', 'stencil', K.box(0.032, 0.006, 0.11), [-W7 * 0.22, H7 + 0.003, 0.04], null, { noWear: true });
+      [-1, 1].forEach(function (sd) { lt(sd * W7 * 0.3, H7 * 0.6, D7 / 2); });
+      handle(W7 * 0.1, H7, -0.09, 0.12);
+      brandFront(0, H7 * 0.3, D7 / 2, 0.16);
+      tagRarity(b, sp, 0.05, [W7 * 0.36, H7 + 0.0025, D7 * 0.3]);
+    } else if (it === 'portableWardrobe') {
+      // 2026-11-28 [CLAUDE look, until Laurent gives one]: a long hard-shell gear trunk, ribbed lid, corner guards, three latches,
+      // side handles
+      var W8 = 0.48, H8 = 0.24, D8 = 0.72;
+      b.add('root', 'paint', body, K.box(W8, H8 * 0.7, D8, 0.015), [0, H8 * 0.35, 0]);
+      b.add('lid', 'paint', body, K.box(W8 + 0.008, H8 * 0.3, D8 + 0.008, 0.015), [0, H8 * 0.85, 0]);
+      [-0.22, 0, 0.22].forEach(function (z) { b.add('lid', 'paint', trimC, K.box(W8 - 0.06, 0.012, 0.024), [0, H8 + 0.006, z]); }); // lid ribs
+      [-1, 1].forEach(function (sx) { [-1, 1].forEach(function (sz) { b.add('root', 'paint', trimC, K.box(0.05, H8 + 0.006, 0.05), [sx * (W8 / 2 - 0.018), H8 / 2, sz * (D8 / 2 - 0.018)]); }); });
+      [-0.14, 0, 0.14].forEach(function (x) { lt(x, H8 * 0.7, D8 / 2); });                                    // latches on the front
+      [-1, 1].forEach(function (sd) { b.add('root', lys ? 'paint' : 'polymer', lys ? 'lysSafety' : 'black', K.box(0.02, 0.022, 0.14, 0.006), [sd * (W8 / 2 + 0.014), H8 * 0.6, 0]); }); // side handles
+      brandTop(-W8 * 0.12, H8, -0.11, 0.2);
+      tagRarity(b, sp, 0.08, [-W8 * 0.12, H8 + 0.003, 0.11]);
     }
   }
   // ---- 2026-11-17 Grenades (R446 to R454): three looks to pick from in the item viewer (Grenades tab). Every look tells the three
@@ -2264,7 +2289,7 @@ var ItemModels = (function () {
     b.add('root', 'plastic', col, K.box(0.016, 0.003, r * 2.2), [0.005 - len / 2 - 0.006, 0.004, 0]); // the crimped end
     if (k === 'B') b.add('root', 'plastic', col, K.cyl(0.009, r * 2.1, 8), [0.005 - len / 2 - 0.012, 0.009, 0]); // rolled up
     b.add('root', 'plastic', col, K.cyl(r * 0.55, 0.012, 10, r * 0.9), [0.005 + len / 2 + 0.005, r * 0.62, 0], [0, -PI / 2, 0]); // the shoulder
-    b.add('root', 'plastic', k === 'C' ? 'lysSafety' : 'black', K.cyl(0.0075, 0.012, 8), [0.005 + len / 2 + 0.016, r * 0.62, 0], X); // cap
+    b.pivot('cap', 'root', [0.005 + len / 2 + 0.016, r * 0.62, 0]); b.add('cap', 'plastic', k === 'C' ? 'lysSafety' : 'black', K.cyl(0.0075, 0.012, 8), [0, 0, 0], X); // cap (2026-11-28: on its own pivot, food.js twists it off)
     if (k !== 'C') ink(L, k, k === 'B' ? 'PASTE' : 'FOOD PASTE', 0.008, [0.005, r * 1.24 + 0.0006, 0], FLAT); // C: no words (Laurent 2026-11-25), only the LysCo mark
     if (k === 'C') lysMark(b, 'root', 0.007, [0.032, r * 1.24 + 0.0008, 0]);
   }
@@ -2452,7 +2477,7 @@ var ItemModels = (function () {
     light: ['scavLight', 'xls5Narrow', 'blueTint', 'xls5Wide', 'hdWorklite', 'dssSpot', 'darksights'],
     armour: ['armourCommon', 'armourUncommon', 'armourRare', 'armourEpic', 'armourPrime', 'scrapArmour', 'scorchedIron', 'pirateArmour1', 'pirateArmour2'],
     helmet: ['workerHelmet', 'securityHelmet', 'weldingMask', 'evaHelmet', 'militaryHelmet', 'raiderHelmet', 'marineHelmet', 'rogueHelmet'], // 2026-11-21 (models/helmets.js); marineHelmet 2026-11-22
-    storage: ['leatherPouch', 'metalCase', 'rookBag', 'weaponBox', 'largeCase', 'blackBag', 'keyWallet', 'giftBox', 'craftsman'], // craftsman 2026-11-26 // keyWallet 2026-11-22 (models/keycards.js)
+    storage: ['leatherPouch', 'metalCase', 'rookBag', 'weaponBox', 'largeCase', 'blackBag', 'keyWallet', 'giftBox', 'craftsman', 'medCase', 'portableWardrobe'], // medCase, portableWardrobe 2026-11-28 // craftsman 2026-11-26 // keyWallet 2026-11-22 (models/keycards.js)
     grenade: ['nailGrenade', 'flameGrenade', 'noiseGrenade'] }; // 2026-11-17 (three looks, R446 to R454) // Storage items // R415 // R370c flashlights
   function has(sp) { return !!(sp && sp.kind === 'loot' && MODELLED[sp.cat] && MODELLED[sp.cat].indexOf(sp.item) >= 0); }
   function group(sp) { return sp.kind === 'loot' ? (sp.cat === 'med' ? 'medical' : sp.cat) : sp.kind === 'ammo' && sp.variant ? 'ammoKind' : sp.kind; } // R401: special ammo kinds // Round 54: named loot items group by category
@@ -2501,6 +2526,168 @@ var ItemModels = (function () {
     b.add('root', 'steel', 'steel', K.cyl(r * 0.6, 0.01 * s, 10), [-len / 2 - 0.005 * s, y, 0], X);
     b.add('root', 'polymer', grey, K.box(0.03 * s, 0.002 * s, r * 0.9), [0.038 * s, y + r * 0.98, 0]); // a flat grey grip strip on top
   }
+  // 2026-11-28 Bleeds: the four Bleed meds, three looks [CLAUDE] for Laurent to pick (CONFIG.itemModels.pick.med.<kind>;
+  // options D to F show A). Motifs as the other meds: Bandages Common = Pirate (salvaged, rag and the red hand), Tourniquet
+  // Uncommon and Hemoband Rare = Military (olive, black, buff), Coagulant Epic = LysCo (slate, safety orange, the mark).
+  // The rarity colour shows on a cap, tab or band on each. All 1 x 1 cells, lying long side along x, front toward +z.
+  //   A. Field issue: two taped gauze rolls / a strap loop with its windlass and clip / an elastic roll with its pad and bar / a slate pen injector
+  //   B. Sealed packs: a vacuum-packed gauze brick / a rubber sleeve with the strap and rod showing / an olive vacuum pack / a slate case with a glass ampoule
+  //   C. Salvage tech: a rusty gauze dispenser can / a rubber hose with a cam buckle and a pull ring / a hinged cuff with a gel pad and a dial / a plunger applicator with clot pellets
+  var BLEED_MEDS = { bandage: 1, tourniquet: 1, hemoband: 1, coagulant: 1 };
+  var BLEED_COL = { gauze: 0xe2dccb, gauzeDark: 0xb9ae94, black: 0x1c1d1f, rubber: 0x2a2b2d, clot: 0x5e0b0b, gel: 0x4a2622, film: 0xcfd4d2 };
+  function BC() { return (IM().bleedBand) || 0x6a0c12; } // 2026-11-28 (Laurent): a deep red band on every Bleed med, so they read as Bleed meds
+  function torusGeo(R, r, rs, ts, arc) { var g = new THREE.TorusGeometry(R, r, rs, ts, arc).toNonIndexed(); g.userData.round = true; return g; }
+  function gauzeRoll(b, r, len, pos) { // a gauze roll along z, its ends a shade darker
+    b.add('root', 'cloth', BLEED_COL.gauze, K.cyl(r, len, 12), pos);
+    [-1, 1].forEach(function (k) { b.add('root', 'cloth', BLEED_COL.gauzeDark, K.cyl(r * 0.6, 0.002, 10), [pos[0], pos[1], pos[2] + k * len / 2], null, { noWear: true }); });
+  }
+  function loop(b, kind, col, a, c, h, t, y, n) { // a flat strap loop standing on edge: ellipse a (x) by c (z), h tall, t thick
+    var per = Math.PI * (3 * (a + c) - Math.sqrt((3 * a + c) * (a + 3 * c))), seg = per / n * 1.08;
+    for (var i = 0; i < n; i++) {
+      var q = i / n * PI * 2, dx = -a * Math.sin(q), dz = c * Math.cos(q);
+      b.add('root', kind, col, K.box(seg, h, t), [Math.cos(q) * a, y, Math.sin(q) * c], [0, Math.atan2(-dz, dx), 0]);
+    }
+  }
+  var BLEED_LOOKS = {
+    A: {
+      bandage: function (b, L, sp, rc) { // two gauze rolls, the small one unrolling, bound with grey tape, the red hand on top
+        var r = 0.024, r2 = 0.019;
+        gauzeRoll(b, r, 0.05, [-0.02, r, 0]);
+        gauzeRoll(b, r2, 0.046, [0.026, r2, -0.004]);
+        b.add('root', 'cloth', BLEED_COL.gauze, K.box(0.05, 0.0015, 0.044), [0.062, 0.001, 0.0], [0, 0.18, 0], { noWear: true });       // the loose tail
+        b.add('root', 'cloth', 'shivTape', K.cyl(r * 1.05, 0.014, 12), [-0.02, r, 0], null, { noWear: true });                         // tape round the big roll
+        b.add('root', 'cloth', 'shivRag', K.box(0.012, 0.002, 0.03), [0.026, r2 * 2 + 0.0005, -0.004], null, { noWear: true });          // a rag tie on the small one
+        b.add('root', 'plastic', rc, K.box(0.012, 0.004, 0.008, 0.001), [0.084, 0.002, 0.004]);                                      // the rarity clip on the tail
+        b.add('root', 'cloth', BC(), K.cyl(r2 * 1.06, 0.012, 12), [0.026, r2, -0.004], null, { noWear: true });                      // the Bleed band round the small roll
+      },
+      tourniquet: function (b, L, sp, rc) { // a black strap rolled into a loop, the windlass rod across it, its clip and white time tab in front
+        loop(b, 'polymer', BLEED_COL.black, 0.05, 0.03, 0.026, 0.003, 0.013, 14);
+        loop(b, 'polymer', BLEED_COL.rubber, 0.045, 0.025, 0.024, 0.003, 0.012, 12);                                                // the inner turn
+        b.add('root', 'polymer', BLEED_COL.black, K.cyl(0.0055, 0.104, 8), [0, 0.03, 0], X);                                         // the windlass
+        [-1, 1].forEach(function (k) { b.add('root', 'plastic', rc, K.cyl(0.0068, 0.008, 8), [k * 0.054, 0.03, 0], X); });          // rarity end caps
+        b.add('root', 'polymer', BC(), K.cyl(0.0064, 0.034, 8), [0, 0.03, 0], X, { noWear: true });                                  // the Bleed sleeve on the windlass
+        b.add('root', 'polymer', BLEED_COL.black, K.box(0.032, 0.022, 0.012, 0.002), [0, 0.012, 0.036]);                             // the windlass clip
+        [-1, 1].forEach(function (k) { b.add('root', 'polymer', BLEED_COL.black, K.box(0.006, 0.01, 0.012, 0.001), [k * 0.013, 0.028, 0.036]); }); // its two prongs
+        b.add('root', 'paint', 'medCream', K.box(0.024, 0.011, 0.001), [0, 0.012, 0.0425], null, { noWear: true });                  // the time tab
+        b.add('root', 'steel', 'steel', K.box(0.02, 0.02, 0.008, 0.002), [0, 0.012, -0.034]);                                        // the buckle
+      },
+      hemoband: function (b, L, sp, rc) { // an olive elastic roll, its white pad laid out with the elastic over it and the pressure bar on top
+        var r = 0.022;
+        b.add('root', 'cloth', 'od', K.cyl(r, 0.058, 14), [-0.03, r, 0]);
+        [-1, 1].forEach(function (k) { b.add('root', 'cloth', rc, K.cyl(r * 1.02, 0.005, 14), [-0.03, r, k * 0.0265], null, { noWear: true }); }); // rarity edges
+        b.add('root', 'cloth', BC(), K.cyl(r * 1.02, 0.012, 14), [-0.03, r, 0], null, { noWear: true });                          // the Bleed band
+        b.add('root', 'cloth', 'medCream', K.box(0.052, 0.012, 0.058, 0.003), [0.03, 0.006, 0]);                                     // the pad
+        b.add('root', 'cloth', 'od', K.box(0.074, 0.0025, 0.03), [0.018, 0.0128, 0]);                                                // elastic over the pad
+        b.add('root', 'polymer', BLEED_COL.black, K.box(0.012, 0.009, 0.034, 0.002), [0.034, 0.018, 0]);                             // the pressure bar
+        b.add('root', 'polymer', 'polymer', K.box(0.004, 0.004, 0.026), [0.034, 0.0235, 0]);                                         // its slot ridge
+        L.push(label('', 0.012, [0.03, 0.0122, 0.022], FLAT, 'medRed', 'medCream', true));
+      },
+      coagulant: function (b, L, sp, rc) { // a slate LysCo pen: dark red window, orange safety collar, ribbed grip, rarity cap
+        var pr = 0.012, len = 0.12, y = pr * 1.1;
+        b.add('root', 'paint', 'lysBody', K.cyl(pr, len, 12), [0, y, 0], X);
+        b.add('root', 'paint', BLEED_COL.clot, K.cyl(pr * 0.78, 0.04, 10), [-0.006, y, 0], X, { noWear: true });
+        b.add('root', 'glass', 'glass', K.cyl(pr * 1.04, 0.044, 12), [-0.006, y, 0], X, { noWear: true });
+        b.add('root', 'paint', 'lysSafety', K.cyl(pr * 1.06, 0.012, 12), [-0.045, y, 0], X, { noWear: true });
+        b.add('root', 'paint', BC(), K.cyl(pr * 1.06, 0.008, 12), [0.016, y, 0], X, { noWear: true });                                // the Bleed band
+        [0.026, 0.033, 0.04].forEach(function (x) { b.add('root', 'polymer', 'polymer', K.cyl(pr * 1.07, 0.003, 12), [x, y, 0], X); });
+        b.pivot('cap', 'root', [len / 2 + 0.011, y, 0]);
+        b.add('cap', 'plastic', rc, K.cyl(pr * 1.12, 0.022, 12), [0, 0, 0], X);
+        b.add('root', 'steel', 'steel', K.cyl(pr * 0.6, 0.01, 10), [-len / 2 - 0.005, y, 0], X);
+        LysKit.mark(b, 'root', 'up', y + pr * 1.02, 0, 0, 0.008, 0);
+      }
+    },
+    B: {
+      bandage: function (b, L, sp, rc) { // a vacuum-packed gauze brick in clear film, crimped ends, a rag tie, the red hand, a rarity tear tab
+        b.add('root', 'cloth', BLEED_COL.gauze, K.box(0.07, 0.024, 0.05, 0.007), [0, 0.012, 0]);
+        b.add('root', 'glass', 'glass', K.box(0.074, 0.027, 0.054, 0.008), [0, 0.0135, 0], null, { noWear: true });
+        [-1, 1].forEach(function (k) { b.add('root', 'plastic', BLEED_COL.film, K.box(0.008, 0.002, 0.054), [k * 0.04, 0.012, 0], null, { noWear: true }); });
+        b.add('root', 'cloth', 'shivRag', K.box(0.014, 0.029, 0.056), [-0.014, 0.0145, 0], [0, 0, 0.05], { noWear: true });
+        b.add('root', 'plastic', rc, K.box(0.01, 0.002, 0.014), [0.046, 0.012, 0.016], null, { noWear: true });
+        b.add('root', 'cloth', BC(), K.box(0.012, 0.0285, 0.0565), [0.018, 0.01425, 0], null, { noWear: true });                      // the Bleed band round the brick
+      },
+      tourniquet: function (b, L, sp, rc) { // a black rubber sleeve, the strap end out one side, the rod and its cap out the other, a blank tab and cross
+        b.add('root', 'polymer', BLEED_COL.rubber, K.box(0.09, 0.03, 0.042, 0.009), [0, 0.015, 0]);
+        b.add('root', 'polymer', BLEED_COL.black, K.box(0.03, 0.003, 0.026, 0.001), [0.055, 0.004, 0.004], [0, 0.12, 0]);          // the strap's end
+        b.add('root', 'polymer', BLEED_COL.black, K.cyl(0.0055, 0.03, 8), [-0.052, 0.022, 0], X);                                   // the rod
+        b.add('root', 'plastic', rc, K.cyl(0.0068, 0.008, 8), [-0.068, 0.022, 0], X);
+        b.add('root', 'polymer', BLEED_COL.black, K.box(0.07, 0.004, 0.008), [0, 0.031, -0.012], null, { noWear: true });            // a moulded rib
+        b.add('root', 'paint', 'medCream', K.box(0.03, 0.001, 0.016), [0.012, 0.0305, 0.008], null, { noWear: true });
+        b.add('root', 'polymer', BC(), K.box(0.012, 0.0315, 0.0435, 0.002), [0.034, 0.015, 0], null, { noWear: true });              // the Bleed band
+        L.push(label('', 0.012, [-0.018, 0.031, 0.008], FLAT, 'medRed', 'medCream', true));
+      },
+      hemoband: function (b, L, sp, rc) { // an olive vacuum pack, crimped ends, a cream label with the cross, a buff stripe, a rarity tear notch
+        b.add('root', 'plastic', 'od', K.box(0.09, 0.016, 0.07, 0.006), [0, 0.008, 0]);
+        [-1, 1].forEach(function (k) { b.add('root', 'plastic', 'od', K.box(0.012, 0.003, 0.074), [k * 0.05, 0.004, 0]); });
+        b.add('root', 'paint', 'medCream', K.box(0.044, 0.001, 0.036), [0.006, 0.0162, 0.004], null, { noWear: true });
+        b.add('root', 'paint', 'stencil', K.box(0.088, 0.001, 0.006), [0, 0.0162, -0.026], null, { noWear: true });
+        b.add('root', 'plastic', BC(), K.box(0.012, 0.0165, 0.0705), [-0.032, 0.0083, 0], null, { noWear: true });                   // the Bleed band
+        b.add('root', 'plastic', rc, K.box(0.012, 0.0035, 0.01), [0.05, 0.004, 0.032]);
+        L.push(label('', 0.022, [0.006, 0.0166, 0.004], FLAT, 'medRed', 'medCream', true));
+      },
+      coagulant: function (b, L, sp, rc) { // a slate hard case, a glass top showing a dark red ampoule, an orange latch, a rarity stripe
+        b.add('root', 'paint', 'lysBody', K.box(0.1, 0.022, 0.046, 0.004), [0, 0.011, 0]);
+        b.pivot('lid', 'root', [0, 0.022, -0.023]);
+        b.add('lid', 'paint', 'lysBody', K.box(0.1, 0.006, 0.046, 0.002), [0, 0.003, 0.023]);
+        b.add('root', 'paint', BLEED_COL.clot, K.cyl(0.006, 0.05, 10), [-0.006, 0.028, 0.004], X, { noWear: true });              // the fluid
+        b.add('root', 'glass', 'glass', K.cyl(0.007, 0.064, 10, 0.003), [-0.006, 0.028, 0.004], [0, -PI / 2, 0], { noWear: true }); // the ampoule
+        b.add('lid', 'glass', 'glass', K.box(0.07, 0.002, 0.02), [-0.006, 0.0062, 0.027], null, { noWear: true });                  // the window
+        b.add('root', 'paint', 'lysSafety', K.box(0.016, 0.014, 0.004, 0.001), [0, 0.02, 0.025], null, { noWear: true });          // the latch
+        b.add('root', 'paint', BC(), K.box(0.1005, 0.006, 0.0465), [0, 0.006, 0], null, { noWear: true });                           // the Bleed band round the case
+        b.add('lid', 'plastic', rc, K.box(0.1, 0.0015, 0.005), [0, 0.0062, 0.008], null, { noWear: true });
+        LysKit.mark(b, 'lid', 'up', 0.0062, 0.039, 0, 0.007, 0);
+      }
+    },
+    C: {
+      bandage: function (b, L, sp, rc) { // a rusty salvaged dispenser can on its side, gauze feeding out of a slot and down the front, the red hand
+        var R = 0.026, len = 0.07, y = R;
+        b.add('root', 'rusty', 'scrap', K.cyl(R, len, 14), [0, y, 0], X);
+        [-1, 1].forEach(function (k) { b.add('root', 'steel', 'steel', K.cyl(R * 1.05, 0.004, 14), [k * len / 2, y, 0], X); });
+        b.add('root', 'steel', 'steel', K.box(0.046, 0.004, 0.008), [0, y * 2 - 0.001, 0.006]);                                       // the slot lip
+        b.add('root', 'cloth', BLEED_COL.gauze, K.box(0.04, 0.0015, 0.024), [0, y * 2 + 0.002, 0.018], [0.5, 0, 0], { noWear: true }); // gauze out of the slot
+        b.add('root', 'cloth', BLEED_COL.gauze, K.box(0.04, 0.0015, 0.03), [0, 0.016, R + 0.004], [-1.25, 0, 0], { noWear: true });   // and down the front
+        b.add('root', 'cloth', 'shivRag', K.cyl(R * 1.08, 0.012, 10), [-0.024, y, 0], [0.15, PI / 2, 0], { noWear: true });
+        b.add('root', 'plastic', rc, K.cyl(0.006, 0.006, 8), [len / 2 + 0.004, y, 0], X);                                           // a rarity knob on the end
+        b.add('root', 'paint', BC(), K.cyl(R * 1.03, 0.014, 14), [0.014, y, 0], X, { noWear: true });                               // the Bleed band round the can
+      },
+      tourniquet: function (b, L, sp, rc) { // a black rubber hose coiled flat, a steel cam buckle, a rarity pull ring
+        b.add('root', 'polymer', BLEED_COL.rubber, torusGeo(0.04, 0.006, 5, 16), [0, 0.006, 0], [PI / 2, 0, 0]);
+        b.add('root', 'polymer', BLEED_COL.rubber, torusGeo(0.031, 0.006, 5, 12, PI * 1.5), [0, 0.0105, 0], [PI / 2, 0, 0.6]);        // the second turn
+        b.add('root', 'steel', 'steel', K.box(0.03, 0.014, 0.018, 0.002), [0, 0.012, 0.04]);                                         // the cam buckle
+        b.add('root', 'steel', 'steel', K.cyl(0.004, 0.034, 8), [0, 0.02, 0.04], X);                                                // its pin
+        b.add('root', 'polymer', BC(), torusGeo(0.04, 0.0066, 5, 16, 0.5), [0, 0.006, 0], [PI / 2, 0, -1.0]);                         // the Bleed sleeve on the hose
+        b.add('root', 'plastic', rc, torusGeo(0.011, 0.0022, 5, 14), [0.022, 0.003, 0.058], [PI / 2, 0, 0]);                        // the pull ring
+        b.add('root', 'polymer', BLEED_COL.rubber, K.box(0.012, 0.004, 0.012), [0.014, 0.004, 0.05]);                               // the ring's tab
+      },
+      hemoband: function (b, L, sp, rc) { // a rigid hinged cuff standing open like a C, a dark gel pad inside, a rarity ratchet dial at the back
+        var n = 8, R = 0.038, a0 = 0.7, a1 = PI * 2 - 0.7;
+        for (var i = 0; i < n; i++) {
+          var a = a0 + (a1 - a0) * (i + 0.5) / n, seg = (a1 - a0) / n * R * 1.12;
+          b.add('root', 'polymer', 'od', K.box(seg, 0.032, 0.006), [Math.cos(a) * R, 0.016, Math.sin(a) * R], [0, -a - PI / 2, 0]);
+          b.add('root', 'plastic', BLEED_COL.gel, K.box(seg, 0.024, 0.004), [Math.cos(a) * (R - 0.005), 0.016, Math.sin(a) * (R - 0.005)], [0, -a - PI / 2, 0]);
+        }
+        [a0, a1].forEach(function (a) { b.add('root', 'steel', 'steel', K.cyl(0.004, 0.034, 8), [Math.cos(a) * R, 0.017, Math.sin(a) * R], UP); }); // the latch pins
+        b.add('root', 'steel', 'steel', K.cyl(0.011, 0.006, 10), [-R - 0.006, 0.016, 0], [0, PI / 2, 0]);                            // the ratchet housing
+        b.add('root', 'plastic', rc, K.cyl(0.009, 0.006, 10), [-R - 0.011, 0.016, 0], [0, PI / 2, 0]);                                // the dial
+        for (var j = 0; j < n; j++) { var aj = a0 + (a1 - a0) * (j + 0.5) / n; b.add('root', 'plastic', BC(), K.box((a1 - a0) / n * R * 1.12, 0.006, 0.0065), [Math.cos(aj) * R, 0.016, Math.sin(aj) * R], [0, -aj - PI / 2, 0], { noWear: true }); } // the Bleed band round the cuff
+      },
+      coagulant: function (b, L, sp, rc) { // a slate plunger applicator: dark red clot pellets in a window, an orange flange and thumb disc, a rarity nozzle
+        var r = 0.013, len = 0.08, y = 0.016;
+        b.add('root', 'paint', 'lysBody', K.cyl(r, len, 12), [0, y, 0], X);
+        for (var i = 0; i < 5; i++) b.add('root', 'paint', BLEED_COL.clot, K.box(0.006, 0.007, 0.007, 0.002), [-0.004 + i * 0.008, y + 0.002, 0.004 * (i % 2 ? 1 : -1)], [0.4 * i, 0.3, 0], { noWear: true });
+        b.add('root', 'glass', 'glass', K.cyl(r * 1.04, 0.044, 12), [0.012, y, 0], X, { noWear: true });
+        b.add('root', 'plastic', rc, K.cyl(r * 0.8, 0.022, 10, r * 0.35), [len / 2 + 0.011, y, 0], [0, -PI / 2, 0]);                  // the nozzle
+        b.add('root', 'paint', BC(), K.cyl(r * 1.05, 0.01, 12), [-0.022, y, 0], X, { noWear: true });                                // the Bleed band
+        b.add('root', 'paint', 'lysSafety', K.box(0.006, 0.03, 0.006, 0.001), [-len / 2 + 0.004, y, 0], null, { noWear: true });      // the finger flange
+        b.add('root', 'steel', 'steel', K.cyl(0.003, 0.026, 8), [-len / 2 - 0.013, y, 0], X);                                       // the plunger rod
+        b.add('root', 'paint', 'lysSafety', K.cyl(0.01, 0.004, 12), [-len / 2 - 0.027, y, 0], X, { noWear: true });                  // the thumb disc
+        LysKit.mark(b, 'root', 'up', y + r * 1.02, 0, -0.024, 0.007, 0);
+      }
+    }
+  };
+  function bleedMed(b, L, sp, option) {
+    var look = BLEED_LOOKS[option] || BLEED_LOOKS.A;
+    look[sp.med](b, L, sp, rarityHex(sp.rarity));
+  }
   // 2026-11-21 (Laurent): an Epsis Cola can lying on its side, the lid at +x, the label's logo facing up (models/cola-can.js)
   function colaCan(b, L, sp) {
     var lie = new THREE.Group(), c = ColaCan.build(sp.item); c.rotation.y = -PI / 2; lie.add(c); // the label's front (u 0.25) faces up
@@ -2543,6 +2730,7 @@ var ItemModels = (function () {
     if (sp.kind === 'loot' && sp.item === 'keyWallet' && window.Keycards) fn = function (b2, L2) { L2.push(Keycards.buildWallet(CONFIG.keycards.walletPick, false)); }; // 2026-11-22: the Keycard Wallet (R1271 Rubber pouch)
     if (sp.kind === 'key' && sp.card && window.Keycards && Keycards.SETS[sp.card]) fn = function (b2, L2) { L2.push(Keycards.build(sp.card, null, sp.unique, sp.hex)); }; // 2026-11-22: the map's keycard (models/keycards.js)
     if (sp.kind === 'med' && sp.med === 'injector') injector(b, L, sp);
+    else if (sp.kind === 'med' && BLEED_MEDS[sp.med]) bleedMed(b, L, sp, option); // 2026-11-28 Bleeds: looks A, B, C (BLEED_LOOKS)
     else if (sp.kind === 'med') { var big = ['rare', 'epic', 'prime'].indexOf(sp.rarity) >= 0; fn(b, L, sp, motif(sp.rarity), big ? IM().bigScale : 1, big); }
     else fn(b, L, sp);
     var g = b.build('item-' + (sp.item || sp.kind) + '-' + option);
@@ -2563,7 +2751,7 @@ var ItemModels = (function () {
     return out;
   }
   function name(sp) {
-    if (sp.kind === 'med') return (CONFIG.meds[sp.rarity][sp.med].name ? CONFIG.meds[sp.rarity][sp.med].name.toUpperCase() + ' - ' : '') + sp.rarity.toUpperCase() + ' ' + (sp.med === 'instant' ? 'INSTANT' : sp.med === 'overTime' ? 'OVER TIME' : sp.med.toUpperCase()) + (sp.med === 'injector' ? '' : ' (' + motif(sp.rarity).id + ')');
+    if (sp.kind === 'med') return (CONFIG.meds[sp.rarity][sp.med].name ? CONFIG.meds[sp.rarity][sp.med].name.toUpperCase() + ' - ' : '') + sp.rarity.toUpperCase() + ' ' + (sp.med === 'instant' ? 'INSTANT' : sp.med === 'overTime' ? 'OVER TIME' : sp.med.toUpperCase()) + (sp.med === 'injector' || BLEED_MEDS[sp.med] ? '' : ' (' + motif(sp.rarity).id + ')');
     if (sp.kind === 'ammo') return sp.variant ? CONFIG.ammoKinds[sp.fam][sp.variant].name : CONFIG.loot.ammoName[sp.fam];
     if (sp.kind === 'loot') return ((CONFIG.loot.items[sp.cat] || []).filter(function (d) { return d.id === sp.item; })[0] || { name: sp.item }).name.toUpperCase() + ' (' + sp.rarity + ')';
     return sp.unique ? sp.unique + ' (unique)' : 'LEVEL ' + sp.level + ' KEY';

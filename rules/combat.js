@@ -68,6 +68,7 @@ var CombatRules = (function () {
     if (k.recoil) { o.recoilPitch = cfg.recoilPitch * k.recoil; o.recoilYaw = (cfg.recoilYaw || 0) * k.recoil; o.shakeScale = k.recoil; }
     if (k.penAdd) o.penetration = (cfg.penetration || 0) + k.penAdd;
     if (k.pen !== undefined) o.penetration = k.pen;
+    if (k.bleedChance !== undefined) o.bleedChance = k.bleedChance; // 2026-11-28 Bleeds: an ammo kind's own chance
     if (k.pellets) o.pellets = k.pellets;
     if (k.centred) { o.spreadHip = 0; o.spreadAim = 0; }
     if (k.range) { o.range = cfg.range * k.range; if (cfg.falloffStart) { o.falloffStart = cfg.falloffStart * k.range; o.falloffEnd = cfg.falloffEnd * k.range; } }

@@ -26,6 +26,7 @@ var Weapons = (function () {
   // 2026-11-12: sprint blend (0 = up, 1 = full sprint pose), a press kept while the gun comes up, the melee impact spring
   var walkK = 0, walkPh = null; // 2026-11-28: walking bob share (CONFIG.anim.viewmodel.walkBob) and the last bob phase, set in sprintGate
   var sprintK = 0, raiseBuf = null, lowered = false, bareHit = null, bareWhoosh = 0;
+  var cantOn = false, cantK = 0, cantQ = new THREE.Quaternion(), CANT_AXIS = new THREE.Vector3(0, 0, 1); // 2026-11-28: the canted hold (CONFIG.aim.cant)
   // 2026-11-12: the off-hand Shiv strike (F with a gun and a Shiv in the other slot): its rig, elapsed s (-1 = none), length
   var offRig = null, offT = -1, offTime = 0;
   // 2026-11-27 (Laurent): fists, empty hands' melee (src/anim/fists.js): the two rigs, elapsed s (-1 = none), length, which fist (0 right, 1 left)
@@ -199,7 +200,7 @@ var Weapons = (function () {
     if (P.pilot) P.pilot.scale.setScalar(1 + (Math.random() - 0.5) * 2 * M.pilotFlicker + (flameT > 0 ? 0.25 : 0));
     var span = ud.hip.distanceTo(ud.aim), a = span > 0 ? 1 - Math.min(1, view.position.distanceTo(ud.aim) / span) : 0;
     ud.aimFrac = a;
-    if (window.AttachModels) AttachModels.showDot(ud.gun, a); // 2026-11-17: the Red Dot's dot shows once you aim through it
+    if (window.AttachModels) AttachModels.showDot(ud.gun, a * (1 - cantE())); // canted (2026-11-28): the dot is off the eye // 2026-11-17: the Red Dot's dot shows once you aim through it
     if (window.AttachModels) AttachModels.drumGauge(ud.gun, w.mag, cfg.magSize); // 2026-11-21: the Drum Mag's light line, in the ammo check's five steps
     ud.rig.rotation.set(ud.def.pitch * (1 - a), ud.def.yaw * (1 - a), 0);
   }
@@ -510,7 +511,7 @@ var Weapons = (function () {
     waterPrev = -1; waterFists = false; waterOn = false; // 2026-11-27 (Whipfins)
     cur = 0; prev = 0; swing = 0; swingTime = 0; meleeCd = 0; kick = 0; kickNow = 0; yawNow = 0; switchT = 0;
     shakes = []; streak = 0; lastShotT = -9; ignitePop = 0; bloomAdd = 0; expectPitch = null;
-    sprintK = 0; raiseBuf = null; lowered = false; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
+    sprintK = 0; raiseBuf = null; lowered = false; cantOn = false; cantK = 0; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
     burstLeft = 0; charge = -1; flameT = 0; cancelAttack(); lastImpact = null; dip = 0; wantReload = false;
     flares.forEach(removeFlare); flares = [];
     fires.forEach(freeFire); fires = [];
@@ -1722,6 +1723,7 @@ var Weapons = (function () {
     if (wantReload) { a = Object.assign({}, a, { reload: true }); wantReload = false; } // ammo dragged onto the weapon in hand
     a = sprintGate(dt, a, ctx, w);
     a = lowGate(dt, a, ctx, s, w); // 2026-11-21: low ready (L, or the barrel would clip)
+    cantStep(a, ctx, s);
 
     var ev = s.hydra && s.hydra.job ? hydraStep(s, dt, ctx) : CombatRules.step(w, cfg, dt);
     if (s.hydra) { cfg = s.cfg; w = s.state; mode = cfg.fireMode; }
@@ -1933,7 +1935,8 @@ var Weapons = (function () {
     if (isMelee) { meleeView(dt, a, s, ctx); Hands.updateArms(s.view.userData.upper, camera, CONFIG.weaponModels.arms.melee); return { pitch: pitchKick, yaw: yawKick }; }
     if (preview) preview.mesh.visible = false;
     // 2026-11-21 (Laurent): the gun drops out of aim while the right hand works a bolt, and comes back up after
-    var target = ctx.aiming && !lowered && w.reloading <= 0 && swing <= 0 && switchT <= 0 && !boltBusy() ? aimOf(view) : hipOf(view);
+    var aimNow = ctx.aiming && !lowered && w.reloading <= 0 && swing <= 0 && switchT <= 0 && !boltBusy(), target = aimNow ? aimOf(view) : hipOf(view);
+    var CNT = CONFIG.aim.cant; if (CNT) cantK = cantOn && aimNow ? Math.min(1, cantK + dt / CNT.time) : Math.max(0, cantK - dt / CNT.time);
     var vu = view.userData, base = vu.basePos || (vu.basePos = view.position.clone()); // offsets go on top of base, so they never build up
     base.lerp(target, Math.min(1, dt * aimBlend()));
     view.position.copy(base);
@@ -1941,7 +1944,7 @@ var Weapons = (function () {
     cutT -= dt;
     vu.streaming = (flameT > 0 && (mode === 'stream' || mode === 'cone')) || cutT > 0; // Torch / Furnace firing this frame, or the Torch cutting a lock (2026-11-16)
     vu.chargeFrac = charge >= 0 && cfg.chargeTime ? Math.min(1, charge / cfg.chargeTime) : 0; // Coil charging
-    a.sprintK = sprintK; a.walkK = walkK; a.runPhase = ctx.runPhase || 0; a.bashU = swing > 0 ? 1 - swing : -1; // sprint pose and gun-butt strike
+    a.sprintK = sprintK; a.walkK = walkK; a.runPhase = ctx.runPhase || 0; a.move = ctx.move; a.bashU = swing > 0 ? 1 - swing : -1; // sprint pose and gun-butt strike
     var va = vu.va, off = va ? ViewAnim.update(view, w, cfg, dt, a) : null; // sway, recoil, firing shake, reloads, sprint, gun-butt
     if (vu.fx) { // Round 48: the flash drives the eye light (colour per weapon)
       var FL = MuzzleFX.update(view, dt, vu.streaming);
@@ -1975,6 +1978,13 @@ var Weapons = (function () {
       view.position.x += off.pos[0]; view.position.y += off.pos[1]; view.position.z += off.pos[2];
       view.rotation.x += off.rot[0]; view.rotation.y += off.rot[1]; view.rotation.z += off.rot[2];
     }
+    if (cantK > 0) { // 2026-11-28: the canted hold: the whole gun (with its sway and recoil) turns round the line of sight, then drops straight down
+      var cg = cantOf(s.id), ce = cantE();
+      cantQ.setFromAxisAngle(CANT_AXIS, cg.roll * ce);
+      view.position.applyQuaternion(cantQ); view.quaternion.premultiply(cantQ);
+      view.position.y -= cg.drop * ce;
+    }
+    vu.sightFrac = (vu.aimFrac || 0) * (1 - cantE()); // how far a sight on the gun is in front of the eye (red dot, Longsight, Apex)
     // Gun-butt on a pistol: the left hand lets go; elbows solved while sprinting or striking (after every offset)
     if (va) ViewAnim.freeHand(view, camera, a.bashU);
     var offW = OffhandShiv.away(offU); // off-hand Shiv: the gun's left hand drops out of view, the Shiv hand comes up
@@ -2010,6 +2020,16 @@ var Weapons = (function () {
     out.whoosh = lastWhoosh; out.clock = +clock.toFixed(3);
     return out;
   }
+
+  // 2026-11-28 (Laurent): the canted hold. A middle click while aiming a gun flips it; it ends when the aim does
+  function cantStep(a, ctx, s) {
+    var CN = CONFIG.aim.cant, gun = !!CN && CN.on && s.cfg.family !== 'melee' && !holstered && !s.ghost && !s.thrown;
+    if (!gun) { cantOn = false; cantK = 0; return; }
+    if (!(a.aim && ctx.aiming)) cantOn = false;
+    else if (a.cant) cantOn = !cantOn;
+  }
+  function cantOf(id) { var CN = CONFIG.aim.cant, g = CN.guns && CN.guns[id] || {}; return { roll: g.roll != null ? g.roll : CN.roll, drop: g.drop != null ? g.drop : CN.drop }; }
+  function cantE() { return cantK * cantK * (3 - 2 * cantK); }
 
   // Zoom speed from the weapon's aim time (P-9: 0.25 s = the M2 blend speed of 12)
   function aimBlend() { return 3 / (slots[cur].cfg.adsTime || 0.25); }
@@ -2162,9 +2182,11 @@ var Weapons = (function () {
     setAttach: function (i, attach) { var s = slots[i]; if (!s) return false; s.attach = attachCopy(attach); refit(s); if (i === cur) applyAttach(s); return true; },
     // 2026-11-21: what the gun in hand gets from its attachments: walking speed while aiming (share of your walk), zoom (x), outline on, laser on
     aimWalk: function () { var s = slots[cur]; return s && s.cfg.family !== 'melee' ? AttachRules.aimWalk(CONFIG.aim, s.mods) : 1; },
-    zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? s.mods.zoom : 1; },
-    aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? s.mods.aimZoom : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view
-    outlineOn: function () { var s = slots[cur], u = s && s.view.userData; return !!(s && !holstered && s.mods.outline && u && (u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom); },
+    zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.zoom - 1) * (1 - cantE()) : 1; }, // canted: the Longsight is off the eye
+    canted: function () { return { on: cantOn, k: +cantE().toFixed(3) }; }, // 2026-11-28: the canted hold (test hook; k 0..1 how far rolled in)
+    cantSet: function (on) { cantOn = !!on; }, // test hook: as a middle click (it still ends when the aim does)
+    aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.aimZoom - 1) * (1 - cantE()) : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view
+    outlineOn: function () { var s = slots[cur], u = s && s.view.userData; return !!(s && !holstered && s.mods.outline && u && (u.sightFrac != null ? u.sightFrac : u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom); },
     // 2026-11-21 (Laurent): Y turns the gun in hand's Laser Tip or flashlight on and off. Returns the new state, or null when it has neither
     // 2026-11-27 (Fear Factor): v true = guns' flashlights start off this raid (CONFIG.attachments.gunLight.startOn is put aside), those in hand now too
     lightsOff: function (v) { lightsOff = !!v; if (lightsOff) slots.forEach(function (s) { if (s.mods && s.mods.light) s.tipOn = false; }); },

@@ -120,7 +120,7 @@ var InvUI = (function () {
     if (it.kind === 'ammo') return it.count + ' ' + LootRules.ammoName(CONFIG.loot, it) + ' (' + (it.single ? 'does not stack' : 'stack up to ' + CONFIG.loot.stackLimit[it.family]) + ')';
     if (it.kind === 'med') {
       var m = medCfg(it);
-      return (m.name ? m.name + ', ' : '') + r + ' MED (' + (it.med === 'injector' ? 'injector' : m.time ? 'over time' : 'instant') + '): ' + (m.full ? 'full heal' : m.heal ? '+' + m.heal + ' HP' : 'no heal') + (m.time ? ' over ' + m.time + ' s' : '') +
+      return (m.name ? m.name + ', ' : '') + r + ' MED (' + (it.med === 'injector' ? 'injector' : m.bleedPatch && !m.heal ? 'bleed' : m.time ? 'over time' : 'instant') + '): ' + (m.full ? 'full heal' : m.heal ? '+' + m.heal + ' HP' : 'no heal') + (m.bleedPatch ? ', patches ' + m.bleedPatch + ' Bleed stack' + (m.bleedPatch > 1 ? 's' : '') : '') + (m.bleedImmune ? ', no new Bleed for ' + m.bleedImmune + ' s' : '') + /* 2026-11-28 Bleeds */ (m.time ? ' over ' + m.time + ' s' : '') +
         (m.extraBars ? ', then +' + m.extraBars + ' bars above max for ' + m.extraTime + ' s' : '') + (m.shield ? ', no contact damage for ' + m.shield + ' s' : '') +
         (m.regenEvery ? ', then +1 bar every ' + m.regenEvery + ' s for the run' : '') + (m.pool ? ' (keeps healing if you are hurt)' : '') +
         (m.staminaBoost ? ', stamina costs x' + m.staminaBoost.mul + ' for ' + Math.round(m.staminaBoost.time / 60) + ' min' : '') +
@@ -995,10 +995,10 @@ var InvUI = (function () {
     return box && cur.i < box.revealed && box.items[cur.i] ? { item: box.items[cur.i], from: 'box' } : null;
   }
   // R330: meds and Batteries (they refill the flashlight) are used with a double-click / double tap A
-  function usable(it) { return it.kind === 'med' || (it.kind === 'loot' && (it.item === CONFIG.look.flashlight.battery.item || !!(CONFIG.rations && CONFIG.rations.kinds[it.item]))); } // 2026-11-23: Rations are eaten
+  function usable(it) { return it.kind === 'med' || (it.kind === 'loot' && it.item === CONFIG.look.flashlight.battery.item); } // 2026-11-28: food is no longer used like a med: it goes in hand (handUse)
   // 2026-11-28 (Laurent, R1876, R1882 a): a can or a cigarette (candy bar) used from the inventory closes it and comes up in hand,
   // as from a quick slot (game.js holdItem); then Fire drinks, the lighter lights. From your grid or the worn bag.
-  function handUse(it) { return !!it && it.kind === 'loot' && !!((CONFIG.cola && CONFIG.cola.kinds && CONFIG.cola.kinds[it.item]) || (CONFIG.smoking && CONFIG.smoking.kinds && CONFIG.smoking.kinds[it.item])); }
+  function handUse(it) { return !!it && it.kind === 'loot' && !!((CONFIG.cola && CONFIG.cola.kinds && CONFIG.cola.kinds[it.item]) || (CONFIG.food && CONFIG.food.kinds && CONFIG.food.kinds[it.item]) || (CONFIG.smoking && CONFIG.smoking.kinds && CONFIG.smoking.kinds[it.item])); }
   function handIt(it, from) {
     if (!h.hold) return false;
     if (from === 'inv') return h.hold(it, 'inv');

@@ -124,6 +124,32 @@ var Look = (function () {
     return (faulty ? 'faulty ' : 'off ') + lamps[i].def.id;
   }
 
+  // 2026-11-28 (Laurent: "Player should be able to shoot lights to create dark areas where pirates have a harder time spotting the
+  // player"): a round from o along d (unit) that stopped at dist breaks every lamp it crossed that still gives light (on, or faulty).
+  // A broken lamp is off for the rest of the run (the next run rolls every lamp again); Pirates, Moths and the lamp hum read it from
+  // lamps(). Returns the lamps broken [{ id, space, kind, x, y, z }] for the game's sound and noise. CONFIG.look.lights.shot.
+  // ok(t, i) (optional): false when the round's path to t went where it can't have (game.js: above a ceiling)
+  function shootLamps(o, d, dist, ok) {
+    var S = L && L.lights && L.lights.shot;
+    if (!on || !S || !S.on || !lamps.length) return [];
+    if (hitsOf !== lamps) { hitsOf = lamps; hitsArr = lamps.map(function (l) { return l.hit || null; }); }
+    var got = LightRules.shotLamps(hitsArr, o, d, dist, S.pad || 0, function (i) { return !!(rolls[i] && rolls[i].on); }), out = [];
+    for (var k = 0; k < got.length; k++) {
+      var i = got[k].i, df = lamps[i].def;
+      if (ok && !ok(got[k].t, i)) continue;
+      rolls[i] = { on: false, faulty: false, broken: true };
+      out.push({ id: df.id, space: df.space, kind: df.kind, x: o.x + d.x * got[k].t, y: o.y + d.y * got[k].t, z: o.z + d.z * got[k].t });
+      if (S.pierce === false) break;
+    }
+    return out;
+  }
+  var hitsArr = [], hitsOf = null;
+  // Debug: break one lamp by id (true when it gave light)
+  function breakLamp(id) {
+    for (var i = 0; i < lamps.length; i++) if (lamps[i].def.id === id) { var was = !!(rolls[i] && rolls[i].on); rolls[i] = { on: false, faulty: false, broken: true }; return was; }
+    return false;
+  }
+
   // near(def) (F3, optional): where a lamp counts for the nearest-lamp pick ({ x, z, pen: extra squared m }), null = where it is.
   // The other floor's lamps near a shaft count where they are seen through the hole, so they light that floor in the portal pass.
   function update(dt, x, z, near) {
@@ -132,7 +158,7 @@ var Look = (function () {
     lamps.forEach(function (lp, i) {
       var r = rolls[i] || { on: true }, lit = r.on && pw(lp.def.x); // brief v0.57: a fusebox off puts every lamp out (F2: on its floor)
       levels[i] = !lit ? 0 : r.faulty ? LightRules.crackle(states[i], dt, CR, Math.random) : 1;
-      lp.face.material.color.copy(lp.col).multiplyScalar(lit ? 0.12 + 0.88 * Math.min(1, levels[i]) : 0.06);
+      lp.face.material.color.copy(lp.col).multiplyScalar(lit ? 0.12 + 0.88 * Math.min(1, levels[i]) : r.broken ? 0.02 : 0.06); // a shot-out lamp: darker than one that is off
     });
     // 2026-11-28 stutter fix: the defs list is kept while the lamp list is the same (it was mapped again every frame), and the
     // shaft view's moved copies fill a kept array (only lamps near(d) moves are new objects)
@@ -342,12 +368,12 @@ var Look = (function () {
     renderer.autoClear = auto;
   }
   function render() {
-    if (!on) { renderer.render(scene, camera); portalPass(); outlinePass(); scopePass(); weaponPass(); return; }
+    if (!on) { renderer.render(scene, camera); portalPass(); outlinePass(); weaponPass(); scopePass(); return; }
     if (nvAmt > 0 && nv) { // Night Vision: draw the frame into the target, then grey-white onto the screen
       var sz = renderer.getDrawingBufferSize(new THREE.Vector2());
       if (nv.rt.width !== sz.x || nv.rt.height !== sz.y) nv.rt.setSize(sz.x, sz.y);
       renderer.setRenderTarget(nv.rt);
-      renderer.clear(); renderer.render(scene, camera); portalPass(); outlinePass(); scopePass(); weaponPass();
+      renderer.clear(); renderer.render(scene, camera); portalPass(); outlinePass(); weaponPass(); scopePass();
       renderer.setRenderTarget(null);
       renderer.clear(); renderer.render(nv.scene, nv.cam);
     } else {
@@ -355,8 +381,8 @@ var Look = (function () {
       renderer.render(scene, camera);
       portalPass();
       outlinePass();
-      scopePass();
       weaponPass();
+      scopePass(); // 2026-11-28 (Laurent: the weapon showed through the black): the scope overlay goes over the weapon pass, so the gun never draws on top of it
     }
     if (grain.on) renderer.render(grain.scene, grain.cam);
   }
@@ -538,16 +564,16 @@ var Look = (function () {
   // fields written again on every call (callers read them, never keep or change them).
   var listArr = [], listOf = null;
   function list() {
-    if (listOf !== lamps) { listOf = lamps; listArr = lamps.map(function () { return { id: null, space: null, kind: null, on: false, faulty: false, level: 0, x: 0, y: 0, z: 0 }; }); }
+    if (listOf !== lamps) { listOf = lamps; listArr = lamps.map(function () { return { id: null, space: null, kind: null, on: false, faulty: false, broken: false, level: 0, x: 0, y: 0, z: 0 }; }); }
     for (var i = 0; i < lamps.length; i++) {
       var lp = lamps[i], r = rolls[i] || {}, o = listArr[i], d = lp.def;
-      o.id = d.id; o.space = d.space; o.kind = d.kind; o.on = !!r.on; o.faulty = !!r.faulty; o.level = levels[i]; o.x = d.x; o.y = d.y; o.z = d.z;
+      o.id = d.id; o.space = d.space; o.kind = d.kind; o.on = !!r.on; o.faulty = !!r.faulty; o.broken = !!r.broken; o.level = levels[i]; o.x = d.x; o.y = d.y; o.z = d.z;
     }
     return listArr;
   }
   function info() {
     var l = list();
-    return { enabled: on, lamps: l.length, off: l.filter(function (x) { return !x.on; }).length, faulty: l.filter(function (x) { return x.faulty; }).length,
+    return { enabled: on, lamps: l.length, off: l.filter(function (x) { return !x.on; }).length, faulty: l.filter(function (x) { return x.faulty; }).length, broken: l.filter(function (x) { return x.broken; }).length,
       pool: { ceiling: poolC.length, wall: poolW.length }, flashlight: flashOn, grain: !!(grain && grain.on), gear: gear, nightVision: +nvAmt.toFixed(3),
       gunBeam: gunFlash && gunBeam ? { level: +gunBeam.level.toFixed(3), distance: +gunFlash.distance.toFixed(2), angle: +gunFlash.angle.toFixed(3), intensity: +gunFlash.intensity.toFixed(3), shadow: gunFlash.castShadow,
         at: gunFlash.position.toArray().map(function (v) { return +v.toFixed(3); }), aim: gunFlash.target.position.toArray().map(function (v) { return +v.toFixed(2); }) } : null,
@@ -562,5 +588,5 @@ var Look = (function () {
   return { setFogZone: setFogZone, init: init, reset: reset, update: update, render: render, setPortal: setPortal, setWeaponFov: setWeaponFov, setOutline: setOutline, setScope: setScope, warmUp: warmUp, warmShadowNow: warmShadowNow, toggleFlash: toggleFlash, setFlash: setFlash, setGunBeam: setGunBeam, setGear: setGear, gear: function () { return gear; }, beam: beam, fogFar: function () { return fogFar; },
     flashOn: function () { return flashOn; },
     // 2026-11-27 (Fear Factor): is a flashlight giving light now, the head light (helmet or TACTICAL slot) or the gun's? nv: Night Vision counts too
-    lit: function (nv) { return !!(flashOn && batLevel > 0 && gear && (nv || !gear.nightVision)) || !!gunBeam; }, battery: battery, charge: function (v) { if (v !== undefined) bat.charge = Math.max(0, Math.min(1, v)); return { charge: +bat.charge.toFixed(4), level: +batLevel.toFixed(3) }; }, lamps: list, failLamp: failLamp, info: info, setGrain: setGrain, setPower: setPower, enabled: function () { return on; } };
+    lit: function (nv) { return !!(flashOn && batLevel > 0 && gear && (nv || !gear.nightVision)) || !!gunBeam; }, battery: battery, charge: function (v) { if (v !== undefined) bat.charge = Math.max(0, Math.min(1, v)); return { charge: +bat.charge.toFixed(4), level: +batLevel.toFixed(3) }; }, lamps: list, failLamp: failLamp, shootLamps: shootLamps, breakLamp: breakLamp, info: info, setGrain: setGrain, setPower: setPower, enabled: function () { return on; } };
 })();

@@ -92,7 +92,8 @@ var CONFIG = {
       'pirate:rat': 'RAT', 'pirate:bandit': 'BANDIT', 'pirate:seeker': 'SEEKER', 'pirate:hunter': 'HUNTER', 'pirate:raider': 'RAIDER',
       'pirate:raiderLeader': 'RAIDER LEADER', 'pirate:rogue': 'ROGUE', 'pirate:mercenary': 'MERCENARY', 'pirate:exMarine': 'EX-MARINE',
       pirate: 'PIRATE', fall: 'A FALL', fire: 'FIRE', shock: 'ELECTRIC SHOCK', grenade: 'YOUR OWN GRENADE', blast: 'A BLAST',
-      cough: 'SPRING STICKS', airlock: 'THE AIRLOCK CLOSED'
+      cough: 'SPRING STICKS', airlock: 'THE AIRLOCK CLOSED',
+      bleed: 'BLED OUT' // 2026-11-28 Bleeds [CLAUDE: wording]
     }
   },
 
@@ -162,6 +163,14 @@ var CONFIG = {
       wallGap: 0.15,         // m the eye keeps from a wall it leans toward
       rayStep: 0.1,          // m between the three wall rays (along the view): catches the notches of a slanted wall's box row
       sprintCancels: true    // sprinting stands you up straight (and ends a toggled lean)
+    },
+    // 2026-11-28 (Laurent: "Middle mouse button to free look ... swivel their head on either side while sprinting"): hold the
+    // middle mouse button and the mouse turns only the head; the body (and your run, shots and reach) keeps facing ahead. Let go
+    // and the head swings back. Works walking too; aiming down sights ends it. Mouse only (no pad button yet) [CLAUDE numbers]
+    freeLook: {
+      on: true,
+      maxYaw: 1.75,          // rad the head turns to either side at most (about 100 degrees: a look over the shoulder)
+      returnSpeed: 10        // how fast the head swings back to the front once let go (1/s; about 0.3 s)
     },
     gamepadDeadzone: 0.15,
     // Round 24: Laurent's Xbox layout. A jump, X tap reload / hold interact, Y switch weapon, B crouch toggle;
@@ -893,6 +902,7 @@ var CONFIG = {
     shiv: {
       name: 'SHIV', family: 'melee', fireMode: 'melee', magSize: 0, penetration: 1,
       bodyDamage: 20, headDamage: 100, reach: 2.2, noise: 'shiv', shoveDistance: 1.0, // damage [FIXED: R51]; body 50 -> 20 (Laurent 2026-11-17)
+      bleedChance: 1 / 4,      // 2026-11-28 Bleeds (Laurent): a Shiv hit on a Pirate adds a Bleed stack 1 time in 4 (CONFIG.bleed)
       whoosh: 'shiv', whooshNoise: 3,  // R81: swing sound (Sfx.whoosh) at the start of every strike; m Astropods hear it
       view: { scale: 0.72, idle: [0, 0, 0, -0.2, 0.05, 0.3, 0.5] },  // idle: upright, leaning in a little
       // Primary: a forward stab (thrust out and back). 0.4 s in all, like the old swing. Single target, head/body rules.
@@ -1474,13 +1484,17 @@ var CONFIG = {
           sells: {
             'med:common:instant': { chance: 100, rolls: 1, always: true, price: 3 }, // Painkiller Injector
             'med:common:overTime': { chance: 100, rolls: 1, always: true, price: 2 }, // Basic Medkit
+            'med:common:bandage': { chance: 100, rolls: 1, always: true, price: 2 }, // Bandages (2026-11-28, Laurent: Bleed meds on the Doctor's shelf by rarity; price as the kit of its rarity [CLAUDE])
             'med:uncommon:instant': { chance: 100, rolls: 1, always: false, price: 6 }, // Combat Injector
             'med:uncommon:overTime': { chance: 100, rolls: 1, always: false, price: 5 }, // Combat Kit
+            'med:uncommon:tourniquet': { chance: 100, rolls: 1, always: false, price: 5 }, // Tourniquet (2026-11-28)
             'med:rare:instant': { chance: 100, rolls: 1, always: false, price: 12 }, // Collagen Stim
             'med:rare:overTime': { chance: 100, rolls: 1, always: false, price: 10 }, // First Aid Kit
             'med:rare:injector': { chance: 100, rolls: 1, always: false, price: 10 }, // Adrenaline Stim
+            'med:rare:hemoband': { chance: 100, rolls: 1, always: false, price: 10 }, // Hemoband (2026-11-28; opens with the Rare stock)
             'med:epic:instant': { chance: 100, rolls: 1, always: false, price: 24 }, // Experimental Stim
-            'med:epic:overTime': { chance: 100, rolls: 1, always: false, price: 20 } // Injury Kit
+            'med:epic:overTime': { chance: 100, rolls: 1, always: false, price: 20 }, // Injury Kit
+            'med:epic:coagulant': { chance: 100, rolls: 1, always: false, price: 20 } // Coagulant (2026-11-28; opens with the Epic stock)
           },
           buys: {
             'med:testTubes': { price: 6 }, // Test Tubes
@@ -1760,7 +1774,7 @@ var CONFIG = {
         { id: 'improvisedSecurity', trader: 'oldMan', name: 'Improvised Security', location: 'The RIG', after: ['improvisedExterminator'],
           text: 'Kill 10 Pirates on The RIG.',
           goals: [{ kind: 'kill', who: 'pirate', count: 10, map: 'test-map', text: 'Kill 10 Pirates on The RIG' }],
-          rewards: { xp: 50, credits: 10, items: [{ item: 'storage:craftsman', count: 1 }] } },
+          rewards: { xp: 50, credits: 10, items: [{ item: 'storage:craftsman', count: 1 }, { item: 'storage:weaponBox', count: 1 }] } }, // 2026-11-28 (Laurent: "Old Man 2-4 gives the Weapon Case"): the Weapon Box, with the Craftsman
         // 3-1 to 3-5: the Doctor. 3-1, 4-1, 5-1 and 6-1 open with An Important Document done (R1538), with Asclepius on the space map.
         { id: 'trailblazer', trader: 'doctor', name: 'Trailblazer', location: 'Asclepius', after: ['importantDocument'],
           text: 'Extract safely from Asclepius.',
@@ -1783,7 +1797,7 @@ var CONFIG = {
         { id: 'doctorsApple', trader: 'doctor', name: "The Doctor's Apple", location: 'Asclepius', after: ['doctorsNote'],
           text: 'Fetch "the apple" from the Medical Waste room on Asclepius.',
           goals: [{ kind: 'fetch', item: 'quest:doctorsApple', count: 1, map: 'asclepius', rooms: ['b-selong'] }],
-          rewards: { xp: 50, credits: 10 } },
+          rewards: { xp: 50, credits: 10, items: [{ item: 'storage:medCase', count: 1 }] } }, // 2026-11-28 (Laurent): Doctor 3-4 gives the Med Case
         { id: 'dubiousEpiphany', trader: 'doctor', name: 'Dubious Epiphany', location: 'Any location', after: ['doctorsApple'],
           text: 'Bring back 2 Brood Glands.',
           goals: [{ kind: 'handIn', item: 'bio:broodGland', count: 2 }],
@@ -1827,7 +1841,7 @@ var CONFIG = {
           text: "Fetch the Recipe Books from the kitchens of The RIG (Pantry) and Asclepius (Kitchen Office).",
           goals: [{ kind: 'fetch', item: 'quest:recipeBookRig', count: 1, map: 'test-map', rooms: ['s25'], text: 'Fetch the Recipe Book from the Pantry on The RIG' },
                   { kind: 'fetch', item: 'quest:recipeBookAsclepius', count: 1, map: 'asclepius', rooms: ['g-kit-r4'], text: 'Fetch the Recipe Book from the Kitchen Office on Asclepius' }],
-          rewards: { xp: 50, credits: 10 } },
+          rewards: { xp: 50, credits: 10, items: [{ item: 'storage:portableWardrobe', count: 1 }] } }, // 2026-11-28 (Laurent): Matron 5-4 gives the Portable Wardrobe
         // 6-1: the Scrapper (2026-11-26, Laurent, row 8; was Weapon Specialist). Kills by either carbine count, any map: Military
         // (carbine) and Marine (carbineQ), keys '<kind>@<weapon id>' from game.js. Astropods only, as Pest Control (Manglers apart).
         { id: 'weaponMakethMan', trader: 'scrapper', name: "Weapon Maketh' Man", location: 'Any location', after: ['importantDocument'],
@@ -1997,7 +2011,27 @@ var CONFIG = {
     aimFov: 55,              // while holding aim (right click / LT)
     blendSpeed: 12,
     aimLookScale: 1.0,       // extra mouse / stick multiplier while aiming. 2026-11-23: was 0.75 flat; look speed now follows the live FOV (about x0.68 at full aim), so 1.0 = same screen speed. Lower = heavier aim
-    walkMul: 0.6             // 2026-11-21 (Laurent: slow the player down when aiming down sights; Predator and Light Stocks quicken it): share of your walking speed kept while aiming a gun [CLAUDE number]; you can never sprint while aiming
+    walkMul: 0.6,            // 2026-11-21 (Laurent: slow the player down when aiming down sights; Predator and Light Stocks quicken it): share of your walking speed kept while aiming a gun [CLAUDE number]; you can never sprint while aiming
+    // 2026-11-28 (Laurent: "a canted aiming hold for all the guns ... press middle mouse button while aiming ... slightly lowered
+    // on the player's screen ... held at a lower height (not a lower angle)"): while aiming a gun, a middle click rolls it onto
+    // its side and lowers it; you look over it. Another middle click, or letting go of aim, goes back to the sights. The gun turns
+    // round the line of sight (the sight stays under the centre), then drops straight down: it still points where you look.
+    // Everything else is as aiming (spread, walk speed, the aim field of view), except that a sight on the gun is not in
+    // front of the eye: no Longsight circle, no Apex zoom or outline, no red dot [CLAUDE]. Middle mouse only (no pad button yet);
+    // not aiming, the middle button stays free look (CONFIG.player.freeLook).
+    cant: {
+      on: true,
+      roll: 0.7,             // rad the gun rolls, top to the left (about 40 degrees) [CLAUDE]
+      // 2026-11-28 (Laurent: "lower the gun slightly more, to make the weapons' Light Tip, if attached, clearly visible as the player's
+      // weapon's aiming point"): was 0.03. The Laser Tip's dot lands on the centre (about 1.8 degrees wide); every gun that takes one now
+      // keeps at least 4.5 degrees of clear view round the centre (measured, bare iron sights the closest; a sight on the gun aims higher,
+      // so the gun sits lower still)
+      drop: 0.055,           // m the gun is held lower than at the sights [CLAUDE]
+      time: 0.16,            // s to roll in or out [CLAUDE]
+      guns: {                // per gun: { roll, drop } over the two above
+        rifle: { drop: 0.075 } // the Service Rifle's front post sits far out, so it needs more drop for the same clear view (5 degrees)
+      }
+    }
   },
 
   ammo: {
@@ -2781,30 +2815,32 @@ var CONFIG = {
     // 2026-11-27 (Laurent): Contraband, the Bulkhead, the Pirate Cutting Torch and the Pirate Armours taken out of every pool but the Pirate Stash (stash).
     // 2026-11-28 (Laurent, pasted pools): Security shelves get every weapon attachment, among his other pool edits. The Marine Carbine, Feral Tomato, Contraband and Bulkhead stay out of every pool but where the earlier rules put them (Laurent: "Keep the old rules").
     // 2026-11-28 (Laurent, pasted pools, meds only): Antibiotics added to Medical drawers, Surgery Tools to Medical counters.
+    // 2026-11-28 (Bleeds): each Bleed med put next to its rarity's Med Kit in every pool that has the kit (Bandages by the Basic Medkit,
+    // Tourniquet by the Combat Kit, Hemoband by the First Aid Kit, Coagulant by the Injury Kit) [CLAUDE]; none by the Premium Kit.
     pools: {
       lockers: {'master': ['valuable:flask', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:crowbar', 'storage:leatherPouch', 'valuable:rationCrackers', 'weapon:shiv', 'helmet:workerHelmet', 'light:scavLight', 'light:xls5Narrow', 'light:blueTint', 'light:xls5Wide', 'light:hdWorklite', 'storage:keyWallet', 'helmet:weldingMask', 'storage:blackBag', 'valuable:foodPaste', 'valuable:rags'], 'add': {'residential': ['valuable:plushie', 'valuable:coffee', 'valuable:dietEpsis', 'valuable:waterBottle', 'valuable:liquor', 'valuable:ledPicture', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:redEpsis', 'valuable:utensil', 'valuable:liteEpsis', 'valuable:foodPaste'], 'engineering': ['helmet:evaHelmet']}},
-      locker: {'master': ['ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:flashHider', 'ammo:ballistic:ap']}},
+      locker: {'master': ['ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:flashHider', 'ammo:ballistic:ap']}},
       crate: {'add': {'engineering': ['upgrade:lightstick', 'upgrade:pipe', 'upgrade:wires', 'upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'common': ['upgrade:pipe', 'upgrade:wires'], 'storage': ['storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'grenade:nailGrenade']}, 'master': ['upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'upgrade:metalPlates', 'upgrade:fuelCanister'], 'remove': {'common': ['upgrade:metalPlates']}},
-      drawer: {'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:testTubes', 'med:antibiotics'], 'residential': ['valuable:blueEpsis', 'valuable:drinkingGlass']}, 'master': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:flask', 'storage:keyWallet', 'valuable:cigarette', 'valuable:rags', 'valuable:utensil', 'valuable:foodPaste', 'valuable:mre', 'valuable:liquor', 'valuable:pillBottle']},
-      trash: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'ammo:shells', 'weapon:shiv', 'ammo:fuel', 'valuable:foodPaste', 'valuable:pillBottle', 'valuable:rags', 'valuable:utensil'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools']}},
-      filing: {'master': ['valuable:flask', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'valuable:drinkingGlass', 'valuable:ledPicture', 'valuable:liquor', 'upgrade:batteries', 'upgrade:brokenHolo', 'storage:leatherPouch', 'grenade:noiseGrenade'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime'], 'admin': ['valuable:book']}},
+      drawer: {'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:testTubes', 'med:antibiotics'], 'residential': ['valuable:blueEpsis', 'valuable:drinkingGlass']}, 'master': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:flask', 'storage:keyWallet', 'valuable:cigarette', 'valuable:rags', 'valuable:utensil', 'valuable:foodPaste', 'valuable:mre', 'valuable:liquor', 'valuable:pillBottle']},
+      trash: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'ammo:shells', 'weapon:shiv', 'ammo:fuel', 'valuable:foodPaste', 'valuable:pillBottle', 'valuable:rags', 'valuable:utensil'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      filing: {'master': ['valuable:flask', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'valuable:drinkingGlass', 'valuable:ledPicture', 'valuable:liquor', 'upgrade:batteries', 'upgrade:brokenHolo', 'storage:leatherPouch', 'grenade:noiseGrenade'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet'], 'admin': ['valuable:book']}},
       vending: {'master': ['valuable:cigarette', 'valuable:liteEpsis', 'valuable:per4m', 'valuable:rationCrackers', 'valuable:springStick', 'valuable:blueEpsis', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:waterBottle', 'valuable:superEpsis']},
-      wallCab: {'master': ['med:common:overTime', 'med:common:instant', 'upgrade:batteries', 'storage:leatherPouch', 'light:scavLight', 'valuable:drinkingGlass', 'storage:keyWallet', 'valuable:pillBottle'], 'add': {'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:instant', 'med:testTubes']}},
+      wallCab: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'upgrade:batteries', 'storage:leatherPouch', 'light:scavLight', 'valuable:drinkingGlass', 'storage:keyWallet', 'valuable:pillBottle'], 'add': {'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:instant', 'med:testTubes']}},
       drum: {'master': ['upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'upgrade:metalPlates', 'upgrade:pipe', 'upgrade:wires', 'armour:scrapArmour', 'grenade:nailGrenade', 'weapon:crowbar', 'ammo:fuel', 'weapon:torch', 'weapon:shiv', 'valuable:rags', 'upgrade:fuelCanister']},
-      safe: {'master': ['valuable:coffee', 'valuable:liquor', 'valuable:ledPicture', 'valuable:waterBottle', 'storage:keyWallet', 'upgrade:holoScreen', 'valuable:drinkingGlass'], 'add': {'residential': ['valuable:sunAmulet', 'valuable:plushie', 'valuable:superEpsis', 'valuable:dietEpsis', 'valuable:per4m'], 'medical': ['med:prime:instant', 'med:epic:overTime', 'med:epic:instant', 'med:antibiotics', 'med:bloodSample', 'med:surgeryTools', 'med:prime:overTime']}},
+      safe: {'master': ['valuable:coffee', 'valuable:liquor', 'valuable:ledPicture', 'valuable:waterBottle', 'storage:keyWallet', 'upgrade:holoScreen', 'valuable:drinkingGlass'], 'add': {'residential': ['valuable:sunAmulet', 'valuable:plushie', 'valuable:superEpsis', 'valuable:dietEpsis', 'valuable:per4m'], 'medical': ['med:prime:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:epic:instant', 'med:antibiotics', 'med:bloodSample', 'med:surgeryTools', 'med:prime:overTime']}},
       stash: {'master': ['valuable:contraband', 'weapon:torchPirate', 'grenade:flameGrenade', 'ammo:fuel', 'ammo:shells', 'weapon:muncher', 'weapon:flare', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow', 'ammo:shells:slug', 'storage:metalCase', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock']},
       fridge: {'master': ['valuable:flask', 'valuable:rationCrackers', 'valuable:blueEpsis', 'valuable:liteEpsis', 'valuable:mre', 'valuable:redEpsis', 'valuable:waterBottle', 'valuable:foodPaste', 'valuable:utensil'], 'add': {'medical': ['med:bloodSample']}},
       weaponRack: {'master': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:smg', 'weapon:rifle', 'weapon:bullpup']}, // 2026-11-28 (Laurent): the Marine Carbine left the Security rack pool; it comes only from the Ex-Marine's drop
-      floorLoot: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime']}},
-      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:ballistic', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'upgrade:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
-      deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
-      tableLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools']}},
-      pileLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:rags'], 'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools']}},
-      counterLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:instant', 'med:bloodSample', 'med:antibiotics', 'med:surgeryTools']}},
+      floorLoot: {'master': ['valuable:flask', 'ammo:ballistic', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet']}},
+      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:ballistic', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'upgrade:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:craftsman', 'storage:rookBag', 'storage:weaponBox', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
+      deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
+      tableLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      pileLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:rags'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      counterLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:bloodSample', 'med:antibiotics', 'med:surgeryTools']}},
       panel: {'master': ['upgrade:fiberOptic', 'upgrade:holoChip', 'upgrade:holoScreen', 'upgrade:electricPanel', 'upgrade:wires', 'upgrade:bolts', 'upgrade:metalPlates'], 'add': {'engineering': ['upgrade:motherboard']}},
       desk: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:ballistic', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo']},
-      firstAid: {'master': ['med:common:overTime', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:antibiotics'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools']}},
-      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'upgrade:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:ballistic:frag', 'ammo:shells:slug', 'ammo:ballistic:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:ballistic:shock']},
+      firstAid: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:antibiotics'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
+      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'upgrade:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:weaponBox', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:ballistic:frag', 'ammo:shells:slug', 'ammo:ballistic:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:ballistic:shock']},
       bigBox: {'master': ['ammo:ballistic', 'ammo:shells', 'ammo:fuel', 'med:common:instant', 'med:uncommon:instant', 'upgrade:metalPlates', 'upgrade:wires', 'upgrade:pipe', 'upgrade:toolbox', 'storage:metalCase', 'storage:blackBag', 'grenade:nailGrenade', 'armour:armourCommon', 'armour:armourUncommon', 'helmet:workerHelmet', 'weapon:pocketShotgun', 'valuable:liquor']}
     },
     // A5 table 3: rarity per item. 'normal' = Medical, Security, Residential, Engineering
@@ -2969,7 +3005,12 @@ var CONFIG = {
         // currency item, CONFIG.hub.currency). Wearable [CLAUDE]. 2026-11-26 (Laurent): Rare, in no loot pool (CONFIG.loot.handPlacedOnly);
         // handled it rattles like a box of bolts (item sound group 'craftsman'), worn it rattles with each step at the Weapon Box's
         // range and loudness (CONFIG.storageNoise: mat 'bolts', rangeCells and volCells 35)
-        { id: 'craftsman',    name: 'Craftsman',      rarity: 'rare',     grid: [2, 2], inner: [5, 5], only: 'bolts' }
+        { id: 'craftsman',    name: 'Craftsman',      rarity: 'rare',     grid: [2, 2], inner: [5, 5], only: 'bolts' },
+        // 2026-11-28 (Laurent): two Epic cases that cannot be worn (noWear), quest rewards only (CONFIG.loot.handPlacedOnly; in no
+        // trader list). only: 'med' = anything of the Medical category (kits, injectors and the unusable Medical items) [CLAUDE];
+        // only: 'gear' = helmets (the Welder Mask too), flashlights and armours
+        { id: 'medCase',      name: 'Med Case',       rarity: 'epic',     grid: [2, 2], inner: [5, 5], only: 'med', noWear: true },
+        { id: 'portableWardrobe', name: 'Portable Wardrobe', rarity: 'epic', grid: [2, 3], inner: [8, 4], only: 'gear', noWear: true }
       ],
       // 2026-11-17 (Laurent, R446 to R454): Grenades (rules: CONFIG.grenades). All Uncommon (R453); 1x1, stack of 3 [CLAUDE, R453 default]
       grenade: [
@@ -3065,7 +3106,7 @@ var CONFIG = {
     // ??? box, Pirate or creature drop rolls them. They come only where Laurent places them himself (a map's ammo spot or a container's
     // fixed contents, by exact key such as 'ammo:plasma:quantum' or 'weapon:coil'). Map and furnishing passes never add them.
     // Keys: 'ammo:<type>' (every kind of that type) or 'weapon:<id>'. Traders are not loot (The Old Man's stock is separate).
-    handPlacedOnly: ['valuable:feralTomato' /* 2026-11-27 (Laurent): Feral Tomatoes only on the Hydroponics planters (CONFIG.loot.tomatoSpawn), never a random roll or shelf pool */, 'upgrade:lightstick' /* 2026-11-23 (Laurent): Light Sticks from the Scrapper only, never random loot */, 'storage:keyWallet', 'storage:craftsman' /* 2026-11-26 (Laurent): never a random roll; 2026-11-27 he put it in the Bridge and Storage shelf pools (kept) */, 'ammo:plasma', 'weapon:arc', 'weapon:pulse', 'weapon:coil', 'weapon:blaster', 'weapon:welder', 'weapon:pulseCannon', 'weapon:hydra', 'weapon:carbineQ' /* 2026-11-28 (Laurent): the Marine Carbine only from the Ex-Marine's drop, in no loot pool */], // pulseCannon, hydra:: the 2026-11-21 Plasma weapons, same rule
+    handPlacedOnly: ['valuable:feralTomato' /* 2026-11-27 (Laurent): Feral Tomatoes only on the Hydroponics planters (CONFIG.loot.tomatoSpawn), never a random roll or shelf pool */, 'upgrade:lightstick' /* 2026-11-23 (Laurent): Light Sticks from the Scrapper only, never random loot */, 'storage:keyWallet', 'storage:medCase', 'storage:portableWardrobe' /* 2026-11-28 (Laurent): quest rewards only */, 'storage:craftsman' /* 2026-11-26 (Laurent): never a random roll; 2026-11-27 he put it in the Bridge and Storage shelf pools (kept) */, 'ammo:plasma', 'weapon:arc', 'weapon:pulse', 'weapon:coil', 'weapon:blaster', 'weapon:welder', 'weapon:pulseCannon', 'weapon:hydra', 'weapon:carbineQ' /* 2026-11-28 (Laurent): the Marine Carbine only from the Ex-Marine's drop, in no loot pool */], // pulseCannon, hydra:: the 2026-11-21 Plasma weapons, same rule
     sectorLimits: {},        // 2026-11-12: meds, ammo, keys by Loot Board key, e.g. 'med:common:instant': ['medical'], 'ammo:fuel': [...], 'key:uncommon': [...]
     weaponSectors: {},       // 2026-11-12: e.g. coil: ['security'] limits a weapon to those Sectors (none listed = every Sector)
     realWeapons: ['p9', 'whisper', 'bulkhead', 'carbine', 'torch', 'furnace', 'flare', 'arc', 'pulse', 'coil', 'shiv', 'axe', 'hammer', 'muncher', 'torchPirate', 'crowbar', 'blaster', 'welder', 'pulseCannon', 'smg', 'rifle', 'bullpup', 'simplePistol', 'pocketShotgun', 'hydra'], // R41: every found weapon is real
@@ -3108,19 +3149,56 @@ var CONFIG = {
   // Before 2026-11-21: HP instant / over time: Common 10 / 15, Uncommon 20 / 25, Rare 30 / 40, Epic 40 / 50, Prime 60 / 100.
   // Epic extra bars, Prime shield and Prime run-long regen dropped (the HealthRules code for them stays, unused).
   meds: {
-    common:   { instant: { name: 'Painkiller Injector', heal: 15, time: 10 },  overTime: { name: 'Basic Medkit', heal: 10, time: 0 }, useTime: 3.0, grid: [1, 1] },
-    uncommon: { instant: { name: 'Combat Injector', heal: 25, time: 10 },  overTime: { name: 'Combat Kit', heal: 20, time: 0 }, useTime: 2.5, grid: [1, 1] },
-    rare:     { instant: { name: 'Collagen Stim', heal: 40, time: 12 },  overTime: { name: 'First Aid Kit', heal: 30, time: 0 }, useTime: 2.0, grid: [1, 2],
+    common:   { instant: { name: 'Painkiller Injector', heal: 15, time: 10 },  overTime: { name: 'Basic Medkit', heal: 10, time: 0, bleedPatch: 1 }, useTime: 3.0, grid: [1, 1],
+                bandage: { name: 'Bandages', heal: 0, time: 0, bleedPatch: 2, grid: [1, 1] } }, // 2026-11-28 Bleeds (Laurent): -2 stacks
+    uncommon: { instant: { name: 'Combat Injector', heal: 25, time: 10 },  overTime: { name: 'Combat Kit', heal: 20, time: 0, bleedPatch: 2 }, useTime: 2.5, grid: [1, 1],
+                tourniquet: { name: 'Tourniquet', heal: 0, time: 0, bleedPatch: 3, grid: [1, 1] } }, // 2026-11-28 Bleeds (Laurent): -3 stacks
+    rare:     { instant: { name: 'Collagen Stim', heal: 40, time: 12 },  overTime: { name: 'First Aid Kit', heal: 30, time: 0, bleedPatch: 3 }, useTime: 2.0, grid: [1, 2],
                 // 2026-11-17 (Laurent): the Injector, a third Rare med: no health, the PER4M stamina boost (80 s, not the PER4M's 300 s: Laurent 2026-11-21), and for slowResist.time s every
                 // slow on the player is cut by slowResist.cut, in strength and length (0.4: the hurt slow x0.5 for 2 s becomes x0.7 for 1.2 s). Found like the other Rare meds: a Rare
                 // Med roll picks instant, over time, Injector or Test Tubes, each equally likely (R220). Look: white, lab-made (item-models.js).
-                injector: { name: 'Adrenaline Stim', heal: 0, time: 0, staminaBoost: { time: 80, mul: 0.5 }, slowResist: { time: 20, cut: 0.4 } } },
-    epic:     { instant: { name: 'Experimental Stim', heal: 50, time: 10 },  overTime: { name: 'Injury Kit', heal: 40, time: 0 }, useTime: 1.5, grid: [1, 2] },
+                injector: { name: 'Adrenaline Stim', heal: 0, time: 0, staminaBoost: { time: 80, mul: 0.5 }, slowResist: { time: 20, cut: 0.4 } },
+                hemoband: { name: 'Hemoband', heal: 0, time: 0, bleedPatch: 4, grid: [1, 1] } }, // 2026-11-28 Bleeds (Laurent): -4 stacks
+    epic:     { instant: { name: 'Experimental Stim', heal: 50, time: 10 },  overTime: { name: 'Injury Kit', heal: 40, time: 0, bleedPatch: 4 }, useTime: 1.5, grid: [1, 2],
+                coagulant: { name: 'Coagulant', heal: 0, time: 0, bleedPatch: 5, bleedImmune: 30, grid: [1, 1] } }, // 2026-11-28 Bleeds (Laurent): an Epic Stim, -5 stacks and no new stack for 30 s
     // Prime instant: + the PER4M stamina boost (stamina costs and drains x mul for time s; same mul as the PER4M, 120 s: Laurent 2026-11-21).
     // Prime over time: pool: the 100 HP is a store; healing pauses at full and starts again if you are hurt, until the store or the
     // time runs out (Laurent 2026-11-17). time 20 s = 5 HP (1 bar) a second [CLAUDE].
     prime:    { instant: { name: 'Cocktail Stim', heal: 100, time: 20, staminaBoost: { time: 120, mul: 0.5 } },
-                overTime: { name: 'Premium Kit', heal: 100, time: 0 }, useTime: 1.0, grid: [1, 2] }
+                overTime: { name: 'Premium Kit', heal: 100, time: 0, bleedPatch: 5 }, useTime: 1.0, grid: [1, 2] }
+  },
+  // 2026-11-28 (Laurent): Bleeds. bleedPatch on a med: stacks it takes off (kits 1 per rarity step, R1927: Basic 1 .. Premium 5;
+  // the Injectors and Stims none). bleedImmune: s with no new stack (Coagulant). The four Bleed meds heal no HP [CLAUDE]; their use
+  // time is their rarity's useTime, like every med; grid 1 x 1 [CLAUDE]. rules/bleed.js (BleedRules), game.js bleed*, pirates.js bleedStep.
+
+  bleed: {
+    on: true,
+    hpPerStack: 1,           // HP each stack takes every `every` s (Laurent)
+    every: 3,                // s
+    decayEvery: 600,         // s: one stack goes away by itself every 10 minutes (Laurent). The clock keeps running when a stack is
+                             // added, and starts again from 0 once you have none [CLAUDE]
+    maxStacks: 0,            // most stacks at once; 0 = no limit [CLAUDE]
+    chance: 1 / 6,           // a hit from an enemy that takes health (R1925: a hit the armour layer soaks whole never rolls) adds a stack
+    // Chances by source, used when the weapon or ammo kind has no bleedChance of its own. A weapon (CONFIG.weapons.<id>.bleedChance,
+    // the Shiv 1/4) or an ammo kind (CONFIG.ammoKinds.<family>.<kind>.bleedChance) wins over these. Pirate guns read their own weapon.
+    sources: {
+      pirateMelee: 1 / 4,    // a Pirate's blow (Laurent)
+      astropod: 1 / 6, mangler: 1 / 6, manglerBlast: 1 / 6, // Astropod and Mangler bites, the Mangler's death blast [CLAUDE: the base chance]
+      thrown: 1 / 6, blast: 1 / 6, // what you throw at a Pirate, your grenades on a Pirate [CLAUDE: the base chance]
+      pirate: 1 / 6          // a Pirate's round when its gun has no bleedChance
+    },
+    // Never a roll (R1924: drains never cause Bleed): Leeches, the Centipede bite, hatchlings, Astropods biting a Pirate, fire patches,
+    // flame streams (the Cutting Torch), live cables, falls, coughs, water shocks, your own grenades on you. Hit kinds on a Pirate that never roll:
+    noRollKinds: ['stream', 'burn', 'burnWall', 'leech'],
+    sameHit: 0.05,           // s: hits from one shooter inside this roll once (a shotgun's pellets are one hit) [CLAUDE]
+    immuneStopsLoss: false,  // Coagulant: false = its 30 s only stop new stacks (stacks left still bleed) [CLAUDE]
+    hurtSlow: false,         // a Bleed tick gives the hurt slow (CONFIG.player.hurtSlow)? [CLAUDE: no]
+    flash: 0.18,             // red edge flash on each of your Bleed ticks (R1926) [CLAUDE]
+    // A bleeding Pirate squirts blood (bleed-fx.js): a spurt every `pulse` s (shorter with more stacks, down to pulseMin), `drops` droplets
+    // each (+ dropsPerStack a stack, at most dropsMax), thrown out `speed` m/s from a wound at `chest` m up the body [CLAUDE: all numbers]
+    squirt: { on: true, pulse: 1.4, pulseMin: 0.45, pulseStep: 0.2, drops: 5, dropsPerStack: 2, dropsMax: 16, speed: 2.2, spread: 0.45,
+              chest: 1.15, size: 0.016, life: 1.2, gravity: 9.8, colour: 0x7a0a08, glow: 0x160000, cap: 400 },
+    hud: { label: 'BLEEDING' } // the stack count beside the health bar (R1926); the status row in the inventory reads `BLEEDING x3` [CLAUDE: wording]
   },
 
   inventory: {
@@ -3275,7 +3353,7 @@ var CONFIG = {
     hurtSlow: { factor: 0.5, time: 2.0 }, // half speed for 2 s after a hit, as the player
     noise: { walk: 5, sprint: 10, crouch: 0 }, // m heard (the same sounds as the player's, R249); the Bandit's sprint is the loud one
     stepInterval: { walk: 0.5, sprint: 0.34, crouch: 0.65 }, // s between footsteps
-    stepSoundRange: 40,      // m: a Pirate's footstep fades to nothing at this distance. 2026-11-23 (Laurent: "heard very well across walls and closed doors"): 16 -> 28; 2026-11-28 (Laurent: "much much clearer, even through walls or a closed door"): 28 -> 40 [CLAUDE number]
+    stepSoundRange: 30,      // m: a Pirate's footstep fades to nothing at this distance. 2026-11-28 (Laurent: "Reduce pirate's footstep range to 30m"): 40 -> 30. 2026-11-23 (Laurent: "heard very well across walls and closed doors"): 16 -> 28; 2026-11-28 (Laurent: "much much clearer, even through walls or a closed door"): 28 -> 40 [CLAUDE number]
     // 2026-11-23 (Laurent): a Pirate's steps through a closed door lose less than other sounds (CONFIG.audio.mix: -9 dB under 600 Hz) [CLAUDE numbers]
     // 2026-11-28 (Laurent: "much much clearer ... even when through walls or a closed door"): the door costs almost nothing (1100 Hz, -3 dB ->
     // 2400 Hz, -1 dB) and falloffPow 0.8 (other sounds 1.5) keeps them loud farther out: at 14 m about 10 dB louder than before [CLAUDE numbers]
@@ -3320,10 +3398,16 @@ var CONFIG = {
     //   Every Pirate on the channel still gets your position either way [CLAUDE numbers]
     radio: {
       on: true,
-      range: 22,               // m: a walkie's sound fades to nothing at this distance
+      range: 45,               // m: a walkie's sound fades to nothing at this distance. 2026-11-28 (Laurent: "Player currently cannot hear Rogues'
+                               // Radio chip, it should be very obvious and clear"): 45 (was 22) [CLAUDE amount]
+      // 2026-11-28: how a walkie fades with distance and through a closed door (Sfx.from's mo): falloffPow 0.6 (other sounds 1.5) keeps it
+      // loud far out (at 20 m about 70% of full, was about 3%); a closed door only dulls it a little [CLAUDE numbers]
+      place: { falloffPow: 0.6, doorMuffleHz: 2200, doorMuffleDb: -2 },
       // file: Laurent's walkie recording (2026-11-24, assets/audio/voice-walkie-blip.mp3, embedded by tools/embed-voices.sh); vol, hp, lp (Hz),
       // len (s, the blip is 0.18 s then silence). The synth blip (CONFIG.audio.foley.radio) plays only while the recording decodes.
-      blips: { on: true, every: [35, 80], firstIn: [15, 40], spread: 0.6, file: 'voiceWalkieBlip', vol: 0.8, hp: 0, lp: 0, len: 0.3 },
+      // 2026-11-28 (Laurent, the Radio chip "very obvious and clear"): vol 1.6 (was 0.8), every 20 to 40 s (was 35 to 80), the first 8 to 15 s
+      // into the run (was 15 to 40) [CLAUDE amounts]
+      blips: { on: true, every: [20, 40], firstIn: [8, 15], spread: 0.6, file: 'voiceWalkieBlip', vol: 1.6, hp: 0, lp: 0, len: 0.3 },
       callout: { on: true, maps: ['ring-station'], gap: 12, rearm: 15, spread: 0.8, keyDelay: 0.35, fill: 0.8, soundFrom: 'rogues',
                  voiceFiles: ['voiceMutter'], voiceLen: [0.9, 1.6],
                  recGap: 0.2, endBlip: true } // 2026-11-24 (Laurent): a call is his walkie recording, the talk recGap s later, the recording again when the talk ends (endBlip) // the garbled talk under the static: a phrase of the mutter recording (CONFIG.pirates.nearby.mutter.clips)
@@ -3914,6 +3998,7 @@ var CONFIG = {
       items: {                 // item id -> group, where the category's group is the wrong material
         redEpsis: 'can', blueEpsis: 'can', dietEpsis: 'can', superEpsis: 'can', liteEpsis: 'can',
         instantMed: 'glass', injectorMed: 'glass',     // every injector and stim (the kits stay cloth)
+        bandageMed: 'cloth', tourniquetMed: 'cloth', hemobandMed: 'plastic', coagulantMed: 'plastic', // 2026-11-28 (Laurent): the Bleed meds by their picked looks: gauze in film, a nylon strap, a vacuum pack, a plastic applicator [CLAUDE]
         drinkingGlass: 'glass', liquor: 'glass', soilJar: 'glass', testTubes: 'glass', bloodSample: 'glass',
         bookDawn: 'paper', bookBirds: 'paper', bookTree: 'paper', bookStar: 'paper', bookArmoury: 'paper', bookEngine: 'paper',
         bookNight: 'paper', bookRings: 'paper', bookAstropod: 'paper', bookTides: 'paper',
@@ -4417,6 +4502,7 @@ var CONFIG = {
     // Takes: assets/audio/use/<kind>-<n>.mp3 (src/tools/cut-use-sounds.sh). Rations and Batteries keep the synth tear. The end of a
     // med (foley medDone, a small injector click) is unchanged. kinds: level of each [CLAUDE]
     sampleUse: { on: true, pitch: 0.04, volVar: 0.08, moanDelay: 1.3, // s after the wrapper flick before the moan: the last swallow (0.3 s before it, 1.9 s long) is mostly breathed out [CLAUDE]
+      kitKinds: ['overTime', 'bandage', 'tourniquet', 'hemoband'], // 2026-11-28: med kinds that play the kit's velcro; the others the injector [CLAUDE]
       kinds: { medkit: 0.14, injector: 0.16, candyBite: 0.16, candyMunch: 0.12, candySwallow: 0.14, candyMoan: 0.14 } }, // candy*: his candy bar crunch and munch (bite, munch events of the Smoke Sensitive bars), his swallow then breath (every swallow), the moan of content (once a bar is finished, Laurent 2026-11-25)
     // 2026-11-25 (Laurent): footstep recordings in place of the synth step cues (CONFIG.audio.foley step ... pirateStep, kept for when
     // a take is missing or this is off). Takes: assets/audio/steps/<cue>-<n>.mp3, cut and levelled by src/tools/cut-step-sounds.sh, embedded
@@ -5508,6 +5594,18 @@ var CONFIG = {
         fitMin: 0.15, fitMax: 1.2, // s a fit of flickering lasts
         dimLevel: 0.15,            // brightness during a dropout (0 = black)
         stepMin: 0.03, stepMax: 0.12 // s per flicker step
+      },
+      // 2026-11-28 (Laurent: "Player should be able to shoot lights to create dark areas where pirates have a harder time spotting the player"):
+      // a round of yours through a lamp (its fixture and glowing face) breaks it: dark for the rest of the raid, so Pirates see you there
+      // only as CONFIG.pirates.detect lightMin / lightFull allow. Look.shootLamps, game.js lampShot. Raids only (not the HUB range). [CLAUDE: numbers]
+      shot: {
+        on: true,
+        pad: 0.05,         // m the hit box is grown on every side, so a round that grazes the fixture counts
+        pierce: true,      // a round breaks every lamp on its line up to where it stops (false: the first one only)
+        noise: 20,         // m: Astropods and Pirates hear it shatter this far (Laurent's glass rule, CONFIG.glass.breakNoise)
+        sound: 'item',     // Sfx.shatter kind: 'item' = the small fragile item glass break [placeholder: Laurent picks by ear]
+        soundRange: 30,    // m the shatter is heard by you
+        sparks: true       // a spark burst where the round hit it (BulletFX, silent)
       }
     },
     flashlight: {           // [R123 T / LB, R128 b c]
@@ -6302,6 +6400,15 @@ var CONFIG = {
       // the same shape as the sprint bob but smaller. Grows with your speed (full at walk speed; crouched and slow paces bob less),
       // none in the air or sprinting (the sprint bob takes over). aimKeep: share left while aimed down the sights. blend: per s
       // to fade in and out. Pose units as above: m and rad. Guns, box guns and melee weapons. Numbers [CLAUDE].
+      // 2026-11-28 (Laurent: "add some sway to the weapon when moving the mouse or the player moves while ADS"), on top of the
+      // hip sway and walking bob kept while aiming (sway.aimScale, walkBob.aimKeep). Scaled by the aim share and sway.weight
+      // (heavier guns swing further and settle slower); off during a reload. Visual only: shots still go to the crosshair. [CLAUDE: amounts]
+      aimSway: { on: true,
+        look: { lag: 0.008, max: 0.03, stiffness: 70, damping: 9, roll: 0.6, side: 0.05 }, // rad the sights trail per rad/s of turn, rad cap,
+                            // spring (damping under 2 x sqrt(stiffness): they swing past centre once), roll and m of side shift per rad of trail
+        move: { yaw: 0.010, pitch: 0.006, side: 0.0015, up: 0.0012 },  // figure eight at full walk speed: rad, rad, m, m
+        strafe: { roll: 0.035, side: 0.003, stiffness: 40, damping: 10 } // lean at full walk speed sideways: rad, m; spring
+      },
       walkBob: { on: true, up: 0.007, side: 0.009, forward: 0.003, pitch: 0.02, yaw: 0.012, roll: 0.03, aimKeep: 0.2, blend: 8 },
       // ---- 2026-11-12: bare melee with a gun in hand is a gun-butt strike (Laurent). The hit itself stays instant at the
       // press (rules unchanged); the motion fits CONFIG.melee.cooldown. u = share of the swing time. ----
@@ -6487,7 +6594,8 @@ var CONFIG = {
     // models: BPHS (screen) and LED Picture (glass); Water Bottle is the steel one, Sun Amulet gold, MRE and Book not fragile.
     // 2026-11-12 [Laurent]: the Holographic Screen, Holoscreen Chip and Motherboard (Upgrades) are Fragile too
     fragileKinds: [],        // 2026-11-25 (Laurent: "Meds by default shouldn't be all fragile"): was ['med']
-    fragileMeds: ['instant', 'injector'], // 2026-11-25 (Laurent): only the injectors break: every med kind 'instant' (Painkiller and Combat Injectors, the Stims) and the Adrenaline Stim; the kits land
+    fragileMeds: ['instant', 'injector'], // 2026-11-28 (Laurent): none of the Bleed meds is fragile (the Coagulant was)
+    // 2026-11-25 (Laurent): only the injectors break: every med kind 'instant' (Painkiller and Combat Injectors, the Stims) and the Adrenaline Stim; the kits land
     fragile: ['brokenHolo', 'ledPicture', 'holoScreen', 'holoChip', 'motherboard', 'pillBottle', 'feralTomato', // 2026-11-25: + the Empty Pill Bottle (amber glass, look A), the Feral Tomato (R1488)
       'antibiotics', 'testTubes', 'drinkingGlass', 'liquor', 'soilJar', 'emc'], // emc: 2026-11-25 (Laurent, R1489); the Blood Sample taken out (Laurent: of the meds, only injectors, test tubes, the pill bottle)
     fragileNoiseMul: 2,      // 2026-11-25 (Laurent: "x2 like metal"); no item uses it now: a splat is heard as a plain landing (6 m, Laurent), glass breaking shatterNoise
@@ -6963,16 +7071,77 @@ var CONFIG = {
     }
   },
 
-  // 2026-11-23 (Laurent): Rations can be eaten: the Ration Crackers and the MRE (his pick: both). Held like a med: Fire eats it,
-  // useTime s (you can walk, not shoot), then it heals over time like the colas (his pick: "Heal over time").
-  // heal: HP, healTime: s it takes [CLAUDE placeholders, change any time]
-  rations: {
-    useTime: 3.0,              // s to eat (the med's use bar) [CLAUDE]
-    chewFirst: 0.5,            // s before the first bite (after the wrapper tears) [CLAUDE]
-    chewEvery: 0.6,            // s between bites (the chew sound, CONFIG.audio.foley.chew) [CLAUDE]
+  // 2026-11-23 (Laurent): Rations can be eaten: the Ration Crackers and the MRE (his pick: both); eating heals over time like the
+  // colas (his pick: "Heal over time"). 2026-11-28 (Laurent): every food has its own eating animation, run like an Epsis Cola
+  // (food.js, rules/food.js): held in the right hand, Fire starts it, the benefit at the end, interrupted like a can
+  // (CONFIG.cola.interrupt). His picks 2026-11-28: the Water Bottle, Food Paste Tube and Feral Tomato are eaten too; they heal
+  // over time; the empty bottle and tube are tossed like the can; Crackers and MRE are torn open, then bitten.
+  // style: 'twist' (the left hand twists the cap off, reusing the Cola's twist), 'tear' (the left hand tears the pack, then bites),
+  // 'bite' (raised to the mouth and bitten, it shrinks with each bite). heal: HP over healTime s [CLAUDE placeholders for the
+  // three new ones; Crackers and MRE kept]. use: 'drink' (swallows) or 'squeeze' (the tube flattens with each squeeze).
+  // 2026-11-28 (Laurent): "the food heals as much or less than the Basic Medkit" (CONFIG.meds.common.overTime.heal, 10 HP): no food
+  // heals more (tests/food.test.js checks it); the MRE was 30 and the Food Paste 15, both now 10.
+  // land: 'can' (the Cola's clatter where it lands, heard) or 'soft' (no clatter). Any timing below can be set per food too.
+  food: {
     kinds: {
-      rationCrackers: { heal: 10, healTime: 20 },
-      mre:            { heal: 30, healTime: 30 }
+      waterBottle:    { style: 'twist', use: 'drink',   heal: 10, healTime: 20, land: 'can' },  // the dented steel bottle (look B)
+      foodPaste:      { style: 'twist', use: 'squeeze', heal: 10, healTime: 20, land: 'soft', drinkTime: 1.8, gulpEvery: 0.5 },
+      rationCrackers: { style: 'tear',  heal: 10, healTime: 20 },
+      mre:            { style: 'tear',  heal: 10, healTime: 30, drinkTime: 2.8 },
+      feralTomato:    { style: 'bite',  heal: 10, healTime: 20 }
+    },
+    // Times (s) per style [CLAUDE]: openTime = up and opened (the twist, the tear, the raise), popAt = the cap off / the tear /
+    // the first bite (it is used up from here), twistLead = the cap starts turning this long before, drinkTime = the drinking or
+    // the bites, a swallow or bite every gulpEvery s from gulpFirst, tossTime = the toss or the lowering, tossRelease = its share
+    // when it leaves the hand. Crackers: 0.8 + 2.2 = 3 s, the old Ration use time.
+    styles: {
+      twist: { openTime: 1.2, popAt: 0.85, twistLead: 0.5, drinkTime: 2.0, gulpEvery: 0.55, gulpFirst: 0.35, tossTime: 0.7, tossRelease: 0.5 },
+      tear:  { openTime: 0.8, popAt: 0.5, twistLead: 0, drinkTime: 2.2, gulpEvery: 0.6, gulpFirst: 0.15, tossTime: 0.5, tossRelease: 0.6 },
+      bite:  { openTime: 0.6, popAt: 0.58, twistLead: 0, drinkTime: 1.8, gulpEvery: 0.6, gulpFirst: 0.55, tossTime: 0.45, tossRelease: 0.6 }
+    },
+    // The cap (twist): it turns `turns` rad over the twist (the hand turns with it `handTurn` rad, then lets go and takes it again,
+    // as a screw cap is turned), rises `rise` m as it unscrews, then the hand lifts it off `lift` m and takes it out of view.
+    // The hand on the cap reuses the Cola's (CONFIG.cola.twist.hand, fingers and CONFIG.cola.left.aim, away).
+    // tilt: 0 = the hand flat on the cap as on the Cola's lid, toward 1 = its forearm line tipped down toward aim (CONFIG.cola.left.aim when unset)
+    cap: { turns: 7.5, handTurn: 1.25, regrips: 2, rise: 0.004, lift: 0.05, tilt: 0 },
+    // The tear (tear): the left hand takes the top corner (index hooked as on the Cola's tab, CONFIG.cola.left) and pulls a strip
+    // `strip` m deep off the top, up `pull[0]` m and out to the left `pull[1]` m, turning it `twist` rad
+    tear: { strip: 0.014, pull: [0.035, 0.06], twist: 0.7 },
+    // Bites: on each one the food goes `in` m toward you and back in `time` s; the tomato shrinks to `shrink` of its size by the end
+    bite: { in: 0.025, time: 0.22, nod: 0.6, shrink: 0.2 },
+    squeeze: { flat: 0.45, pulse: 0.12, time: 0.25 }, // the tube: flattened to `flat` of its depth by the end; each squeeze presses `pulse` more for `time` s
+    // The tossed bottle and tube (as CONFIG.cola.can): m/s off the hand, tumble; they bounce, slide and lie there `stay` s
+    toss: { speed: 2.4, up: 1.5, side: 1.0, spin: 12, bounce: 0.35, slide: 3, stay: 30 },
+    // First person, camera space (x right, y up, -z forward; rot radians, x y z) [CLAUDE, tuned on screen]. The point placed is
+    // the food's mouth end (the cap end, the pack's top) for twist and tear, its middle for bite; the food hangs down from it.
+    // gripAt: where the right hand closes, as a share of the length from the top (twist, tear); headTilt: rad the view tips back.
+    view: {
+      twist: { gripAt: 0.5, headTilt: 0.3, sip: { dip: 0.7, head: 0.5 },
+        hold:  { pos: [0.15, 0.01, -0.34], rot: [0.1, -0.5, -0.06] },
+        open:  { pos: [0.09, -0.06, -0.36], rot: [0.3, -0.3, 0.0] },  // upright and to the right, so the twisting hand leaves some bottle in view
+        mouth: { pos: [0.012, -0.068, -0.08], rot: [1.95, 0.0, 0.0] },
+        mouthDip: { pos: [0.02, -0.085, -0.1], rot: [1.6, 0.0, 0.0] },
+        cock:  { pos: [0.16, -0.03, -0.24], rot: [0.5, -0.4, -0.5] },
+        toss:  { pos: [0.22, -0.08, -0.42], rot: [-0.4, -0.2, -0.9] } },
+      squeeze: { gripAt: 0.78, headTilt: 0.12, sip: { dip: 0.5, head: 0.4 }, // the Food Paste Tube (twist + squeeze): less tipped back; held by the crimped end
+        hold:  { pos: [0.13, -0.03, -0.3], rot: [0.1, -0.5, -0.06] },
+        open:  { pos: [0.08, -0.05, -0.32], rot: [0.3, -0.3, 0.0] },
+        mouth: { pos: [0.012, -0.066, -0.075], rot: [1.65, 0.0, 0.0] },
+        mouthDip: { pos: [0.018, -0.078, -0.095], rot: [1.45, 0.0, 0.0] },
+        cock:  { pos: [0.16, -0.03, -0.24], rot: [0.5, -0.4, -0.5] },
+        toss:  { pos: [0.22, -0.08, -0.42], rot: [-0.4, -0.2, -0.9] } },
+      tear: { gripAt: 0.72, headTilt: 0.06,
+        hold:  { pos: [0.14, -0.06, -0.32], rot: [0.05, 0.9, 0.0] },
+        open:  { pos: [0.05, -0.03, -0.3], rot: [0.05, 1.15, 0.05] },
+        mouth: { pos: [0.01, -0.045, -0.1], rot: [1.25, 1.2, 0.0] },
+        cock:  { pos: [0.14, -0.12, -0.3], rot: [0.0, 0.9, 0.0] },
+        toss:  { pos: [0.2, -0.42, -0.3], rot: [-0.3, 0.9, 0.0] } },  // the empty pack goes down out of view (crumpled away)
+      bite: { headTilt: 0.04,
+        hold:  { pos: [0.13, -0.11, -0.3], rot: [0.0, 0.0, 0.0] },
+        open:  { pos: [0.03, -0.07, -0.18], rot: [0.1, 0.0, 0.0] },
+        mouth: { pos: [0.01, -0.06, -0.11], rot: [0.15, 0.0, 0.0] },  // its side to the mouth (the calyx stays up)
+        cock:  { pos: [0.1, -0.1, -0.22], rot: [0.3, 0.0, 0.0] },
+        toss:  { pos: [0.16, -0.4, -0.26], rot: [0.0, 0.0, 0.0] } }   // the empty hand goes down out of view
     }
   },
   held: {
@@ -7368,9 +7537,10 @@ var CONFIG = {
   },
 
   itemModels: {
+    bleedBand: 0x6a0c12, // 2026-11-28 (Laurent): the deep red band on every Bleed med (Bandages, Tourniquet, Hemoband, Coagulant), so they read as Bleed meds [shade CLAUDE]
     shareLoose: true, // 2026-11-26 load time [CLAUDE]: loose loot on floors and racks of one look copies one model built once (item-look.js looseModel; shared geometry and materials, same picture). false = every item builds its own, as before
     // The options Laurent picked (Round 51): per item type. med.bigDressing: Rare, Epic and Prime dressings as version D, E or F (R213: E, trauma pouch)
-    pick: { med: { instant: "A", overTime: "B", bigDressing: "E", testTubes: "C", bloodSample: "A", surgeryTools: "B", antibiotics: "A" }, // 2026-11-17: the unusable Medical items; Laurent's picks
+    pick: { med: { instant: "A", overTime: "B", bigDressing: "E", testTubes: "C", bloodSample: "A", surgeryTools: "B", antibiotics: "A", bandage: "B", tourniquet: "A", hemoband: "B", coagulant: "C" /* 2026-11-28 Bleed meds, Laurent's picks (R1928): A Field issue, B Sealed packs, C Salvage tech */ }, // 2026-11-17: the unusable Medical items; Laurent's picks
       ammo: { ballistic: "D", shells: "D", fuel: "B", plasma: "A", flare: "A", "ballistic:ap": "C", "ballistic:frag": "C", "shells:slug": "C", "shells:razor": "C", "ballistic:shock": "C", "shells:dragonspit": "C" }, // R402: ammo kinds all C (clips and carriers)
       key: "A",
       quest: { importantDocument: "A", doctorsNote: "A", doctorsApple: "A", recipeBookRig: "A", recipeBookAsclepius: "A", captainsJournal: "B" /* 2026-11-27 (Laurent, R1580): the Field Log; */ /* 2026-11-26: the old plain Book (valuable look B) */ }, // 2026-11-23: the Supply Document, one look (a clipboard); 2026-11-26: the Doctor's Note and The Apple, one look each
@@ -7382,7 +7552,7 @@ var CONFIG = {
         rationCrackers: "B", flask: "A", drinkingGlass: "A", liquor: "C", coffee: "B", soilJar: "A", plushie: "A",
         redEpsis: "A", blueEpsis: "A", dietEpsis: "A", superEpsis: "A", liteEpsis: "A",
         foodPaste: "C", pillBottle: "A", rags: "A", utensil: "A", feralTomato: "B" /* 2026-11-25; Laurent picked paste C (no words) and tomato B, the rest A until he picks */ }, // 2026-11-22: Light Stick, one look (models/lightstick.js). 2026-11-21: Epsis Cola, one look (models/cola-can.js) // 2026-11-17: Laurent's picks (flask: A until Laurent picks)
-      storage: { leatherPouch: "C", metalCase: "C", rookBag: "C", weaponBox: "C", largeCase: "C", blackBag: "C", keyWallet: "C", giftBox: "C" /* 2026-11-23: the trader's Gift Box */, craftsman: "D" /* 2026-11-26: Laurent picked D (Branded, loop 2: LysCo, warm grey), to match its LysCo description (R1565; was C) */ }, // keyWallet: R1271 the Rubber pouch (models/keycards.js buildWallet) // R418: Laurent picked loop C (Branded, loop 1) for all six
+      storage: { leatherPouch: "C", metalCase: "C", rookBag: "C", weaponBox: "C", largeCase: "C", blackBag: "C", keyWallet: "C", giftBox: "C" /* 2026-11-23: the trader's Gift Box */, craftsman: "D" /* 2026-11-26: Laurent picked D (Branded, loop 2: LysCo, warm grey), to match its LysCo description (R1565; was C) */, medCase: "C", portableWardrobe: "C" /* 2026-11-28 [CLAUDE] until Laurent picks */ }, // keyWallet: R1271 the Rubber pouch (models/keycards.js buildWallet) // R418: Laurent picked loop C (Branded, loop 1) for all six
       light: { scavLight: "B", xls5Narrow: "A", blueTint: "A", xls5Wide: "A", hdWorklite: "B", dssSpot: "A", darksights: "D" },
       armour: { armourCommon: "A", armourUncommon: "A", armourRare: "A", armourEpic: "A", armourPrime: "A", scrapArmour: "A", scorchedIron: "A", pirateArmour1: "B", pirateArmour2: "B" },
       helmet: { workerHelmet: "A", securityHelmet: "A", weldingMask: "A", evaHelmet: "A", militaryHelmet: "A", raiderHelmet: "A", marineHelmet: "A", rogueHelmet: "A" }, // 2026-11-21: one look each (models/helmets.js)
@@ -7409,14 +7579,18 @@ var CONFIG = {
            weaponBox:    { brand: 'mil', colour: 0x5a3e3c },  // muted maroon
            largeCase:    { brand: 'lys', colour: 0x7f6e4e },  // ochre
            blackBag:     { brand: 'lys', colour: 0x26272a },  // black
-           craftsman:    { brand: 'mil', colour: 0x5d6b5f } }, // 2026-11-26 [CLAUDE]: muted grey-sage
+           craftsman:    { brand: 'mil', colour: 0x5d6b5f },  // 2026-11-26 [CLAUDE]: muted grey-sage
+           medCase:      { brand: 'lys', colour: 0xb9b6ae },  // 2026-11-28 [CLAUDE]: off-white
+           portableWardrobe: { brand: 'mil', colour: 0x4b4f56 } }, // 2026-11-28 [CLAUDE]: charcoal
       D: { leatherPouch: { brand: 'lys', colour: 0x4a3428 },  // dark brown leather
            metalCase:    { brand: 'mil', colour: 0x9c9282 },  // sand grey
            rookBag:      { brand: 'lys', colour: 0x5e4c5c },  // dusty plum
            weaponBox:    { brand: 'lys', colour: 0x56636e },  // blue-grey
            largeCase:    { brand: 'mil', colour: 0x7a5440 },  // muted rust
            blackBag:     { brand: 'mil', colour: 0x1f2023 },  // black
-           craftsman:    { brand: 'lys', colour: 0x6b5f52 } }  // 2026-11-26 [CLAUDE]: warm grey
+           craftsman:    { brand: 'lys', colour: 0x6b5f52 },  // 2026-11-26 [CLAUDE]: warm grey
+           medCase:      { brand: 'mil', colour: 0x8a8f86 },  // 2026-11-28 [CLAUDE]: pale grey-green
+           portableWardrobe: { brand: 'lys', colour: 0x5a4f4a } }  // 2026-11-28 [CLAUDE]: dark taupe
     },
     budget: 400,             // triangles per item (3D Assets default for a prop: 50 to 400)
     bigScale: 1.3,           // Rare, Epic and Prime meds (1x2 in the grid) are this much bigger than Common and Uncommon
@@ -8527,7 +8701,10 @@ CONFIG.mapRules = {
       'spawn.shrinkPerMinute': 0.1,
       'spawn.baseInterval': 45,
       'spawn.firstAt': 10,
-      'pirates.maxAlive': 10
+      'pirates.maxAlive': 10,
+      // 2026-11-28 (Laurent: "0 Astropods and 0 Roaches, only Rogues"): no Astropod spawns and no Roaches on Ring Station
+      'spawn.maxAlive': 0,
+      'roaches.rules.count': 0
     } },
     // 2026-11-27 (Laurent: "ramp up the number of Pirates in the map, as much as Asclepius can hold it"). Measured in the game on
     // Asclepius: 12 Pirates alive cost about 4 ms a frame of game logic, 16 about 8 ms (the knee; Astropods and drawing need the rest).
