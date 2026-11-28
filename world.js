@@ -611,6 +611,7 @@ var World = (function () {
         (built.solids || [{ x: p.x, z: p.z, w: p.w, d: p.d, h: p.h }]).forEach(function (q) { // F1: the L desk has two
           var sb = { minX: q.x - q.w / 2, maxX: q.x + q.w / 2, minZ: q.z - q.d / 2, maxZ: q.z + q.d / 2, top: b0 + q.h, base: b0, mat: p.type === 'crate' ? 'crate' : 'metal' }; // base (2026-11-19): the floor it stands on (raised or sunk), for Pirates' cover heights // R83 melee sound; crates keep theirs with a model (2026-11-19)
           if (q.stepUp) sb.stepUp = q.stepUp; // S5 (2026-11-18): the shuttle's ramp, walked up like the map's ramps
+          if (q.part) sb.part = q.part; // 2026-11-28: a shuttle piece (PropRules.shuttleSolids), for Pirates' obstacle list (pirates.js env.obst)
           if (q.aiFree) { sb.aiStepUp = q.aiStepUp; sb.aiFree = true; } // ...and by Pirates (PropRules.aiGround)
           if (softProp(p)) sb.soft = true;   // 2026-11-21: AP Rounds pass through it (CONFIG.propModels.softTypes)
           if (CONFIG.fuelSpill && (CONFIG.fuelSpill.types || []).indexOf(p.type) >= 0) sb.fuelCan = { id: p.id || (p.type + '@' + p.x + ',' + p.z), x: p.x, z: p.z, base: b0 }; // 2026-11-23 (R1361): it spills when shot (fuel-spill.js)

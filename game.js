@@ -121,7 +121,7 @@
     Look.init(renderer, scene, camera, built.lamps);
     builtLamps = built.lamps; // room culling C0: the lamp faces, for DTO.drawStats
     Look.reset(Math.random); // the menu backdrop gets a light roll too
-    Doors.build(scene, LEVEL);
+    Doors.build(scene, LEVEL, solids); // 2026-11-28: the walls, so open panels slide only into walls
     addGargantuan(); // 2026-11-27: the Gargantuan Larva on a map that has one (Depot Floor 1)
     Hazards.init(scene, LEVEL); // brief v0.52: puddles, glass, grating, chains, sensors, live cables
     FuelSpill.init(scene); FuelSpill.reset(); // 2026-11-23 (R1361): shot Fuel Cans spill gas
@@ -3837,8 +3837,13 @@
   // seat sits you down; seated you only look (all round on swivel seats), everything in your hands still works (R1291).
   function seatTarget() {
     if (!CONFIG.seats || !CONFIG.seats.on || typeof SeatRules === 'undefined' || player.seat || player.climbing || player.pull || !player.onGround) return null;
-    return SeatRules.target(CONFIG.seats, seatProps(), player.x, player.z, player.y, player.yaw);
+    var e = eyePos(), cp = Math.cos(player.pitch), ray = { x: e.x, y: e.y, z: e.z, dx: -Math.sin(player.yaw) * cp, dy: Math.sin(player.pitch), dz: -Math.cos(player.yaw) * cp };
+    var s = SeatRules.target(CONFIG.seats, seatProps(), player.x, player.z, player.y, player.yaw, ray);
+    // 2026-11-28 (Laurent): the seat is offered only after you have looked right at it CONFIG.seats.lookHold s (a break restarts it)
+    var now = performance.now() / 1000; if (now - seatLook.last > 0.2) seatLook.prop = null; seatLook.last = now;
+    return SeatRules.held(CONFIG.seats, seatLook, s, now) ? s : null;
   }
+  var seatLook = { prop: null, since: 0, last: 0 }; // the seat you are looking at and since when (SeatRules.held)
   // 2026-11-24 performance: only the props that are seats (SeatRules.kind), in map order, kept until the props or the seat kinds change
   var seatCache = { props: null, n: -1, kinds: null, list: null };
   function seatProps() {

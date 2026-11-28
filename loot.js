@@ -49,6 +49,9 @@ var Loot = (function () {
       // 2026-11-23 (Laurent): every container but Safes, Stashes and Vaultboxes (CONFIG.loot.emptyExcept) is empty one run in three
       // (CONFIG.loot.emptyChance), Free loot included. Quest items (handled above) and keys, rolled or placed by hand, are never emptied
       if (L.emptyChance && (L.emptyExcept || []).indexOf(b.def.type || 'locker') < 0 && !b.corpse && !b.def.keyItem && !/^(key|quest)/.test(b.def.loot || '') && sure.indexOf(b.def.loot) < 0 && (rand || Math.random)() < L.emptyChance) b.items = [];
+      // 2026-11-28 (Laurent): a container's own luck rule (CONFIG.loot.luckyContainers): an extra item now and then, never emptied
+      var lk = LootRules.lucky(L, (typeof LEVEL !== 'undefined' && LEVEL && LEVEL.keyMap && LEVEL.keyMap.file) || '', b.def.id, rand || Math.random);
+      if (lk) b.items.push(lk);
       // 2026-11-22 (R1250): a named key placed by hand in BluuPrints (container field keyItem). Free loot holds only the key
       var hk = b.def.keyItem ? LootRules.namedKeyItem(L, b.def.keyItem) : null;
       if (hk) { if (b.floor && !b.rack) b.items = [hk]; else b.items.unshift(hk); }

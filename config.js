@@ -364,6 +364,9 @@ var CONFIG = {
       bunker: { thick: 0.22, frame: 0.3, ribs: 4, ribH: 0.16, ribOut: 0.07, panel: 0x5b6567, rib: 0x353c3e, bolt: 0x2c3031 }, // ribOut: m each rib stands off each face (thick + 2 ribOut must stay under 0.4, the two walls)
       // window (Laurent's picture 1, 2026-11-18): colours from the picture [CLAUDE]; seeThrough (R767 B): you, and Pirates, see
       // through the windows of a shut door (hex doors' small window too); opacity: how much of the glass colour shows
+      // stacked (2026-11-28, R1886 "Stacked panels"): doors with no wall beside them long enough for the other looks; thick: m each leaf,
+      // gap: m between the two layers' centres [CLAUDE]. Never in the pool: chosen only when nothing else fits (doors.js lookOf)
+      stacked: { thick: 0.07, gap: 0.08 },
       window: { thick: 0.1, panel: 0x5b8794, rim: 0x83a7b1, trim: 0xc8ad32, groove: 0x2a383d, mark: 0xb8392a, glass: 0x7fa6ae, glassShine: 0x2a3a3e, seeThrough: true, opacity: 0.3 }
     },
     cutTime: 4.0,            // s holding interact with the Cutting Torch in hand to cut a lock [FIXED] (R20: in hand)
@@ -2538,6 +2541,10 @@ var CONFIG = {
     // 2026-11-23 (Laurent): chance a container (Free loot too) holds nothing this run, except the types in emptyExcept (Safes, Stashes, Vaultboxes).
     // Quest items and keys are never emptied. 0 turns it off
     emptyChance: 1 / 3,
+    // 2026-11-28 (Laurent): unique loot rules for single containers, keyed '<map file>:<container id>' (rules/loot.js lucky). Each run, with
+    // `chance`, the container holds one extra item: one of the named items of `cat` at `rarities`, each item equally likely [CLAUDE: the
+    // split, and that it is added on top of the usual roll and kept on an empty run]. The RIG: the lone drum in the Work Bay's east corner.
+    luckyContainers: { 'test-map:fxc-s7-1': { chance: 0.01, cat: 'upgrade', rarities: ['epic', 'prime'] } },
     emptyExcept: ['safe', 'blackSafe', 'stash', 'rogueStash', 'vaultbox'],
     containers: {            // working names (A5 table 2) [FIXED: R29]
       locker: { name: 'SMALL LOCKER', min: 1, max: 3, big: false },
@@ -3330,7 +3337,7 @@ var CONFIG = {
     },
 
     // Behaviour numbers shared by all types
-    move: { turnRate: 7, arriveDist: 0.6, avoidMargin: 0.3, cornerPad: 0.25, stuckTime: 2.5, hazardAvoid: 0.8, stuckGiveUp: 0.6, wallsInLine: true }, // wallsInLine (2026-11-20): walls inside a room count when it checks a straight walk; // hazardAvoid: m it looks ahead for a hazard; stuckGiveUp: s without progress before it stops steering round a hazard and walks through (2026-11-13 playtest fix)
+    move: { turnRate: 7, arriveDist: 0.6, avoidMargin: 0.3, cornerPad: 0.25, stuckTime: 2.5, hazardAvoid: 0.8, stuckGiveUp: 0.6, wallsInLine: true, gridMargins: [3, 'room'] }, // gridMargins (2026-11-28): the short grid walk round props, tried in turn when the one before finds no way: m round it and the target, or 'room' (its whole room) [CLAUDE]; // wallsInLine (2026-11-20): walls inside a room count when it checks a straight walk; // hazardAvoid: m it looks ahead for a hazard; stuckGiveUp: s without progress before it stops steering round a hazard and walks through (2026-11-13 playtest fix)
     wander: { pause: [0.4, 2.0], goalTimeout: 45 }, // s standing between goals; s before a goal is dropped
     squad: { followMin: 2.5, followMax: 5, spread: 1.6 }, // Raiders: m behind the leader before they close up; m before they follow; ring radius
     hide: { time: [8, 14], cornerInset: 0.9 }, // Rat: s hidden before it wanders again; m of the corner from the walls
@@ -6683,6 +6690,8 @@ var CONFIG = {
     on: true,
     range: 0.5,              // m from the seat's footprint to you (R1290, Laurent: 0.5 m)
     lookCone: 1.0,           // rad either side of where you look: the seat must be in front of you [CLAUDE]
+    aimExact: true,          // 2026-11-28 (Laurent): your line of sight must hit the seat's box (seat and back) to sit
+    lookHold: 0.5,           // s you must keep looking right at the same seat before [F] Sit shows (2026-11-28, Laurent)
     eye: 0.65,               // m from the seat top to your eyes (about 1.1 m eye height on a 0.46 m seat) [CLAUDE]
     blend: 0.35,             // s to sit down or stand up (the camera glides) [CLAUDE]
     standUpHold: 0.3,        // s a move key must be held to stand up [CLAUDE]

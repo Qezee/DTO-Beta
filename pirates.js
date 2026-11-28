@@ -582,35 +582,57 @@ var Pirates = (function () {
     if (!firstBlocker(p.x, p.z, tx, tz, r + 0.05) && !wallBlocker(p.x, p.z, tx, tz, 0.15)) { p.gpath = null; p.gClear = true; return null; }
     p.gClear = false;
     var G = p.gpath;
-    if (!G || Math.abs(G.tx - tx) > 0.5 || Math.abs(G.tz - tz) > 0.5 || env.t - G.t > 1.5 || !G.pts.length) {
-      var cell = 0.3, m = 3, x0 = Math.min(p.x, tx) - m, z0 = Math.min(p.z, tz) - m, x1 = Math.max(p.x, tx) + m, z1 = Math.max(p.z, tz) + m;
-      var nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), rr = r + 0.08, fy = p.y || 0;
-      if (nx * nz > 9000) { p.gpath = null; return null; } // too far for a local walk: the routes and corners handle it
-      var near = nearIn(env.grid, env.solids, x0 - rr, z0 - rr, x1 + rr, z1 + rr, bufG).filter(function (b) { return b.maxX > x0 - rr && b.minX < x1 + rr && b.maxZ > z0 - rr && b.minZ < z1 + rr && !b.stepUp && PropRules.blocks(b, fy, 0.05, true); }); // 2026-11-20: stair steps are walked up, never walls
-      var free = function (i, j) {
-        var x = x0 + (i + 0.5) * cell, z = z0 + (j + 0.5) * cell;
-        if (!spaceAt(x, z)) return false;
-        for (var k = 0; k < near.length; k++) { var b = near[k]; if (x > b.minX - rr && x < b.maxX + rr && z > b.minZ - rr && z < b.maxZ + rr) return false; }
-        return true;
+    // 2026-11-28 (Laurent: a Rogue stuck looking at a wall on Asclepius): a failed search is kept 1 s for the same target, so the
+    // wider search below is not run every frame
+    if (G && G.none && Math.abs(G.tx - tx) <= 0.5 && Math.abs(G.tz - tz) <= 0.5 && env.t - G.t <= 1) return null;
+    if (!G || G.none || Math.abs(G.tx - tx) > 0.5 || Math.abs(G.tz - tz) > 0.5 || env.t - G.t > 1.5 || !G.pts.length) {
+      // 2026-11-28: the grid is laid over each of CONFIG.pirates.move.gridMargins in turn: a number is the box round it and the target
+      // plus that many m; 'room' is the whole room it stands in (every piece of it) with the target. In Asclepius's Blood Bank two 12 m
+      // cabinet rows end at a counter with a gap too narrow to pass: a Rogue in the pocket by the counter had the way back round the row
+      // off its 3 m grid, walked into the counter, gave up, and picked the same way again for good, looking at the wall
+      var roomBox = function () {
+        var here = LevelGraph.byId(LEVEL)[p.space]; if (!here) return null;
+        var b = { x0: Math.min(p.x, tx), z0: Math.min(p.z, tz), x1: Math.max(p.x, tx), z1: Math.max(p.z, tz) };
+        LEVEL.spaces.forEach(function (q) { if ((q.floor || 0) === (here.floor || 0) && sameRoom(q, here)) { b.x0 = Math.min(b.x0, q.x0); b.z0 = Math.min(b.z0, q.z0); b.x1 = Math.max(b.x1, q.x1); b.z1 = Math.max(b.z1, q.z1); } });
+        return b;
       };
-      // 2026-11-20: a target inside a prop (a door or seam point a table stands on) can't be reached: aim at the nearest free cell
-      // within 1.5 m instead (no path at all left the Pirate circling on the corner avoidance)
-      var to = { x: tx, z: tz }, ti = Math.floor((tx - x0) / cell), tj = Math.floor((tz - z0) / cell);
-      if (!free(ti, tj)) {
-        var bestC = null, bdC = Infinity, R = Math.ceil(1.5 / cell);
-        for (var di = -R; di <= R; di++) for (var dj = -R; dj <= R; dj++) {
-          var ii = ti + di, jj = tj + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
-          var dC = di * di + dj * dj; if (dC < bdC && free(ii, jj)) { bdC = dC; bestC = { x: x0 + (ii + 0.5) * cell, z: z0 + (jj + 0.5) * cell }; }
+      var search = function (m) {
+        var bx = m === 'room' ? roomBox() : { x0: Math.min(p.x, tx) - m, z0: Math.min(p.z, tz) - m, x1: Math.max(p.x, tx) + m, z1: Math.max(p.z, tz) + m };
+        if (!bx) return null;
+        var pad = m === 'room' ? 0.3 : 0, cell = 0.3, x0 = bx.x0 - pad, z0 = bx.z0 - pad, x1 = bx.x1 + pad, z1 = bx.z1 + pad;
+        var nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), rr = r + 0.08, fy = p.y || 0;
+        if (nx * nz > 9000) return 'far'; // too far for a local walk: the routes and corners handle it
+        var near = nearIn(env.grid, env.solids, x0 - rr, z0 - rr, x1 + rr, z1 + rr, bufG).filter(function (b) { return b.maxX > x0 - rr && b.minX < x1 + rr && b.maxZ > z0 - rr && b.minZ < z1 + rr && !b.stepUp && PropRules.blocks(b, fy, 0.05, true); }); // 2026-11-20: stair steps are walked up, never walls
+        var free = function (i, j) {
+          var x = x0 + (i + 0.5) * cell, z = z0 + (j + 0.5) * cell;
+          if (!spaceAt(x, z)) return false;
+          for (var k = 0; k < near.length; k++) { var b = near[k]; if (x > b.minX - rr && x < b.maxX + rr && z > b.minZ - rr && z < b.maxZ + rr) return false; }
+          return true;
+        };
+        // 2026-11-20: a target inside a prop (a door or seam point a table stands on) can't be reached: aim at the nearest free cell
+        // within 1.5 m instead (no path at all left the Pirate circling on the corner avoidance)
+        var to = { x: tx, z: tz }, ti = Math.floor((tx - x0) / cell), tj = Math.floor((tz - z0) / cell);
+        if (!free(ti, tj)) {
+          var bestC = null, bdC = Infinity, R = Math.ceil(1.5 / cell);
+          for (var di = -R; di <= R; di++) for (var dj = -R; dj <= R; dj++) {
+            var ii = ti + di, jj = tj + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz) continue;
+            var dC = di * di + dj * dj; if (dC < bdC && free(ii, jj)) { bdC = dC; bestC = { x: x0 + (ii + 0.5) * cell, z: z0 + (jj + 0.5) * cell }; }
+          }
+          if (bestC) to = bestC;
         }
-        if (bestC) to = bestC;
-      }
-      var pts = NavRules.gridPath(free, x0, z0, nx, nz, cell, { x: p.x, z: p.z }, to);
-      p.gpath = G = { tx: tx, tz: tz, t: env.t, pts: pts || [] };
+        subTo = to.x !== tx || to.z !== tz ? to : null;
+        return NavRules.gridPath(free, x0, z0, nx, nz, cell, { x: p.x, z: p.z }, to);
+      };
+      var margins = P().move.gridMargins || [3], pts = null, subTo = null;
+      for (var mi = 0; mi < margins.length && !pts; mi++) { pts = search(margins[mi]); if (pts === 'far') { pts = null; if (!mi) { p.gpath = null; return null; } break; } }
+      p.gpath = G = { tx: tx, tz: tz, t: env.t, pts: pts || [], none: !pts, sub: subTo }; // sub: the free point it aims at instead of a target inside a prop
       if (!pts) return null;
     }
     while (G.pts.length > 1 && dist2(p.x, p.z, G.pts[0].x, G.pts[0].z) < 0.35) G.pts.shift();
     var pick = 0; // the farthest corner in clear sight (string pulling)
-    for (var k = G.pts.length - 1; k > 0; k--) if (!firstBlocker(p.x, p.z, G.pts[k].x, G.pts[k].z, r * 0.9)) { pick = k; break; }
+    // 2026-11-28: walls count too: with props only, a Rogue in the doorway of one of Asclepius's small cells skipped to a container in
+    // the next cell, through the wall between them, and pushed into that wall for good
+    for (var k = G.pts.length - 1; k > 0; k--) if (!firstBlocker(p.x, p.z, G.pts[k].x, G.pts[k].z, r * 0.9) && !wallBlocker(p.x, p.z, G.pts[k].x, G.pts[k].z, 0.15)) { pick = k; break; }
     if (pick) G.pts.splice(0, pick);
     return G.pts[0] || null;
   }
@@ -901,6 +923,15 @@ var Pirates = (function () {
     if (!xFirst) sides = [sides[1], sides[0], sides[3], sides[2]];
     var home = spaceAt(c.x, c.z), r = P().radius + 0.05;
     for (var i = 0; i < sides.length; i++) { var q = spaceAt(sides[i].x, sides[i].z); if (home && q === home && !blockedPoint(sides[i].x, sides[i].z, r)) return sides[i]; }
+    // 2026-11-28: then the middle and the two ends of each side: the spot level with it can be blocked while the rest of the side is
+    // free (Asclepius box30: wall, cabinets, counter and a cover pile round it, the Rogue sent into the pile, turning on the spot)
+    for (var i2 = 0; i2 < sides.length; i2++) {
+      var alongX = Math.abs(sides[i2].z - c.z) > Math.abs(sides[i2].x - c.x), fr = [0, -0.5, 0.5];
+      for (var f = 0; f < fr.length; f++) {
+        var sx2 = alongX ? c.x + fr[f] * w : sides[i2].x, sz2 = alongX ? sides[i2].z : c.z + fr[f] * d;
+        if (home && spaceAt(sx2, sz2) === home && !blockedPoint(sx2, sz2, r)) return { x: sx2, z: sz2 };
+      }
+    }
     // none free (a container standing on top of a crate or a desk): the nearest free point further out
     var far = standNear(p, c.x, c.z); if (blockedPoint(far.x, far.z, r) === false && far.x !== c.x) return far;
     for (var j = 0; j < sides.length; j++) if (home && spaceAt(sides[j].x, sides[j].z) === home) return sides[j];
@@ -1780,8 +1811,11 @@ var Pirates = (function () {
       if (gs) { var gq = SpaceShape.clamp(gs, p.goal.x, p.goal.z, C.radius + 0.3); p.goal.x = gq.x; p.goal.z = gq.z; }
     }
     else if (p.goal && p.gait !== 'stand') {
-      var arriveR = C.move.arriveDist, gd = dist2(p.x, p.z, p.goal.x, p.goal.z);
-      if (gd <= arriveR) p.arrived = true;
+      var arriveR = C.move.arriveDist, gd = dist2(p.x, p.z, p.goal.x, p.goal.z), GP = p.gpath;
+      // 2026-11-28: a goal inside a prop is reached at the free point the grid walk aims at instead (before, a Rogue 0.5 m from that
+      // point's cell turned on the spot for good, never close enough to the goal itself)
+      var subHere = GP && GP.sub && Math.abs(GP.tx - p.goal.x) < 0.5 && Math.abs(GP.tz - p.goal.z) < 0.5 && gd < 2 && dist2(p.x, p.z, GP.sub.x, GP.sub.z) < 0.4;
+      if (gd <= arriveR || subHere) p.arrived = true;
       else {
         var st = steer(p, p.goal);
         p.steerPt = st;
@@ -2048,7 +2082,7 @@ var Pirates = (function () {
     if (env.gridN !== SL.length || env.gridA !== SL[0] || env.gridZ !== SL[SL.length - 1] || env.wallsOn !== MV.wallsInLine) {
       env.gridN = SL.length; env.gridA = SL[0]; env.gridZ = SL[SL.length - 1]; env.wallsOn = MV.wallsInLine;
       env.walls = MV.wallsInLine === false ? [] : SL.filter(function (b) { return b.mat === 'wall' && b.active === undefined && !b.lip && (typeof b.top !== 'number' || b.top > 0.2); });
-      env.obst = ctx.solids.filter(function (b) { return b.mat !== 'wall' && b.active === undefined && typeof b.top === 'number' && b.top > 0.2 && !b.aiFree && !b.stepUp && Math.max(b.maxX - b.minX, b.maxZ - b.minZ) <= 4; }); // S5: not the shuttle's ramp and bay floor (walked on); 2026-11-20: nor a stair step (stepUp: walked up; The RIG's Office stairs stopped every Pirate at the bottom)
+      env.obst = ctx.solids.filter(function (b) { return b.mat !== 'wall' && b.active === undefined && typeof b.top === 'number' && b.top - (b.base || 0) > 0.2 && !b.aiFree && !b.stepUp && (!b.part || Math.max(b.maxX - b.minX, b.maxZ - b.minZ) <= 4); }); // 2026-11-28: the 4 m limit only for shuttle pieces (a 5 m planter on Asclepius's mezzanine was left out and Rogues walked into it: 61 planters, 19 stall rows, 5 blocks there); height over its own base (a prop in a sunk room: a 1.2 m cover pile in Asclepius's flooded Washroom, 1 m down, tops out at 0.2 and was left out, so Rogues walked into it); S5: not the shuttle's ramp and bay floor (walked on); 2026-11-20: nor a stair step (stepUp: walked up; The RIG's Office stairs stopped every Pirate at the bottom)
       env.grid = PropRules.boxGrid(SL, 2, 400); env.obstGrid = PropRules.boxGrid(env.obst, 2, 400); env.wallGrid = PropRules.boxGrid(env.walls, 2, 400);
     }
     indexDoors();
@@ -2270,7 +2304,7 @@ var Pirates = (function () {
       var bl = firstBlocker(p.x, p.z, tx, tz, r + 0.05);
       var near = env.solids.filter(function (b) { return b.maxX > Math.min(p.x, tx) - 3 && b.minX < Math.max(p.x, tx) + 3 && b.maxZ > Math.min(p.z, tz) - 3 && b.minZ < Math.max(p.z, tz) + 3 && PropRules.blocks(b, fy, 0.05, true); })
         .map(function (b) { return [+b.minX.toFixed(2), +b.maxX.toFixed(2), +b.minZ.toFixed(2), +b.maxZ.toFixed(2), +(b.minY || 0).toFixed(2), +(b.maxY || b.top || 0).toFixed(2), b.mat || b.kind || '']; });
-      return { at: [p.x, p.z], way: way, pts: G ? G.pts.length : null, blocker: bl ? [bl.minX, bl.maxX, bl.minZ, bl.maxZ] : null, near: near };
+      return { at: [p.x, p.z], way: way, pts: G ? G.pts.length : null, path: G ? G.pts.map(function (q) { return [+q.x.toFixed(2), +q.z.toFixed(2)]; }) : null, blocker: bl ? [bl.minX, bl.maxX, bl.minZ, bl.maxZ] : null, near: near };
     },
     tip: tip, // D8 (2026-11-27): the Intensity Director's tip-offs
     spawn: spawn, spawnNow: spawnNow, squadState: function () { return squads; }, setDebug: setDebug, info: info, state: state,

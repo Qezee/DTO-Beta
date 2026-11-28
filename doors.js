@@ -17,12 +17,74 @@ var Doors = (function () {
     var look = def.look && LOOKS[def.look] ? def.look : null;
     if (!look) { var hs = 0, id = String(def.id || ''); for (var i = 0; i < id.length; i++) hs = (hs * 31 + id.charCodeAt(i)) % 2147483647; look = pool[hs % pool.length]; }
     if (!LOOKS[look]) look = 'split';
-    if (look === 'hex') return { look: look, dir: 0, room: roomBeside(def, level, w), ceil: ceilOver(def, level) };
-    if (look !== 'bunker' && look !== 'window') return { look: look, dir: 1 };
-    // one panel: slides into the wall on the side with room for all of it (the rooms' walls, other doors and seams on the line)
-    var room = roomBeside(def, level, w), need = w + 0.05;
-    if (room.plus < need && room.minus < need) return { look: look, dir: 0 }; // no room for one panel: the same look in two halves that part like 'split'
-    return { look: look, dir: room.plus >= room.minus ? 1 : -1 };
+    var hexOf = function () { return { look: 'hex', dir: 0, room: roomBeside(def, level, w), ceil: ceilOver(def, level) }; };
+    if (!fitWalls) { // no wall list (a test build): the old choice from the rooms' sizes
+      if (look === 'hex') return hexOf();
+      if (look !== 'bunker' && look !== 'window') return { look: look, dir: 1 };
+      // one panel: slides into the wall on the side with room for all of it (the rooms' walls, other doors and seams on the line)
+      var room = roomBeside(def, level, w), need = w + 0.05;
+      if (room.plus < need && room.minus < need) return { look: look, dir: 0 }; // no room for one panel: the same look in two halves that part like 'split'
+      return { look: look, dir: room.plus >= room.minus ? 1 : -1 };
+    }
+    // 2026-11-28 (Laurent: panels standing out of the wall or through another wall): the slid-open panels are checked against
+    // the walls actually built on the door's line (slideFits). First the door's own look, then, if its panels do not fit, the
+    // first look in the pool whose panels do; with none, the two halves (the shortest slide)
+    var opts = [];
+    function add(lo) { opts.push(lo); }
+    function tryLook(lo) {
+      if (lo === 'hex') add(hexOf());
+      else if (lo === 'bunker' || lo === 'window') { var r = roomBeside(def, level, w), d1 = r.plus >= r.minus ? 1 : -1; add({ look: lo, dir: d1 }); add({ look: lo, dir: -d1 }); add({ look: lo, dir: 0 }); }
+      else add({ look: lo, dir: 0 }); // split: always two halves parting
+    }
+    tryLook(look); if (!def.look) pool.forEach(function (lo) { if (lo !== look && LOOKS[lo]) tryLook(lo); }); // a look set on the map door is kept
+    // a thin panel may also run off-centre (off, m) in the one wall that goes on where the room on the other face ends (a corner)
+    var offs = [0, 0.1, -0.1];
+    for (var oi = 0; oi < offs.length; oi++) for (var k = 0; k < opts.length; k++) {
+      if (offs[oi] && slideHalf(opts[k].look) > 0.095) continue;
+      if (slideFits(def, w, opts[k], false, offs[oi])) { opts[k].fit = true; opts[k].off = offs[oi]; return opts[k]; }
+    }
+    // 2026-11-28 (Laurent, R1886: "Stacked panels"): no room for any look: two thin leaves a side that slide over each other
+    // (telescopic), so the open door needs a pocket a quarter of its width each side (CONFIG.doors.looks.stacked)
+    var st = { look: 'stacked', dir: 0 };
+    for (var si = 0; si < offs.length; si++) if (slideFits(def, w, st, false, offs[si])) { st.fit = true; st.off = offs[si]; return st; }
+    opts.push(st);
+    var best = null, bestF = -1; // nothing fits: the slide with the most of its panels inside walls
+    opts.forEach(function (o) { var f = slideFits(def, w, o, true); o.share = Math.round(f * 100) / 100; if (f > bestF) { bestF = f; best = o; } });
+    best.fit = false; best.tried = opts.map(function (o) { return o.look + ':' + o.dir + ':' + o.share; }); return best;
+  }
+  // ---- 2026-11-28: do the open panels stay inside walls? fitWalls: the walls near the door being built (mat 'wall' solids) ----
+  var fitWalls = null, fitBase = 0, fitTop = 2.2, misfits = []; // fitTop: highest sample (m over the base): under the ceiling
+  function slideHalf(look) { // half the thickness of a look's sliding panels, faces and raised parts (m)
+    var L = CONFIG.doors.looks || {};
+    if (look === 'bunker') return L.bunker.thick / 2 + L.bunker.ribOut + 0.01;
+    if (look === 'stacked') return L.stacked.gap / 2 + (L.stacked.thick + 0.02) / 2 + 0.005; // both layers, stripes on
+    if (look === 'window') return (L.window.thick + 0.035) / 2 + 0.02;
+    if (look === 'hex') return (0.12 + 0.04) / 2;
+    return 0.07; // split
+  }
+  function inWall(def, lx, lz, y) {
+    var ax = def.axis === 'x', x = ax ? def.x + lz : def.x + lx, z = ax ? def.z - lx : def.z + lz, e = 0.006, yy = fitBase + y;
+    for (var i = 0; i < fitWalls.length; i++) {
+      var b = fitWalls[i];
+      if (x >= b.minX - e && x <= b.maxX + e && z >= b.minZ - e && z <= b.maxZ + e && (b.top == null || b.top >= yy - 0.02)) return true;
+    }
+    return false;
+  }
+  // the share (0..1) of sample points of a local-x span [a, b] (a < b) that are inside walls
+  function spanShare(def, a, b, hz, off) {
+    off = off || 0; var n = 0, inside = 0, ys = [0.25, fitTop / 2, fitTop], zs = [off - hz, off, off + hz];
+    for (var x = a; ; x = Math.min(b, x + 0.1)) {
+      for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) { n++; if (inWall(def, x, zs[j], ys[i])) inside++; }
+      if (x >= b) break;
+    }
+    return inside / n;
+  }
+  function slideFits(def, w, lo, share, off) {
+    var hz = slideHalf(lo.look), s0 = w / 2 + 0.04, f;
+    if (lo.look === 'stacked') f = Math.min(spanShare(def, s0, 0.75 * w + 0.03, hz, off), spanShare(def, -0.75 * w - 0.03, -s0, hz, off));
+    else if (lo.dir) f = lo.dir > 0 ? spanShare(def, s0, 1.5 * w + 0.02, hz, off) : spanShare(def, -1.5 * w - 0.02, -s0, hz, off);
+    else f = Math.min(spanShare(def, s0, w, hz, off), spanShare(def, -w, -s0, hz, off));
+    return share ? f : f > 0.999;
   }
   function ceilOver(def, level) { var c = 1e9; (level.spaces || []).forEach(function (sp) { if ((sp.id === def.a || sp.id === def.b) && sp.h) c = Math.min(c, sp.h); }); return c; }
   function roomBeside(def, level, w) {
@@ -94,7 +156,7 @@ var Doors = (function () {
   var LOOKS = {
     split: function (g, w, h, depth, dir, panelMat, frameMat, dm, lit) {
       plainFrame(g, w, h, depth, frameMat, lit);
-      return splitPanels(g, w, h, panelMat, frameMat, lit);
+      return Object.assign(splitPanels(g, w, h, panelMat, frameMat, lit), { lightY: h + 0.08 }); // 2026-11-28: the lamp on the beam (was under it, in the doorway)
     },
     // Hex (2026-11-18, Laurent's second picture): a chunky frame on each face, a hexagonal outline with all four corners cut
     // (the floor between the bottom cuts stays flat), a darker rim round it, two halves in white with orange plates (mirrored
@@ -141,7 +203,7 @@ var Doors = (function () {
       }
       var built = leaves(w, 0, leaf);
       built.windows = win.map(function (q) { return glassPane(q.p, q.x, q.y, q.w, q.h, built); });
-      built.faceZ = out; built.lightY = H - h >= 0.2 ? h + (H - h) * 0.5 : h - 0.12; // the lamp on the frame over the door, when there is room for it
+      built.faceZ = out; built.lightY = h + (H - h) * 0.5; // the lamp on the frame over the door (2026-11-28: always; under it, it hung in the open doorway)
       return built;
     },
     // one heavy slab with ribs across it in a deep bolted frame, sliding sideways into the wall (dir 0: two halves parting)
@@ -164,7 +226,25 @@ var Doors = (function () {
         edge.position.set(lead * (lw / 2 - 0.05), h / 2, 0); p.add(edge);
         return p;
       }
-      return Object.assign(leaves(w, dir, leaf), { faceZ: fd / 2 });
+      return Object.assign(leaves(w, dir, leaf), { faceZ: fd / 2, lightY: h + B.frame / 2 }); // 2026-11-28: the lamp on the beam
+    },
+    // Stacked (2026-11-28, R1886): for doors with no wall beside them long enough for one leaf or two halves. Each side has an
+    // inner and an outer leaf (a quarter of the width each, in the split look's plain panels and stripe) on two layers a gap
+    // apart; opening, the inner leaf slides half the width and the outer a quarter, so both end stacked just past the doorway
+    stacked: function (g, w, h, depth, dir, panelMat, frameMat, dm, lit) {
+      var S = CONFIG.doors.looks.stacked, lw = w / 4 + 0.03, panels = [], step = [];
+      plainFrame(g, w, h, depth, frameMat, lit);
+      [-1, 1].forEach(function (s) {
+        [0, 1].forEach(function (outer) {
+          var p = lit(new THREE.Mesh(new THREE.BoxGeometry(lw, h, S.thick), panelMat));
+          p.position.set(s * (outer ? 3 * w / 8 : w / 8), h / 2, 0); g.add(p);
+          var stripe = lit(new THREE.Mesh(new THREE.BoxGeometry(lw - 0.06, 0.12, S.thick + 0.02), frameMat));
+          stripe.position.set(0, 0.4 - h / 2, 0); p.add(stripe);
+          p.userData.layerZ = (outer ? 1 : -1) * S.gap / 2; p.position.z = p.userData.layerZ;
+          panels.push(p); step.push({ p: p, x0: s * (outer ? 3 * w / 8 : w / 8), dx: s * (outer ? w / 4 : w / 2) });
+        });
+      });
+      return { panels: panels, lightY: h + 0.08, stacked: true, move: function (o) { for (var i = 0; i < step.length; i++) step[i].p.position.x = step[i].x0 + o * step[i].dx; } };
     },
     // Window (2026-11-18, Laurent's first picture): a rounded metal panel with a raised rim, a window in the top corner cut by a
     // diagonal (yellow trim, see-through glass, R767 B), two diagonal grooves, a ribbed triangle low down, a lever handle and small
@@ -216,12 +296,14 @@ var Doors = (function () {
       }
       var built = leaves(w, dir, leaf);
       built.windows = win.map(function (q) { return glassPoly(q.p, q.pts, built); });
+      built.lightY = h + 0.08; // 2026-11-28: the lamp on the beam (was under it, in the doorway)
       return built;
     }
   };
 
-  function build(scene, level) {
+  function build(scene, level, solids) {
     var C = CONFIG.doors, t = CONFIG.level.wallThickness;
+    var walls = solids ? solids.filter(function (b) { return b.mat === 'wall' && !b.hole && !b.lip; }) : null; misfits = [];
     var LOOK = CONFIG.look && CONFIG.look.inGame, set = LOOK && CONFIG.look.textureSet;
     // Round 32: in the textured look, doors use the wall-panel metal in their own colours
     function dm(c) { return LOOK ? TextureVariants.material(set, 'wallPanel', c) : new THREE.MeshLambertMaterial({ color: c }); }
@@ -241,7 +323,11 @@ var Doors = (function () {
       if (def.axis === 'x') g.rotation.y = Math.PI / 2; // local x = lateral, local z = passage axis
       var depth = 2 * t + 0.1 + 2 * lip(); // 2026-11-26: + 2 lips, so the frame's faces stand clear of a wall rail 0.05 m out (the HUB's)
       // 2026-11-18 (Laurent): the door's look (CONFIG.doors.looks): its frame and panels, and move(o) that slides them (o 0..1)
-      var lk = lookOf(def, level, w), built = LOOKS[lk.look](g, w, h, depth, lk.dir, def.exit || def.fake ? exitMat : panelMat, frameMat, mc, lit, lk);
+      if (walls) { var R = 2 * w + 1; fitWalls = walls.filter(function (b) { return b.maxX > def.x - R && b.minX < def.x + R && b.maxZ > def.z - R && b.minZ < def.z + R; }); fitBase = base; fitTop = Math.min(h - 0.15, ceilOver(def, level) - base - 0.1); } // a panel taller than the room goes on into the ceiling
+      var lk = lookOf(def, level, w); fitWalls = null;
+      if (lk.fit === false) misfits.push({ id: def.id, look: lk.look, dir: lk.dir, tried: lk.tried, w: w, h: h, axis: def.axis, x: def.x, z: def.z, a: def.a, b: def.b });
+      var built = LOOKS[lk.look](g, w, h, depth, lk.dir, def.exit || def.fake ? exitMat : panelMat, frameMat, mc, lit, lk);
+      if (lk.off) built.panels.forEach(function (p) { p.position.z = lk.off + (p.userData.layerZ || 0); }); // 2026-11-28: off-centre in the wall that goes on
       var panels = built.panels, faceZ = built.faceZ || depth / 2, lightY = built.lightY || h - 0.12;
       // Status lights on both faces
       var lightMat = new THREE.MeshBasicMaterial({ color: def.exit ? P.statusMoving : P.statusClosed });
@@ -636,7 +722,8 @@ var Doors = (function () {
     return best;
   }
 
-  return { mergeInfo: function () { return merged; }, foldAll: function () { list.forEach(foldDoor); return merged; }, // foldAll: debug, merge doors built with ?doormerge=0
+  return { misfits: function () { return misfits.slice(); }, // 2026-11-28: doors whose open panels do not fit in walls with any look
+    mergeInfo: function () { return merged; }, foldAll: function () { list.forEach(foldDoor); return merged; }, // foldAll: debug, merge doors built with ?doormerge=0
      build: build, reset: reset, update: update, stepCheck: stepCheck, colliders: colliders, shotBoxes: shotBoxes, passable: passable, target: target, sideOf: sideOf, setPower: setPower, setExit: setExit, powered: powered, isAirlock: isAirlock, canPry: canPry, canDisable: canDisable, disable: disable, all: function () { return list; },
     byId: function (id) { for (var i = 0; i < list.length; i++) if (list[i].def.id === id) return list[i]; return null; } };
 })();
