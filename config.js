@@ -2517,7 +2517,8 @@ var CONFIG = {
     // Plasma weapons and charges can go in a pool like any item (Laurent 2026-11-23); handPlacedOnly no longer applies to pools.
     // The old Sector odds (rarityTables, sectorRarity, categoryTables, catMul, rarMul, the Stash's cats) are no longer used by
     // container rolls; they are kept below so going back is easy. Bio drops (Astropods, Centipedes) still use them.
-    tickets: { common: 10, uncommon: 7, rare: 4, epic: 2, prime: 0.5 },
+    // 2026-11-27 (Laurent: "Reduce chances of finding Rare, Epic, and Prime loot all around"): Rare, Epic, Prime halved [CLAUDE amount] (were 4 / 2 / 0.5)
+    tickets: { common: 10, uncommon: 7, rare: 2, epic: 1, prime: 0.25 },
     poolSectors: ['common', 'storage', 'medical', 'security', 'residential', 'engineering', 'admin', 'bridge'], // a Sector not listed rolls the Common pool
     // pools[type] = { master: [entries], add: { sector: [entries] }, remove: { sector: [entries] } }. A Sector's pool is the Master
     // plus its own adds, less its own removes. A Master add or remove applies to every Sector, overriding a Sector's own edit
@@ -2555,12 +2556,15 @@ var CONFIG = {
     },
     // A5 table 3: rarity per item. 'normal' = Medical, Security, Residential, Engineering
     rarityTables: {
-      common:     { common: 67, uncommon: 25, rare: 8,  epic: 0,  prime: 0 },  // Round 10: no Epic / Prime
-      normal:     { common: 52, uncommon: 30, rare: 14, epic: 3,  prime: 1 },
-      storage:    { common: 38, uncommon: 32, rare: 22, epic: 6,  prime: 2 },
-      bigCommon:  { common: 40, uncommon: 36, rare: 24, epic: 0,  prime: 0 },
-      bigNormal:  { common: 24, uncommon: 34, rare: 30, epic: 9,  prime: 3 },
-      bigStorage: { common: 16, uncommon: 32, rare: 36, epic: 12, prime: 4 }
+      // 2026-11-27 (Laurent: "Reduce chances of finding Rare, Epic, and Prime loot all around"): Rare, Epic, Prime halved [CLAUDE amount],
+      // the freed share given to Common and Uncommon by their old ratio. Was: common 67/25/8/0/0, normal 52/30/14/3/1, storage 38/32/22/6/2,
+      // bigCommon 40/36/24/0/0, bigNormal 24/34/30/9/3, bigStorage 16/32/36/12/4. Bio drops (Astropods, Centipedes) roll from these
+      common:     { common: 70, uncommon: 26, rare: 4,  epic: 0,   prime: 0 },  // Round 10: no Epic / Prime
+      normal:     { common: 58, uncommon: 33, rare: 7,  epic: 1.5, prime: 0.5 },
+      storage:    { common: 46, uncommon: 39, rare: 11, epic: 3,   prime: 1 },
+      bigCommon:  { common: 46, uncommon: 42, rare: 12, epic: 0,   prime: 0 },
+      bigNormal:  { common: 33, uncommon: 46, rare: 15, epic: 4.5, prime: 1.5 },
+      bigStorage: { common: 25, uncommon: 49, rare: 18, epic: 6,   prime: 2 }
     },
     // Which rarity table a sector uses (normal containers / big loot boxes)
     sectorRarity: {
