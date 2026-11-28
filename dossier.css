@@ -69,3 +69,8 @@
 #dossier .dsPl { font-family: var(--mono); font-size: 8.5px; letter-spacing: .5px; color: rgba(var(--txtR),0.7); text-align: center; line-height: 1.15; max-width: 100%; }
 #dossier .dsLvl { position: absolute; right: -9px; top: 2px; bottom: 2px; width: 5px; border: 1px solid var(--amber-dim); display: flex; align-items: flex-end; pointer-events: none; }
 #dossier .dsLvl b { display: block; width: 100%; background: var(--amber); box-shadow: 0 0 5px rgba(var(--uiR),0.6); }
+
+/* 2026-11-28 (Laurent, R1871): an item a quest still needs: a small Q in the top corner (invui.js questNeeds) */
+.item .qMark { position: absolute; right: 2px; top: 2px; min-width: 11px; padding: 1px 1px 0; box-sizing: border-box; font: 700 10px/10px var(--mono, monospace); text-align: center; color: #130c02; background: rgb(var(--uiR, 240,180,60)); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.7); pointer-events: none; z-index: 4; }
+#invBolts { float: right; margin-right: 22px; font-weight: 700 !important; letter-spacing: 1.5px; } /* the header's own text colour (the bar is lit amber) */ /* 2026-11-28 (R1872) */
+.item:has(.qMark) .tagDots { top: 15px; } /* tag dots start under the Q */

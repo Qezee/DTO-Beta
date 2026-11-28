@@ -1295,6 +1295,10 @@ var Astropods = (function () {
     }
     for (var i = list.length - 1; i >= 0; i--) {
       var p = list[i];
+      // 2026-11-28 (Laurent: "Astropods are invisible sometimes"): the drawing cull runs for every Astropod first, so the early
+      // ways out below (falling, dropping, emerging, swelling, dead) no longer keep a model hidden from an earlier frame
+      // (one killed out of sight stayed an undrawn corpse after you walked up to it). Uses last frame's pose.
+      if (!p.blasted) cullPod(p, dt, ctx.view);
       p.t += dt; p.modeT += dt; p.moving = 0;
       if (p.buzzAwayT > 0) { p.buzzAwayT -= dt; if (p.buzzAwayT <= 0) p.buzzAway = null; }
       if (p.transT > 0) p.transT = Math.max(0, p.transT - dt);
@@ -1537,7 +1541,6 @@ var Astropods = (function () {
       pose(p);
       animPod(p, anim, dt);
       updateMarker(p);
-      cullPod(p, dt, ctx.view);
     }
 
     // Click chain: every Astropod within clickRange (walking distance, open doors only) notices the player too

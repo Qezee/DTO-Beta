@@ -106,7 +106,9 @@
       <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
     <div class="sensRow" data-sens="ambient"><span class="sensName">AMBIENT HUM</span><!-- 2026-11-26 (Laurent): the ship's ambient bed -->
       <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" id="diffRow"><span class="sensName">DIFFICULTY</span><button class="optBtn" id="diffBtn"></button><span class="sensVal" id="diffNote"></span></div><!-- 2026-11-28 (R1884, R1885): Easy / Hard, HUB only (settings.js) -->
     <div class="sensRow optRow" data-opt="aimToggle" data-names="HOLD|TOGGLE"><span class="sensName">AIM (RIGHT CLICK / LT)</span><button class="optBtn"></button></div>
+    <div class="sensRow optRow" data-opt="crouchToggle" data-names="HOLD|TOGGLE"><span class="sensName">CROUCH</span><button class="optBtn"></button></div><!-- 2026-11-28 (R1877) -->
     <div class="sensRow optRow" data-opt="leanToggle" data-names="HOLD|TOGGLE"><span class="sensName">LEAN (KEYBOARD)</span><button class="optBtn"></button></div>
     <div class="sensRow optRow" data-opt="leanSwap" data-names="Q LEFT, E RIGHT|Q RIGHT, E LEFT"><span class="sensName">LEAN KEYS</span><button class="optBtn"></button></div>
     <div class="sensRow optRow" data-opt="watchToggle" data-names="HOLD|TOGGLE"><span class="sensName">WATCH (Z OR 0 / HOLD VIEW)</span><button class="optBtn"></button></div>
@@ -198,7 +200,7 @@ T ............... FLASHLIGHT</div>
 <div id="inv" class="hidden"><!-- 2026-11-16 (Laurent): the inventory always in the middle; an open case on its left, a container on its right -->
   <div id="invSideL" class="invSide"></div>
   <div class="invPanel" id="invMain">
-    <div class="invHead">INVENTORY <span id="invUsed"></span></div>
+    <div class="invHead">INVENTORY <span id="invUsed"></span><span id="invBolts"></span></div><!-- 2026-11-28 (R1872): the Bolt count -->
     <div class="invBody"><!-- R410, R411: FLASHLIGHT and ARMOUR left of the grid, the two WEAPON slots right of it -->
       <div id="invLeft" class="invCol"></div>
       <div id="invGrid"><div id="invHl"></div></div>

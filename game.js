@@ -175,6 +175,7 @@
       equipMask: function (it, from) { return helmet && !isMask(helmet) ? maskOnto(helmet, it, from) : equipHead(it, from); }, unequipMask: function (to) { return unequipMask(to); }, maskOff: function (target) { return unequipMask(null, target); },
       headInfo: headCover,
       bag: function () { return inv.worn || null; }, equipBag: equipBag, unequipBag: unequipBag, // R419 to R421
+      wallet: function () { return inv.wallet || null; }, equipWallet: equipWallet, unequipWallet: unequipWallet, // 2026-11-28: the KEYCARDS slot
       armourInfo: function () { return armour ? { hp: player.armourHp, max: player.armourMax, level: armourLevel() } : null; },
       weaponToSlot: weaponToSlot, stowWeapon: stowWeapon,
       isAttach: isAttach, attachTo: attachTo, detachFrom: detachFrom, gearToWeapon: gearToWeapon, // 2026-11-17: weapon attachments
@@ -261,7 +262,7 @@
     // 2026-11-27 (Laurent, Prologue onboarding, onboarding.js): the live loadout for the equip goal, and where the player is
     if (typeof Onboarding !== 'undefined') Onboarding.init({
       loadout: function () { return { weapons: Weapons.slotsInfo().filter(function (o) { return !o.thrown; }).map(function (o) { return { kind: 'weapon', weapon: o.id, rounds: o.rounds, mag: o.mag, attach: o.attach }; }),
-        inv: { items: inv.items, quick: inv.quick, worn: inv.worn || null }, light: gear }; },
+        inv: { items: inv.items, quick: inv.quick, worn: inv.worn || null, wallet: inv.wallet || null }, light: gear }; },
       where: function () { return state === 'walk' ? 'walk' : state === 'playing' ? 'raid' : (state === 'menu' || state === 'hub') && Hub.shown() ? 'hub' : ''; },
       closedTip: function () { if (state === 'walk' && !noLock) lock(); } });
     if (goNow) { closeStash(); startRun({ hub: true }); UI.toast('CLICK TO START', 3); }
@@ -350,10 +351,11 @@
   function applyLoadout(lo, raid) {
     var c = JSON.parse(JSON.stringify(lo || SaveRules.emptyLoadout(invShape())));
     SaveRules.relabel({ stash: { items: [] }, loadout: c }, LootRules.newUid);
-    var q = c.inv.quick || [], empty = !c.weapons.length && !c.inv.items.length && !c.armour && !c.light && !c.helmet && !c.face && !c.inv.worn && !q.some(Boolean);
+    var q = c.inv.quick || [], empty = !c.weapons.length && !c.inv.items.length && !c.armour && !c.light && !c.helmet && !c.face && !c.inv.worn && !c.inv.wallet && !q.some(Boolean);
     inv = newInv(); quickSel = -1;
     (c.inv.items || []).forEach(function (it) { if (!InvRules.place(inv, it, it.x, it.y, it.rot) && !InvRules.autoAdd(inv, it, CONFIG.loot.stackLimit)) { console.warn('HUB: an item did not fit the grid, into the stash', it); InvRules.autoAdd(Save.current().stash, it, CONFIG.loot.stackLimit); } });
     inv.worn = c.inv.worn || null;
+    inv.wallet = c.inv.wallet || null; // 2026-11-28: the worn Keycard Wallet
     q.forEach(function (it, i) { if (i < inv.quick.length) inv.quick[i] = it || null; });
     var ws = c.weapons.filter(function (w) { return w && CONFIG.weapons[w.weapon]; }).slice(0, CONFIG.player.weaponSlots);
     var noKit = !!(CONFIG.hub.noFreeKit && Save.current()); // 2026-11-26 (Laurent): a save starts with nothing; an empty loadout gets no test kit
@@ -374,9 +376,9 @@
     if (held) putAway(true);
     syncArmour(); if (gear && !(gear.charge < 0)) gear.charge = Look.charge().charge; // -1: no battery in it (2026-11-22)
     var ws = (rangeIn && rangeMags ? rangeMags : Weapons.slotsInfo()).filter(function (o) { return !o.thrown; }).map(weaponItemOf); // 2026-11-28: in the Shooting Range, your own weapons as you walked in (never a rack weapon, never the range's free rounds)
-    return JSON.parse(JSON.stringify({ inv: { cols: inv.cols, rows: inv.rows, items: inv.items, quick: inv.quick, worn: inv.worn || null }, weapons: ws, armour: armour, light: gear, helmet: helmet, face: null })); // 2026-11-26: no FACE slot (the mask is on the helmet)
+    return JSON.parse(JSON.stringify({ inv: { cols: inv.cols, rows: inv.rows, items: inv.items, quick: inv.quick, worn: inv.worn || null, wallet: inv.wallet || null }, weapons: ws, armour: armour, light: gear, helmet: helmet, face: null })); // 2026-11-26: no FACE slot (the mask is on the helmet)
   }
-  function loadoutItems(lo) { return ProgressRules.flatten([].concat(lo.weapons, [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn], lo.inv.items, lo.inv.quick || [])); }
+  function loadoutItems(lo) { return ProgressRules.flatten([].concat(lo.weapons, [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn, lo.inv.wallet], lo.inv.items, lo.inv.quick || [])); }
   // R996: what you bring into a HUB raid gives no XP. Every item is marked; weapons are counted by id ({ p9: 1 }).
   function markBrought() {
     var w = {}, all = InvRules.allItems(inv).concat(inv.quick.filter(Boolean), [armour, gear, helmet, helmet && helmet.mask].filter(Boolean));
@@ -671,9 +673,39 @@
     if (held) putAway(true);
     run.keyShown = k; run.keyWasHolstered = Weapons.holstered(); Weapons.holster(true); HeldView.show(k);
   }
+  // 2026-11-28 (Laurent, R1875): a repair brings the tool up the same way (weapon down, the Multitool in the right hand, CONFIG.held.repairWork)
+  function toolStart(t) {
+    if (!t || run.toolShown === t) return;
+    if (run.toolShown) toolStop();
+    if (held || run.keyShown) return; // something already in hand (a can, a card mid-swipe): it stays, the repair goes on [CLAUDE]
+    run.toolShown = t; run.toolT = 0; run.toolWasHolstered = Weapons.holstered(); Weapons.holster(true); HeldView.show(t);
+  }
+  function toolStop() {
+    if (!run.toolShown) return;
+    run.toolShown = null; run.toolT = 0;
+    if (!held && !run.keyShown) { HeldView.hide(); if (!run.toolWasHolstered) Weapons.holster(false); }
+  }
   function keyStop() {
     run.keyDoor = null; run.keyElev = null; run.keyT = 0;
     if (run.keyShown) { run.keyShown = null; if (!held) { HeldView.hide(); if (!run.keyWasHolstered) Weapons.holster(false); } }
+  }
+  // 2026-11-28 (Laurent): a keycard has CONFIG.keycards.uses swipes; the last one throws it away (wherever it is: hand, grid,
+  // worn bag, quick slot, a Keycard Wallet or other Storage inside them). Returns the toast text for the unlock.
+  function spendKey(k, what) {
+    var stash = CONFIG.loot.containers.stash.needsKey;
+    if (!k || !KeycardRules.wears(k, stash)) return what;
+    var left = KeycardRules.spend(CONFIG.keycards, k, stash);
+    if (left > 0) { if (invOpen) InvUI.render(); return what + ' (' + left + (left === 1 ? ' USE' : ' USES') + ' LEFT)'; }
+    if (held && held.item === k) { held = null; HeldView.hide(); Weapons.holster(false); }
+    (function out(g) {
+      if (!g) return false;
+      if (InvRules.remove(g, k)) return true;
+      var list = g.items.concat(g.worn ? [g.worn] : [], g.wallet ? [g.wallet] : [], (g.quick || []).filter(Boolean));
+      for (var i = 0; i < list.length; i++) if (list[i] && list[i].inner && out(list[i].inner)) return true;
+      return false;
+    })(inv);
+    if (invOpen) InvUI.render();
+    return what + ': ' + keyLabel(k).toUpperCase() + ' USED UP';
   }
   function keyLabel(k) { return k.unique ? k.unique : 'Level ' + (k.level || 1) + ' key'; }
   function itemName(it) {
@@ -911,6 +943,29 @@
 
   // An item's spot in your main grid (where an item swapped out of a slot goes back), or null when it is not there (worn grid)
   function spotOf(it) { return inv.items.indexOf(it) >= 0 ? { x: it.x, y: it.y, rot: it.rot } : null; }
+  // ---- 2026-11-28 (Laurent: "Keycard wallet should be wornable all the time, as a separate slot under the bag. It's contents are also
+  // shown under the bag"): the KEYCARDS slot (inv.wallet). Takes a Storage item that holds keycards only (the Keycard Wallet), worn
+  // with or without a bag; its keycards open doors from there, picked-up keycards go into it first (InvRules.autoAdd).
+  function equipWallet(it, from) {
+    if (!InvRules.isWallet(it) || player.using || !invLive()) { Sfx.deny(); return false; }
+    var old = inv.wallet, spot = from === 'inv' ? spotOf(it) : null;
+    if (from === 'inv') InvRules.remove(inv, it);
+    inv.wallet = it;
+    if (old) stowOld(old, spot);
+    UI.toast('WEARING: ' + it.name.toUpperCase()); Sfx.swap();
+    if (invOpen) InvUI.render();
+    return true;
+  }
+  function unequipWallet(to) {
+    if (!inv.wallet || player.using) { Sfx.deny(); return false; }
+    var it = inv.wallet;
+    inv.wallet = null;
+    var ok = slotOut(it, to);
+    if (!ok) { inv.wallet = it; UI.toast('NO ROOM'); Sfx.deny(); return false; }
+    if (to === 'floor') discard(it); else Sfx.swap();
+    if (invOpen) InvUI.render();
+    return true;
+  }
   // ---- 2026-11-16 (R419 to R421): a Storage item worn in the BAG slot (inv.worn, see InvRules). Its grid shows under yours and
   // counts as yours: reloads take ammo from it, Q finds meds in it, what does not fit your grid goes in it. Not the Large Case.
   function equipBag(it, from) {
@@ -2909,7 +2964,8 @@
     if (held) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; Weapons.clearBuffer(); a.leftOnly = true; a.melee = !!a.leftStab; } // a.leftOnly: the right hand is busy
     Smoking.update(dt);
     colaUpdate(dt);
-    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, run.keyDoor || run.keyElev ? run.keyT / CONFIG.doors.keyTime : -1);
+    if (run.toolShown) run.toolT = (run.toolT || 0) + dt;
+    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, run.keyDoor || run.keyElev ? run.keyT / CONFIG.doors.keyTime : -1, run.toolShown ? run.toolT : -1);
     HealthRules.step(player, dt, CONFIG.player.maxHp);
     // With a melee weapon in hand, right click is its secondary attack (no aim zoom); no sprinting while the Hammer charges
     var meleeHeld = Weapons.config().family === 'melee';
@@ -3303,9 +3359,9 @@
         keyStop();
       } else if ((run.keyT += dt) >= CONFIG.doors.keyTime) {
         var ksp = LevelGraph.spaceAt(LEVEL, player.x, player.z);
-        DoorRules.unlock(kd.state, kk, Doors.sideOf(kd, ksp ? ksp.id : null)); // R204: the key is kept
+        DoorRules.unlock(kd.state, kk, Doors.sideOf(kd, ksp ? ksp.id : null)); // R204: the key is kept (2026-11-28: for its uses)
         keyStop();
-        Sfx.doorUnlock(1); Playtest.door(); UI.toast('UNLOCKED');
+        Sfx.doorUnlock(1); Playtest.door(); UI.toast(spendKey(kk, 'UNLOCKED'));
       }
     }
 
@@ -3314,8 +3370,8 @@
       var ke = Elevator.target(player.x, player.z, player.yaw);
       if (!elevKey() || invOpen || !ke || ke.el !== run.keyElev || (run.keyShown && (held || !Weapons.holstered()))) keyStop();
       else if ((run.keyT += dt) >= CONFIG.doors.keyTime) {
-        Elevator.unlock(ke.el); keyStop();
-        Sfx.doorUnlock(1); Playtest.door(); UI.toast('ELEVATOR UNLOCKED');
+        var kel = elevKey(); Elevator.unlock(ke.el); keyStop();
+        Sfx.doorUnlock(1); Playtest.door(); UI.toast(spendKey(kel, 'ELEVATOR UNLOCKED'));
         Elevator.press(ke); // and the press you made goes through
       }
     }
@@ -3353,6 +3409,7 @@
     var qt = invOpen || !window.QuestRaid ? null : QuestRaid.target(player.x, player.z, player.yaw);
     if (qt && ((fl && fl.looking) || et || (ct && ct.dist < qt.dist) || (fb && fb.dist < qt.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < qt.dist))) qt = null;
     if (!qt) run.qHold = 0;
+    var qWorking = false; // 2026-11-28 (R1875): the Multitool is in hand while a repair is held
     if (qt) {
       fb = null; fl = null; ct = null; d = null; run.hold = 0; run.cut = 0; run.cutDoor = null;
       var qs = qt.spot, QR = CONFIG.hub.quests.repair || {}, qsp = LevelGraph.spaceAt(LEVEL, qs.x, qs.z) || LevelGraph.spaceAt(LEVEL, player.x, player.z), qat = { x: qs.x, z: qs.z, spaces: [qsp ? qsp.id : null] }; // 2026-11-23: the spaces the clang comes from (without them the Astropods' hearing broke)
@@ -3361,6 +3418,7 @@
         prompt = qs.label + ': needs a ' + (qs.tool ? itemName(QuestRaid.make(qs.tool)) : 'tool') + ' in your inventory';
         if (a.interact) Sfx.deny();
       } else if (a.interactHeld) {
+        qWorking = true; toolStart(QuestRaid.toolItem ? QuestRaid.toolItem(inv, qs.tool) : null);
         run.qHold = (run.qHold || 0) + dt;
         run.qNoiseT = (run.qNoiseT || 0) - dt;
         if (run.qNoiseT <= 0) { onNoise('repair', QR.noise || 8, qat); player.noise = Math.max(player.noise, QR.noise || 8); Sfx.from(qat).clang('metal'); run.qNoiseT = QR.noiseEvery || 1; }
@@ -3373,6 +3431,7 @@
       } else { run.qHold = 0; prompt = 'Hold [' + holdKey + '] to repair the ' + qs.label.toLowerCase(); }
       hold = (run.qHold || 0) / qs.time;
     }
+    if (!qWorking && run.toolShown) toolStop();
     if (fb) {
       fl = null; ct = null; d = null; run.hold = 0; run.cut = 0; run.cutDoor = null;
       var fbOn = fb.box.st.on;

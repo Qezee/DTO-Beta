@@ -7,7 +7,7 @@ var Input = (function () {
   var ctx = { menu: false, target: '' }, fake = null, padCrouch = false;
   var xT = 0, xDone = true, xMenu = false, bT = 0, dT = 0, dDone = true, nav = { dir: '', t: 0, next: 0 };
   var forced = null; // used by automated tests: an object of actions to force
-  var mouse = {}, clicked = false, aimPrev = false, aimRawPrev = false, aimLatch = false; // clicked: a left click since the last poll (catches very fast clicks)
+  var mouse = {}, clicked = false, aimPrev = false, aimRawPrev = false, aimLatch = false, crouchLatch = false; // clicked: a left click since the last poll (catches very fast clicks)
   var wheel = 0;
   var rT = -1, rDone = false, vT = -1, vDone = false, xPend = -1; // 2026-11-18 (R743, R748): R held, View held, time since a lone X press
   var l3T = -1, l3Hold = false; // R955: s since the last L3 press (-1 none), and the toggle press still held
@@ -60,6 +60,13 @@ var Input = (function () {
     if (ad('left')) a.moveX -= 1;
     a.sprint = ad('sprint');
     a.crouch = ad('crouch');
+    // 2026-11-28 (Laurent, R1877): TOGGLE CROUCH (pause screen). A press of the crouch key flips it; jumping or sprinting stands you
+    // up, as the pad's B toggle does (R91). The pad's B was a toggle already and stays one.
+    if (Settings.get('crouchToggle')) {
+      if (ap('crouch')) crouchLatch = !crouchLatch;
+      if (a.sprint || ap('jump')) crouchLatch = false;
+      a.crouch = crouchLatch;
+    } else crouchLatch = false;
     a.jump = ap('jump');
     a.interact = ap('interact');          // 2026-11-18 (Laurent): Interact moved from E to F (E is lean right)
     a.interactHeld = ad('interact');
@@ -237,7 +244,7 @@ var Input = (function () {
     setContext: function (c) { ctx.menu = !!c.menu; ctx.target = c.target || ''; }, // target: 'tap' | 'hold' | ''
     // Tests: a scripted pad { buttons: [17 booleans], axes: [lx, ly, rx, ry] }, or null for the real one
     fakePad: function (p) { fake = p; if (p) lastDevice = 'pad'; },
-    resetPad: function () { padCrouch = false; xDone = true; bT = 0; l3T = -1; l3Hold = false; },
+    resetPad: function () { padCrouch = false; crouchLatch = false; xDone = true; bT = 0; l3T = -1; l3Hold = false; },
     clearLean: function () { leanT = 0; }, // 2026-11-18: a toggled lean ends (run start, inventory, death)
     padCrouch: function () { return padCrouch; },
     force: function (o) { forced = o; }

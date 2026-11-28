@@ -94,7 +94,7 @@ var StockRules = (function () {
   // 2026-11-23 (Laurent): buysTypes = the item types a trader buys at all (the key's first part; '*' = any); missing = any (old drafts)
   function buysType(t, key) { var ty = t && t.buysTypes; return !ty || ty.indexOf('*') >= 0 || ty.indexOf(String(key).split(':')[0]) >= 0; }
   function buyPrice(t, key) {
-    if (!buysType(t, key)) return null;
+    if (!buysType(t, key)) return t && typeof t.otherPrice === 'number' ? t.otherPrice : null; // 2026-11-28 (Laurent, R1874, R1881): otherPrice = what a trader pays for an item outside its buysTypes (the Old Man: 1 Bolt)
     var b = t && t.buys && t.buys[key];
     if (b && b.no) return null;
     if (b) return b.price || 0;

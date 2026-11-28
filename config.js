@@ -134,6 +134,7 @@ var CONFIG = {
       ranges: { kick: { min: 0, max: 1.5, step: 0.05, padStep: 0.1 }, // R377: SCREEN KICK, 0 = off
         leanToggle: { min: 0, max: 1, step: 1, padStep: 1 },  // 2026-11-18 (Laurent): 0 = hold to lean, 1 = tap to toggle
         leanSwap: { min: 0, max: 1, step: 1, padStep: 1 },  // 2026-11-18 (Laurent): 1 = Q leans right, E leans left
+        crouchToggle: { min: 0, max: 1, step: 1, padStep: 1 }, // 2026-11-28 (Laurent, R1877): 0 = hold the crouch key, 1 = press to toggle (the pad's B toggles either way)
         aimToggle: { min: 0, max: 1, step: 1, padStep: 1 },   // 2026-11-28 (Laurent): 0 = hold right click / LT to aim, 1 = press to toggle (every mode)
         watchToggle: { min: 0, max: 1, step: 1, padStep: 1 }, // 2026-11-18 (R742): 0 = hold to raise the watch, 1 = tap to toggle
         // 2026-11-24 performance part 5 (Laurent: "Yes, add it"): PIXEL RATIO CAP, the most pixels drawn per screen point
@@ -1172,7 +1173,10 @@ var CONFIG = {
     slots: 3,                // R967 (Laurent): three save slots
     nameMax: 16,             // R1012: the character name typed for a new save, at most this many characters [CLAUDE]
     saveVersion: 5,          // 5: Bolts are the currency, kept in the stash (2026-11-23); save.credits is turned into Bolts once and dropped. 2: trader shelves (STOCKroom S1, 2026-11-20). 3: stash 10 wide, repacked once (2026-11-21). 4: one HUB credit, save.credits a number, old trader credits dropped (R1400, 2026-11-23). Bumped when the save's shape changes; SaveRules.upgrade brings old saves up to date
-    modes: ['easy', 'normal', 'hardcore'], // R968 (Laurent), picked when a save is made, never changed (R984)
+    modes: ['easy', 'normal', 'hardcore'], // R968 (Laurent), picked when a save is made
+    // 2026-11-28 (Laurent, R1884, R1885; replaces R984 "never changed"): the settings screen's DIFFICULTY row switches a save
+    // between these modes, in the HUB only (greyed out in a raid). A Lethal save stays Lethal and no save can switch into Lethal.
+    modeSwitch: ['easy', 'normal'],
     // 2026-11-27 (Laurent): the names shown for the modes. The ids above stay (saves keep them), only the shown name changed:
     // easy = Easy, normal = Hard, hardcore = Lethal.
     modeNames: { easy: 'Easy', normal: 'Hard', hardcore: 'Lethal' },
@@ -1289,7 +1293,7 @@ var CONFIG = {
           // 2026-11-26 (Laurent): Rare, Epic and Prime stock each open with one of this trader's own quests, done; Common and Uncommon always open.
           // The quests are not written yet: the ids are placeholders (TODO), so these rarities stay off the shelf until Laurent names them.
           locks: { rare: 'quest:improvisedTechnician' /* 2026-11-26 (Laurent, R1557) */, epic: 'quest:TODO_QUEST_OLDMAN_EPIC', prime: 'quest:TODO_QUEST_OLDMAN_PRIME' },
-          buysAll: true, buyPrice: 0, buysTypes: ['weapon', 'ammo', 'armour', 'helmet', 'grenade'], // 2026-11-23 (Laurent): no attachments, bags (storage) or tacticals (lights)
+          buysAll: true, buyPrice: 0, buysTypes: ['weapon', 'ammo', 'armour', 'helmet', 'grenade'], otherPrice: 1, // 2026-11-23 (Laurent): no attachments, bags (storage) or tacticals (lights); 2026-11-28 (Laurent, R1874, R1881): he buys anything else too, for 1 Bolt each (quest items and books stay refused, never below)
           // 2026-11-26 (Laurent, R1569, R1570): he takes a Jar of Soil as a gift (0 Bolts); it opens Ring Station on the raid map (flag in the save,
           // CONFIG.hub.spaceMap ring lock). say: the line in the shop log [CLAUDE wording]
           giftItems: { 'valuable:soilJar': { flag: 'hub.soilJarGiven', say: 'RING STATION IS ON THE RAID MAP.' } },
@@ -1599,18 +1603,22 @@ var CONFIG = {
         // him) forces TRADERS, his QUESTS tab, then COMPLETE. No rewards (R1813). Text and dialogue: TODO (R1814).
         { id: 'prologue', trader: 'oldMan', name: 'Prologue', location: 'The RIG',
           text: 'TODO_TASK_TEXT',
-          dialogue: 'TODO_DIALOGUE\n\nUse this lighter to find your way if you ever get lost (V key to use).', // the lighter line moved here from An Important Document (R1814)
+          dialogue: 'Alright boy, now we need to get you some supplies. I know a place, its hidden in the asteroid belt so Pirates don’t know about it. Watch out for those pesky bugs though right? These buggers are everywhere.\n\nUse this lighter to find your way if you ever get lost (V key to use).', // the lighter line moved here from An Important Document (R1814); 2026-11-28 (Laurent, R1873): the first paragraph moved here from An Important Document
           start: { lighter: true, items: [{ item: 'weapon:p9', count: 2 }, { item: 'ammo:ballistic', count: 30 }, { item: 'light:scavLight', count: 2 }, { item: 'upgrade:batteries', count: 2 }] },
           goals: [{ kind: 'step', step: 'stash', text: 'Access Stash' },
                   { kind: 'step', step: 'equip', text: 'Equip a P-9, Bullets, and a Flashlight' },
                   { kind: 'step', step: 'raid', text: 'Start a Raid' },
                   { kind: 'extract', count: 1, map: 'test-map', afterOthers: true, text: 'Extract' }],
-          rewards: {} },
+          rewards: { items: [{ item: 'ammo:ballistic', count: 30 }] } }, // 2026-11-28 (Laurent, R1878): 30 Ballistic Rounds on completion (was none, R1813)
         { id: 'importantDocument', trader: 'oldMan', name: 'An Important Document', location: 'The RIG', after: ['prologue'],
           text: "Find the key to the office room, where you'll find important documents.\nThen bring back the documents to the Old Man.", // 2026-11-24 (Laurent, Bounty export 2): task and dialogue split
-          dialogue: "Alright boy, now we need to get you some supplies. I know a place, its hidden in the asteroid belt so Pirates don’t know about it. Watch out for those pesky bugs though right? These buggers are everywhere. \n\nWhile you're there, would you mind rummaging about for some important supply documents? We could use those to locate other work outposts such as this one. We'll need all the stuff we can find.\n\nThe Supply Documents should be in the big office, but it's probably under lock and key.", // 2026-11-27 (R1815): the lighter line moved to the Prologue
+          dialogue: "While you're there, would you mind rummaging about for some important supply documents? We could use those to locate other work outposts such as this one. We'll need all the stuff we can find.\n\nThe Supply Documents should be in the big office, but it's probably under lock and key.", // 2026-11-27 (R1815): the lighter line moved to the Prologue; 2026-11-28 (R1873): the first paragraph too
           gaveLighter: true, // 2026-11-27 (R1815): no longer gives the lighter (the Prologue does); a save that took it before keeps it (QuestRules.hasLighter) // 2026-11-24 (Laurent, Bounty export): "big Office", was "Admin's office"
-          goals: [{ kind: 'fetch', item: 'quest:importantDocument', count: 1, map: 'test-map', rooms: ['s1'] }],
+          // 2026-11-28 (Laurent, R1873, R1879): the keys of the map's chain as subtasks, in order; all shown at once [CLAUDE, R1880]
+          goals: [{ kind: 'own', item: 'key:Guard Room Key', text: 'Find the Guard Room Key' },
+                  { kind: 'own', item: 'key:Admin Key', text: 'Find the Admin Key' },
+                  { kind: 'own', item: 'key:Office Key', text: 'Find the Office Key' },
+                  { kind: 'fetch', item: 'quest:importantDocument', count: 1, map: 'test-map', rooms: ['s1'] }],
           // Unique keys everywhere (Laurent's pick): while active, the Supervisor Area, Admin and Office doors take named keys; each key
           // is a guaranteed spawn (in a container of that room [CLAUDE]) unless you own it already. (2026-11-22: the map's own locks are named too, R1246: Guard Room Key, Admin Key, Office Key.)
           // 2026-11-23 (Laurent, R1410 "drop it"): no Supervisor Key lock any more (it locked the Guard Room Key in). The chain is the map's own
@@ -6821,6 +6829,9 @@ var CONFIG = {
     // The keycard swipes down the door's reader while it unlocks (Laurent: "swipe up to down"): it reaches forward (m) to
     // `top` (m above its hip spot) in reachTime s, swipes down to `bottom` in swipeTime s, then waits there until keyTime ends
     // rot: the hand's turn at the reader (rad: pitch, yaw, roll, like the poses above)
+    // 2026-11-28 (Laurent, R1875): a repair with the Multitool: the tool comes up in the right hand (the weapon goes down), reaches
+    // forward and works with a small twist and jiggle while the key is held; let go, it goes back. All [CLAUDE], tune on screen.
+    repairWork: { reach: 0.12, up: 0.06, left: 0.04, rot: [0.25, 0.5, 0.2], inTime: 0.3, twist: 0.22, twistRate: 9, jiggle: 0.008, jiggleRate: 23 },
     keySwipe: { reach: 0.14, left: 0.08, top: 0.1, bottom: 0.01, rot: [0.1, 1.2, -0.1], reachTime: 0.35, swipeTime: 0.45 }, // tuned on screen: the card face shows, it stays in view
     mustHold: ["med", "key"], // categories used from the hand (R49: "maybe other things I haven't planned yet": add them here)
     bigMin: 0.16,           // m: an item this wide or wider across its face gets the 'big' hold: by its edge, low, turned edge-on (Metal Plates, Toolbox, Holographic Screen, Motherboard; 0.16 keeps the ammo box, 0.15, as it was)
@@ -8383,6 +8394,10 @@ CONFIG.mapRules = {
 //   for The RIG; Asclepius deepened after R1272]. A key not listed takes the next spare colour in name order of the map's other keys.
 CONFIG.keycards = {
   walletPick: 'C', // R1271: the Rubber pouch (Keycard Wallet, M3)
+  // 2026-11-28 (Laurent: "Keycards should have uses, after 5 uses they are discarded"): every key but the Stash Key (metal, R1259)
+  // has `uses` swipes; one swipe = one door or elevator unlocked by the player (Pirates' keys never wear). The item keeps
+  // it.used (missing = 0, old saves); at `uses` it is gone from the inventory. [CLAUDE] the tile shows the uses left as a badge.
+  uses: 5,
   walletScale: 2,  // 2026-11-23 (Laurent): "make it bigger in game, like 2x as big": the pouch is about 20 x 14 x 4 cm (was 10 x 7 x 2)
   sets: {
     rig: { name: 'The RIG', maps: ['test-map'], prefixes: ['rig-', 'the-rig'], logo: 'lysco', family: 'rig', look: 'A',

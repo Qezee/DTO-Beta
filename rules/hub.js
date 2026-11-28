@@ -143,7 +143,7 @@ var HubRules = (function () {
     var fp = ts.fullPrice; // 2026-11-23 (Laurent): Hardware at full price, from another trader's price table, no scrapRate cut
     if (fp && (fp.types || []).indexOf(String(key).split(':')[0]) >= 0) { var src = tstock(H, fp.from); return StockRules.buyPrice(Object.assign({}, src || {}, { buysTypes: ['*'] }), key); }
     var best = null;
-    H.traders.forEach(function (t) { var o = tstock(H, t.id); if (t.id === id || !o || o.scrap) return; var p = price(H, key, 'sell', t.id, save); if (p !== null && (best === null || p > best)) best = p; });
+    H.traders.forEach(function (t) { var o = tstock(H, t.id); if (t.id === id || !o || o.scrap || !StockRules.buysType(o, key)) return; /* 2026-11-28: an otherPrice (R1874) is no specialist price */ var p = price(H, key, 'sell', t.id, save); if (p !== null && (best === null || p > best)) best = p; });
     if (best !== null) return best * (typeof H.scrapRate === 'number' ? H.scrapRate : 0.5);
     var mine = ts.sells && ts.sells[key]; // 2026-11-23 (Laurent): his own sell price counts: nobody else prices it, so he pays half of what he charges (as R1010)
     if (mine) return Math.floor((mine.price || 0) / 2);
@@ -228,7 +228,7 @@ var HubRules = (function () {
     function cards(w) { return ((w.inner && w.inner.items) || []).filter(function (k) { return k.kind === 'key' && k.unique && k.unique !== stashName; }).length; }
     var found = [];
     (function walk(list) { list.forEach(function (it) { if (!it) return; if (it.item === B.item && it.inner) found.push(it); else if (it.inner) walk(it.inner.items || []); }); })(
-      [].concat((lo.inv && lo.inv.items) || [], lo.inv && lo.inv.worn ? [lo.inv.worn] : [], (lo.inv && lo.inv.quick) || []));
+      [].concat((lo.inv && lo.inv.items) || [], lo.inv && lo.inv.worn ? [lo.inv.worn] : [], lo.inv && lo.inv.wallet ? [lo.inv.wallet] : [], (lo.inv && lo.inv.quick) || []));
     var best = null; found.forEach(function (w) { if (cards(w) > 0 && (!best || cards(w) > cards(best))) best = w; });
     if (!best) return null;
     var sh = shelf(H, save, B.trader);
@@ -310,6 +310,7 @@ var HubRules = (function () {
     if (lo.armour) out.push({ it: lo.armour, slot: 'armour' });
     if (lo.light) out.push({ it: lo.light, slot: 'light' });
     if (lo.inv && lo.inv.worn) out.push({ it: lo.inv.worn, slot: 'worn' });
+    if (lo.inv && lo.inv.wallet) out.push({ it: lo.inv.wallet, slot: 'wallet' }); // 2026-11-28: the KEYCARDS slot
     ((lo.inv && lo.inv.quick) || []).forEach(function (q) { if (q) out.push({ it: q, slot: 'quick' }); });
     return out;
   }
@@ -319,6 +320,7 @@ var HubRules = (function () {
     if (lo.armour === it) { lo.armour = null; return true; }
     if (lo.light === it) { lo.light = null; return true; }
     if (lo.inv && lo.inv.worn === it) { lo.inv.worn = null; return true; }
+    if (lo.inv && lo.inv.wallet === it) { lo.inv.wallet = null; return true; }
     var q = lo.inv && lo.inv.quick ? lo.inv.quick.indexOf(it) : -1; if (q >= 0) { lo.inv.quick[q] = null; return true; }
     return false;
   }

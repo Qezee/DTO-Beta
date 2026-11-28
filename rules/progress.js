@@ -92,6 +92,7 @@ var ProgressRules = (function () {
     var g = { cols: inv.cols, rows: inv.rows, items: [] };
     if (inv.quick) g.quick = inv.quick.map(function () { return null; });
     if ('worn' in inv) g.worn = null;
+    if ('wallet' in inv) g.wallet = null; // 2026-11-28: the KEYCARDS slot
     return g;
   }
 
@@ -102,10 +103,10 @@ var ProgressRules = (function () {
   function death(H, mode, loadout, rand) {
     var lo = clone(loadout), lost = [], rescued = [];
     if (mode !== 'easy') {
-      lost = flatten([].concat(lo.weapons || [], [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn], lo.inv.items, lo.inv.quick || []));
+      lost = flatten([].concat(lo.weapons || [], [lo.armour, lo.light, lo.helmet, lo.face, lo.inv.worn, lo.inv.wallet], lo.inv.items, lo.inv.quick || []));
       return { loadout: { inv: emptyGrid(lo.inv), weapons: [], armour: null, light: null, helmet: null, face: null }, lost: lost, rescued: [], resetCharacter: mode === 'hardcore' };
     }
-    // Easy: equipped weapons, armour, flashlight and keys are kept; half the rest is lost, counted by item (a Storage
+    // Easy: equipped weapons, armour, flashlight and keys are kept (2026-11-28: the worn Keycard Wallet too, it holds only keys); half the rest is lost, counted by item (a Storage
     // item with everything in it is one item), the count of lost items rounded down, picked at random.
     var pool = [];
     lo.inv.items.forEach(function (it) { if (!isKey(it)) pool.push({ where: 'grid', it: it }); });

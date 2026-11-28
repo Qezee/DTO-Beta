@@ -34,6 +34,7 @@ var InvRules = (function () {
     var i = inv.items.indexOf(it);
     if (i >= 0) { inv.items.splice(i, 1); return true; }
     if (inv.worn && inv.worn.inner && remove(inv.worn.inner, it)) return true; // R420: an item in the worn Storage item's grid
+    if (inv.wallet && inv.wallet.inner && remove(inv.wallet.inner, it)) return true; // 2026-11-28: a keycard in the worn Keycard Wallet
     var q = quickIndex(inv, it); if (q >= 0) { inv.quick[q] = null; return true; } // 2026-11-16: an item in a quick slot
     return false;
   }
@@ -119,6 +120,8 @@ var InvRules = (function () {
   // Put an item in the grid: ammo merges into stacks first (the item's count drops by what merged).
   // Returns true when the whole item is in.
   function autoAdd(inv, it, limits) {
+    // 2026-11-28 (Laurent: the Keycard Wallet worn in its own slot): a keycard goes into the worn wallet first [CLAUDE]
+    if (inv.wallet && inv.wallet !== it && inv.wallet.inner && isKeycard(it) && findSpot(inv.wallet.inner, it)) return autoAdd(inv.wallet.inner, it, limits);
     if (stackKey(it)) {
       var lim = stackLimit(it, limits);
       inv.items.forEach(function (o) { if (!stackable(it, o)) return; var k = Math.min(it.count, lim - o.count); if (k > 0) { o.count += k; it.count -= k; } });
@@ -171,12 +174,14 @@ var InvRules = (function () {
   // Is item `it` somewhere inside grid g (directly or inside a Storage item in it, at any depth)?
   function contains(g, it) {
     for (var i = 0; i < g.items.length; i++) { var o = g.items[i]; if (o === it || (o.inner && contains(o.inner, it))) return true; }
+    if (g.wallet && (g.wallet === it || contains(g.wallet.inner, it))) return true; // 2026-11-28: the worn Keycard Wallet
     return !!(g.worn && (g.worn === it || contains(g.worn.inner, it))); // R420: the worn Storage item and what is in it
   }
   // Every item in grid g and inside its Storage items (for counts and run reports); the worn Storage item and its contents too
   function allItems(g, out) {
     out = out || []; g.items.forEach(function (o) { out.push(o); if (o.inner) allItems(o.inner, out); });
     if (g.worn) { out.push(g.worn); allItems(g.worn.inner, out); }
+    if (g.wallet) { out.push(g.wallet); allItems(g.wallet.inner, out); } // 2026-11-28: the worn Keycard Wallet
     if (g.quick) g.quick.forEach(function (o) { if (o) out.push(o); }); // 2026-11-16: quick slots count as carried
     return out;
   }
@@ -187,10 +192,14 @@ var InvRules = (function () {
   // ---- 2026-11-16 (R419 to R421): a worn Storage item (the BAG slot). Grid `inv` keeps it in inv.worn; its inside counts as part
   // of your inventory (ammo, overflow, counts above). Every Storage item can be worn except those marked noWear (the Large Case, Laurent).
   function wearable(it) { return !!(it && it.inner && !it.noWear); }
+  // 2026-11-28 (Laurent: "Keycard wallet should be wornable all the time, as a separate slot under the bag"): the KEYCARDS slot
+  // (inv.wallet) takes a Storage item that holds keycards only; worn with or without a bag, its grid shows under the bag's
+  function isWallet(it) { return !!(it && it.inner && it.only === 'keycard'); }
   // The grid an item sits in directly: inv, or the worn grid (null if neither)
   function gridOf(inv, it) {
     if (inv.items.indexOf(it) >= 0) return inv;
     if (inv.worn && inv.worn.inner.items.indexOf(it) >= 0) return inv.worn.inner;
+    if (inv.wallet && inv.wallet.inner.items.indexOf(it) >= 0) return inv.wallet.inner;
     return null;
   }
 
@@ -216,6 +225,6 @@ var InvRules = (function () {
 
   return { sortGrid: sortGrid, create: create, size: size, canPlace: canPlace, place: place, remove: remove, findSpot: findSpot,
     ammoTotal: ammoTotal, bestCell: bestCell, addAmmo: addAmmo, takeAmmo: takeAmmo, takeCell: takeCell, cellCap: cellCap, autoAdd: autoAdd, merge: merge, stackable: stackable, stackKey: stackKey, stackLimit: stackLimit, itemAt: itemAt, usedCells: usedCells,
-    innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isBolts: isBolts, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
+    innerCells: innerCells, canHold: canHold, isKeycard: isKeycard, isWallet: isWallet, isBolts: isBolts, onlyLabel: onlyLabel, contains: contains, allItems: allItems, wearable: wearable, gridOf: gridOf,
     quickOk: quickOk, quickIndex: quickIndex };
 })();

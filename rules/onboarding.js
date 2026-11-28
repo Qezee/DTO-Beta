@@ -50,7 +50,7 @@ var OnboardRules = (function () {
     var out = [];
     function walk(list, depth) { (list || []).forEach(function (it) { if (!it) return; out.push(it); if (depth < 3 && it.inner && it.inner.items) walk(it.inner.items, depth + 1); }); }
     var I = lo.inv || {};
-    walk(I.items, 0); walk(I.quick, 0); if (I.worn) walk([I.worn], 0);
+    walk(I.items, 0); walk(I.quick, 0); if (I.worn) walk([I.worn], 0); if (I.wallet) walk([I.wallet], 0);
     return out;
   }
   // Weapons.slotsInfo gives rounds as a list, one entry per round in the gun

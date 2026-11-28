@@ -216,6 +216,13 @@ label.wt { display: block; font-size: 12px; color: #9aa3a3; margin: -8px 0 14px;
 #invWornHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
 #invWornHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
 #invWornHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+/* 2026-11-28: the worn Keycard Wallet's grid, under the bag's (KEYCARDS slot) */
+.invSub #invKcName { color: var(--txt); letter-spacing: 2px; }
+#invKcGrid { position: relative; background-color: rgba(255,255,255,0.03);
+  background-image: linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px); }
+#invKcHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
+#invKcHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+#invKcHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
 #invCaseClose { float: right; margin-left: 14px; color: #8b9292; cursor: pointer; letter-spacing: 2px; }
 #invCaseClose:hover { color: var(--txt); }
 /* 2026-11-18 (Laurent): the container and case panels float over the screen; drag one by its title bar (invui.js placePanel) */

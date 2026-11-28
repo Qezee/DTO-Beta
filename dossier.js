@@ -77,7 +77,10 @@ var Dossier = (function () {
       if (it.unique && it.unique === L.containers.stash.needsKey) { s.push(['Opens', L.containers.stash.name, null]); s.push(['Open time', L.containers.stash.openTime + ' s', null]); }
       else if (it.unique) s.push(['Opens', 'its own door', null]);
       else s.push(['Opens', 'Level ' + (it.level || 1) + ' doors', (it.level || 1) / 3]);
-      s.push(['Kept when used', 'yes', null]);
+      if (typeof KeycardRules !== 'undefined' && KeycardRules.wears(it, L.containers.stash.needsKey)) { // 2026-11-28: keycards wear out
+        var kU = CONFIG.keycards.uses || 5, kL = KeycardRules.usesLeft(CONFIG.keycards, it, L.containers.stash.needsKey);
+        s.push(['Uses left', kL + ' / ' + kU, kL / kU]);
+      } else s.push(['Kept when used', 'yes', null]);
     } else if (it.kind === 'storage') {
       s.push(['Inside', it.inner.cols + ' x ' + it.inner.rows, null]);
       s.push(['Holds', it.inner.items.length + (it.inner.items.length === 1 ? ' item' : ' items'), null]);

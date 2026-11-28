@@ -290,7 +290,7 @@ var Hub = (function () {
   var shop = { who: 'oldMan', buy: null, sell: null, side: 'buy', sure: null, log: [], right: 'stash', left: 'stock', quest: null, // left: STOCK or QUESTS (2026-11-21)
      stockMax: 12, stockMin: 4, cols: 6 }; // stock columns [CLAUDE] (max 12 since the 2026-11-20 wireframe)
   var invShopOpen = false;
-  var SLOT = { weapon: 'IN HAND', armour: 'ARMOUR', light: 'LIGHT', worn: 'WORN', quick: 'QUICK' };
+  var SLOT = { weapon: 'IN HAND', armour: 'ARMOUR', light: 'LIGHT', worn: 'WORN', wallet: 'KEYCARDS', quick: 'QUICK' };
   function cellPx() { return CONFIG.inventory.cellPx || 58; }
   function itemName(it) {
     if (it.kind === 'weapon') return CONFIG.weapons[it.weapon] ? CONFIG.weapons[it.weapon].name : it.weapon;
@@ -324,11 +324,12 @@ var Hub = (function () {
     // open on the STASH tab (shop.open) or in the INVENTORY tab's case panel can be sold too
     var oc = only !== 'inv' && shop.open ? deepFind([s.stash], shop.open) : null;
     if (oc && oc.inner) add(oc.inner, oc.name.toUpperCase()); else if (only !== 'inv') shop.open = null;
-    var ic = only !== 'stash' && invShopOpen && InvUI.openCaseItem && InvUI.openCaseItem(), lc = ic && lo && lo.inv ? deepFind([lo.inv, lo.inv.worn && lo.inv.worn.inner].filter(Boolean), ic.uid) : null;
+    var ic = only !== 'stash' && invShopOpen && InvUI.openCaseItem && InvUI.openCaseItem(), lc = ic && lo && lo.inv ? deepFind([lo.inv, lo.inv.worn && lo.inv.worn.inner, lo.inv.wallet && lo.inv.wallet.inner].filter(Boolean), ic.uid) : null;
     if (lc && lc.inner) add(lc.inner, lc.name.toUpperCase());
     if (only !== 'stash' && lo && lo.inv) {
       add(lo.inv, 'INVENTORY');
       if (lo.inv.worn && lo.inv.worn.inner) add(lo.inv.worn.inner, 'BAG');
+      if (lo.inv.wallet && lo.inv.wallet.inner) add(lo.inv.wallet.inner, 'KEYCARDS'); // 2026-11-28
       HubRules.equipped(lo).forEach(function (r) { out.push({ it: r.it, grid: 'equipped', from: SLOT[r.slot] }); });
     }
     return out;

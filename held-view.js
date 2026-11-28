@@ -54,7 +54,8 @@ var HeldView = (function () {
     },
     hide: function () { if (rig) { camera.remove(rig); rig.traverse(function (o) { if (o.isMesh) o.geometry.dispose(); }); } rig = null; item = null; },
     // use: 0..1 through a med (the item comes up to the chest and turns in), -1 otherwise; turn: 0..1 through a keycard unlocking a door (the swipe), -1 otherwise
-    update: function (dt, use, turn) {
+    // work (2026-11-28, R1875): seconds into a Multitool repair (the tool reaches forward and works), -1 otherwise
+    update: function (dt, use, turn, work) {
       if (!rig) return;
       t += dt; raise = Math.min(1, raise + dt / H().raiseTime);
       var e = 1 - Math.pow(1 - raise, 3), from = pose('hip');
@@ -69,6 +70,12 @@ var HeldView = (function () {
         var y = K.top * ke + (K.bottom - K.top) * ks;
         base = { pos: [base.pos[0] - K.left * ke, base.pos[1] + y, base.pos[2] - K.reach * ke],
           rot: base.rot.map(function (v, i) { return v + (K.rot[i] - v) * ke; }) };
+      }
+      if (work >= 0 && H().repairWork) { // a repair: reach in, then twist and jiggle
+        var W = H().repairWork, kw = Math.min(1, work / W.inTime), ew = (1 - Math.cos(Math.PI * kw)) / 2;
+        var tw = Math.sin(work * W.twistRate) * W.twist * kw, jg = Math.sin(work * W.jiggleRate) * W.jiggle * kw;
+        base = { pos: [base.pos[0] - W.left * ew + jg, base.pos[1] + W.up * ew + jg * 0.6, base.pos[2] - W.reach * ew],
+          rot: base.rot.map(function (v, i) { return v + W.rot[i] * ew + (i === 2 ? tw : 0); }) };
       }
       var bob = Math.sin(t * 1.7) * H().idleBob;
       rig.position.set(base.pos[0], base.pos[1] + bob, base.pos[2]); rig.rotation.set(base.rot[0], base.rot[1], base.rot[2]);

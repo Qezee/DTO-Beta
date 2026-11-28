@@ -43,5 +43,9 @@ var KeycardRules = (function () {
   }
   // Does a key's map allow this door's map? (no map on either side = yes, the old behaviour)
   function sameMap(keyMap, doorMap) { return !keyMap || !doorMap || String(keyMap) === String(doorMap); }
-  return { setOf: setOf, setOfName: setOfName, colourOf: colourOf, stamp: stamp, look: look, sameMap: sameMap };
+  // 2026-11-28 (Laurent): keycards wear out. Which keys have uses (every key but the Stash Key), how many are left, and spend one
+  function wears(it, stashName) { return !!it && it.kind === 'key' && it.unique !== (stashName || 'Stash Key'); }
+  function usesLeft(K, it, stashName) { if (!wears(it, stashName)) return Infinity; return Math.max(0, (K.uses || 5) - (it.used || 0)); }
+  function spend(K, it, stashName) { if (!wears(it, stashName)) return Infinity; it.used = (it.used || 0) + 1; return usesLeft(K, it, stashName); }
+  return { wears: wears, usesLeft: usesLeft, spend: spend, setOf: setOf, setOfName: setOfName, colourOf: colourOf, stamp: stamp, look: look, sameMap: sameMap };
 })();

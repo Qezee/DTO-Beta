@@ -92,11 +92,19 @@ var QuestRaid = (function () {
     return best ? { spot: best, dist: bestD } : null;
   }
 
+  // 2026-11-28 (R1875): the tool item itself (the first one found, same places as hasTool), or null
+  function toolItem(inv, key) {
+    if (!key) return null;
+    var found = null;
+    function look(list) { (list || []).forEach(function (it) { if (it && !found && HubRules.keyOf(it) === key) found = it; }); }
+    look(inv.quick); look(inv.items); if (inv.worn && inv.worn.inner) look(inv.worn.inner.items); if (inv.wallet && inv.wallet.inner) look(inv.wallet.inner.items);
+    return found;
+  }
   function hasTool(inv, key) {
     if (!key) return true;
     var found = false;
     function look(list) { (list || []).forEach(function (it) { if (it && HubRules.keyOf(it) === key) found = true; }); }
-    look(inv.items); if (inv.worn && inv.worn.inner) look(inv.worn.inner.items); look(inv.quick);
+    look(inv.items); if (inv.worn && inv.worn.inner) look(inv.worn.inner.items); if (inv.wallet && inv.wallet.inner) look(inv.wallet.inner.items); look(inv.quick);
     return found;
   }
 
@@ -130,7 +138,7 @@ var QuestRaid = (function () {
     if (!N || !N.on || !s) return [];
     nodT -= dt; if (nodSt && nodT > 0) return [];
     nodT = N.every || 0.25;
-    var hs = [s.stash, inv]; if (inv.worn && inv.worn.inner) hs.push(inv.worn.inner);
+    var hs = [s.stash, inv]; if (inv.worn && inv.worn.inner) hs.push(inv.worn.inner); if (inv.wallet && inv.wallet.inner) hs.push(inv.wallet.inner);
     var D = defs(), r = QuestRules.nods(nodSt, QuestRules.live(D, s, HubRules.keyOf, { kills: kills, holders: hs, map: mapName() }), N.stepKinds);
     nodSt = r.st;
     return r.events.map(function (e) { var d = QuestRules.find(D, e.quest); return Object.assign({ name: (d && d.name) || e.quest }, e); });
@@ -140,7 +148,7 @@ var QuestRaid = (function () {
   // kills), as the mean of its goals met. { questId: 0..1 }
   function liveProgress(inv, kills) {
     var s = Save.current(); if (!s) return {};
-    var hs = [s.stash, inv]; if (inv && inv.worn && inv.worn.inner) hs.push(inv.worn.inner);
+    var hs = [s.stash, inv]; if (inv && inv.worn && inv.worn.inner) hs.push(inv.worn.inner); if (inv && inv.wallet && inv.wallet.inner) hs.push(inv.wallet.inner);
     var by = {}, rows = QuestRules.live(defs(), s, HubRules.keyOf, { kills: kills, holders: hs, map: mapName() });
     rows.forEach(function (r) { (by[r.quest] = by[r.quest] || []).push(r.now / r.need); });
     var out = {}; for (var id in by) out[id] = by[id].reduce(function (a, b) { return a + b; }, 0) / by[id].length;
@@ -151,6 +159,6 @@ var QuestRaid = (function () {
   // 2026-11-27 (Fear Factor): the names of active quests that want this raid with no flashlight lit ([] = none)
   function noLight() { var s = Save.current(); return s ? QuestRules.noLight(defs(), s, mapName()) : []; }
 
-  return { liveProgress: liveProgress, noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, hasTool: hasTool, done: done, make: make,
+  return { liveProgress: liveProgress, noLight: noLight, watch: watch, markAt: markAt, start: start, target: target, toolItem: toolItem, hasTool: hasTool, done: done, make: make,
     spots: function () { return spots.slice(); }, placed: function () { return placed.slice(); }, clear: function () { spots = []; placed = []; nodSt = null; } };
 })();

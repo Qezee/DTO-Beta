@@ -46,7 +46,7 @@ var SaveRules = (function () {
 
   function emptyLoadout(inv) {
     var q = []; for (var i = 0; i < (inv.quick || 0); i++) q.push(null);
-    return { inv: { cols: inv.cols, rows: inv.rows, items: [], quick: q, worn: null }, weapons: [], armour: null, light: null, helmet: null, face: null };
+    return { inv: { cols: inv.cols, rows: inv.rows, items: [], quick: q, worn: null, wallet: null }, weapons: [], armour: null, light: null, helmet: null, face: null };
   }
 
   // Every item in the save (stash, loadout, inside Storage items), with a way to drop it.
@@ -58,7 +58,7 @@ var SaveRules = (function () {
     walk(save.stash.items);
     var lo = save.loadout;
     walk(lo.inv.items); walk(lo.weapons);
-    [lo.inv.worn, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(function (it) { if (it && it.inner) walk(it.inner.items); }); // 2026-11-21: helmet, face
+    [lo.inv.worn, lo.inv.wallet, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(function (it) { if (it && it.inner) walk(it.inner.items); }); // 2026-11-21: helmet, face
   }
 
   // Does the game still know this item? L = CONFIG.loot, M = CONFIG.meds, W = CONFIG.weapons (optional)
@@ -92,13 +92,14 @@ var SaveRules = (function () {
     var MOVED = { 'valuable:brokenHolo': 'upgrade', 'valuable:lightstick': 'upgrade' };
     function recat(it) { if (it && it.kind === 'loot' && MOVED[it.cat + ':' + it.item]) it.cat = MOVED[it.cat + ':' + it.item]; }
     eachList(save, function (list) { list.forEach(recat); });
-    var lo0 = save.loadout; [lo0.armour, lo0.light, lo0.helmet, lo0.face, lo0.inv.worn].concat(lo0.inv.quick || []).forEach(recat);
+    var lo0 = save.loadout; [lo0.armour, lo0.light, lo0.helmet, lo0.face, lo0.inv.worn, lo0.inv.wallet].concat(lo0.inv.quick || []).forEach(recat);
     Object.keys(save.shelves || {}).forEach(function (id) { var sh = save.shelves[id]; if (Array.isArray(sh)) sh.forEach(function (e) { if (e) recat(e.item); }); });
     function keep(it) { if (!it) return true; if (known(it)) return true; warnings.push('dropped an item the game no longer knows: ' + (it.item || it.weapon || it.family || it.med || it.kind)); return false; }
     eachList(save, function (list) { for (var i = list.length - 1; i >= 0; i--) if (!keep(list[i])) list.splice(i, 1); });
     var lo = save.loadout;
     ['armour', 'light', 'helmet', 'face'].forEach(function (k) { if (!keep(lo[k])) lo[k] = null; }); // 2026-11-21: helmet, face
     if (!keep(lo.inv.worn)) lo.inv.worn = null;
+    if (!keep(lo.inv.wallet)) lo.inv.wallet = null; // 2026-11-28: the KEYCARDS slot
     (lo.inv.quick || []).forEach(function (it, i) { if (!keep(it)) lo.inv.quick[i] = null; });
     Object.keys(save.shelves || {}).forEach(function (id) { // items sold to a trader (R1009) the game no longer knows
       var sh = save.shelves[id]; if (!Array.isArray(sh)) { delete save.shelves[id]; return; }
@@ -149,7 +150,7 @@ var SaveRules = (function () {
     var grids = [], lo = save.loadout, homeless = [];
     function addGrid(g) { if (!g || !Array.isArray(g.items) || !g.cols) return; grids.push(g); g.items.forEach(function (it) { if (it && it.inner) addGrid(it.inner); }); }
     addGrid(save.stash); addGrid(lo.inv);
-    [lo.inv.worn, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(function (it) { if (it) { fix(it); if (it.inner) addGrid(it.inner); } });
+    [lo.inv.worn, lo.inv.wallet, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(function (it) { if (it) { fix(it); if (it.inner) addGrid(it.inner); } });
     (lo.weapons || []).forEach(fix);
     Object.keys(save.shelves || {}).forEach(function (id) { (save.shelves[id] || []).forEach(function (r) { if (r && r.item) fix(r.item); }); });
     grids.forEach(function (g) {
@@ -204,7 +205,7 @@ var SaveRules = (function () {
     function one(it) { if (it) { it.uid = nextUid(); if (it.headLight) one(it.headLight); if (it.mask) one(it.mask); } } // 2026-11-21: a helmet's light (it.headLight); 2026-11-26: its mask (it.mask)
     eachList(save, function (list) { list.forEach(one); });
     var lo = save.loadout;
-    [lo.inv.worn, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(one);
+    [lo.inv.worn, lo.inv.wallet, lo.armour, lo.light, lo.helmet, lo.face].concat(lo.inv.quick || []).forEach(one);
     Object.keys(save.shelves || {}).forEach(function (id) { (save.shelves[id] || []).forEach(function (r) { if (r && r.sold) one(r.item); }); }); // sold items (R1011)
   }
 

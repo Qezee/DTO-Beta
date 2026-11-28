@@ -152,7 +152,7 @@ var QuestRules = (function () {
   // Items you own with a loot key: the stash and your loadout's grid and bag (not equipped gear, not inside cases [CLAUDE])
   function holders(save) {
     var out = [save.stash], lo = save.loadout;
-    if (lo && lo.inv) { out.push(lo.inv); if (lo.inv.worn && lo.inv.worn.inner) out.push(lo.inv.worn.inner); }
+    if (lo && lo.inv) { out.push(lo.inv); if (lo.inv.worn && lo.inv.worn.inner) out.push(lo.inv.worn.inner); if (lo.inv.wallet && lo.inv.wallet.inner) out.push(lo.inv.wallet.inner); }
     return out;
   }
   function units(it) { return (it.kind === 'ammo' || it.stack) && it.count > 0 ? it.count : 1; }
@@ -474,6 +474,22 @@ var QuestRules = (function () {
   }
 
   // 2026-11-27 (Fear Factor): does an active quest still want a raid on this map with no flashlight lit? Its quest names, or [].
+  // 2026-11-28 (Laurent, R1871): what the accepted quests still need, as item patterns (match one with needs()): the items of
+  // Fetch and Hand-in goals, the item of an Own goal not met yet, and the tool of a Repair goal with props left to repair
+  // (the Multitool). Defs should be resolved (ObjectiveRules.resolveDefs) so map objectives carry their tool.
+  function needed(defs, save) {
+    var out = [];
+    (defs || []).forEach(function (d) {
+      var q = save && save.quests && save.quests[d.id]; if (!q || q.state !== 'active') return;
+      (resolve(d, save).goals || []).forEach(function (g, i) {
+        if ((g.kind === 'fetch' || g.kind === 'handIn' || g.kind === 'raidCarry') && g.item) out.push(g.item);
+        else if (g.kind === 'own' && g.item && !(q.got && q.got[i])) out.push(g.item);
+        else if (g.kind === 'repair' && g.tool && (g.props || []).some(function (p) { return !(q.fixed && q.fixed[p]); })) out.push(g.tool);
+      });
+    });
+    return out;
+  }
+  function needs(list, key) { return !!key && (list || []).some(function (item) { return matches(item, key); }); }
   function noLight(defs, save, map) {
     return activeOn(defs, save, map).filter(function (d) {
       var q = save.quests[d.id] || {}; if (q.forced) return false;
@@ -481,7 +497,7 @@ var QuestRules = (function () {
     }).map(function (d) { return d.name || d.id; });
   }
 
-  return { step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
+  return { needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
     rows: rows, view: view, options: options, BUCKETS: BUCKETS,
     find: find, blocked: blocked, offered: offered, accept: accept, hasLighter: hasLighter, goals: goals, progressOf: progressOf, refresh: refresh,
     raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, settle: settle, rivals: rivals };
