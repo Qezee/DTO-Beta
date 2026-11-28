@@ -1127,3 +1127,44 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #hub .shopCaseScroll { max-height: 34vh; overflow: auto; padding: 8px 8px 0; }
 #hub .shopCase .shopGrid { margin: 0 auto; }
 #hub .shopGrid .item.opened { outline: 2px solid var(--amber-hi); outline-offset: -2px; }
+
+/* 2026-11-27 (Laurent, R1808 to R1811): quest details. Objectives first under the name in the trader's colour (--tc); clue words
+   marked *so* in the quest text lit amber bold; item grids (to bring, given, rewards); the QUESTS tables' rows drop down. */
+#hub .tqObjL, #invQuests .tqObjL { border-bottom-color: currentColor; }
+#hub .tqGoals .tqGoal, #invQuests .tqGoals .tqGoal { color: var(--tc, var(--txt)); font-weight: 700; }
+#hub .tqGoals .tqGoal.ok, #invQuests .tqGoals .tqGoal.ok { opacity: 0.55; font-weight: 400; }
+#hub .qClue, #invQuests .qClue { color: #f0b43c; font-weight: 700; font-style: normal; text-shadow: 0 0 6px rgba(240,180,60,0.35); }
+#hub .qItems, #invQuests .qItems { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 2px; }
+#hub .qItems .qPopItem > div, #invQuests .qItems .qPopItem > div { outline: 1px solid var(--amber-dim); cursor: help; }
+#invQuests .qPopItem { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-family: var(--mono); font-size: 12px; letter-spacing: 1px; color: var(--txt); }
+#hub .qRow, #invQuests .qRow { cursor: pointer; }
+#hub .qRow:hover td, #invQuests .qRow:hover td, #hub .qRow.on td, #invQuests .qRow.on td { background: rgba(var(--uiR),0.1); }
+#hub .qArrow, #invQuests .qArrow { display: inline-block; width: 14px; margin-right: 6px; color: var(--amber); vertical-align: middle; }
+#hub .qMore td, #invQuests .qMore td { padding: 4px 18px 14px 46px; background: rgba(0,0,0,0.35); font-size: 13px; color: var(--txt); }
+#invQuests .tqLabel { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--ink); margin: 10px 0 4px; border-bottom: 1px dotted var(--amber-lo); }
+#invQuests .tqGoal { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 13px; padding: 2px 0; }
+#invQuests .tqSay { margin: 10px 0 4px; color: var(--txt); opacity: 0.9; line-height: 1.4; font-style: italic; white-space: pre-line; }
+#invQuests .tqSay span { display: block; font-family: var(--label); font-style: normal; font-size: 11px; letter-spacing: 2px; margin-bottom: 2px; }
+#invQuests .tqText { margin: 10px 0; color: var(--txt); opacity: 0.9; line-height: 1.4; white-space: pre-line; }
+#invQuests .tqRew { font-family: var(--mono); font-size: 13px; line-height: 1.6; }
+#invQuests .tqHint { margin-top: 10px; font-size: 11px; opacity: 0.6; }
+#invQuests .tqChoice { color: #e05a4a; }
+
+/* 2026-11-27 (Laurent, R1816 A): STOCK / QUESTS / MARKET tabs above the trader's picture and greeting (hub.js traders). The tab row
+   sits on the trader box; the picked tab's box (stock, quests or market) fills the rest of the column. */
+#hub .shopLeft > .shopLTabs { margin-bottom: -14px; }
+#hub .shopLeft > .shopLTabs + .trRow .shopCard { border-top-left-radius: 0; }
+#hub .shopLeft .shopStockT { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#hub .shopLeft .shopStockT > .box2 { flex: 1; min-height: 0; }
+/* QUESTS: the stash side is hidden and the screen shifts: the trader's picture, greeting and the trader icons make one row across
+   the top; the quest list and description use the whole width below */
+#hub .shopWrap.qMode > .tabbed { display: none; }
+#hub .shopWrap.qMode .shopCard, #hub .shopWrap.qMode .shopCard:has(.portrait img) { grid-template-columns: 96px minmax(0, 1fr); }
+#hub .shopWrap.qMode .shopCard .portrait { min-height: 0; height: 96px; }
+#hub .shopWrap.qMode .shopCard .portrait:has(img) { display: block; width: 96px; height: 96px; }
+#hub .shopWrap.qMode .shopInfo .shopLog { min-height: 0; max-height: 3.3em; overflow: hidden; }
+#hub .shopWrap.qMode .shopLog div:nth-last-child(n+3) { display: none; }
+#hub .shopWrap.qMode .trStrip { flex-direction: row; align-items: flex-start; padding: 8px 0 0 0; }
+#hub .shopWrap.qMode .trStrip { gap: 6px; padding-left: 10px; }
+#hub .shopWrap.qMode button.trPick, #hub .shopWrap.qMode button.trPick.lit { border-left: 1.5px solid; border-radius: 4px; margin: 0; width: 44px; }
+#hub .shopWrap.qMode .tqWrap { grid-template-columns: minmax(200px, 28%) minmax(0, 1fr); }

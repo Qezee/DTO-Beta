@@ -1104,6 +1104,7 @@ var CONFIG = {
     stash: { cols: 8, rows: 13, rowsPerUpgrade: 2, maxUpgrades: 0 }, // 104 slots, +16 per upgrade; maxUpgrades 0 = no cap (R983). 2026-11-21 (Laurent): Tarkov-style, scrolls down (was 20 x 5, R739). 2026-11-22 (Laurent, R1311): 2 narrower (was 10 x 10) so it sits beside the inventory in smaller windows (from about 1366 px wide, was 1480); rows 13 to keep about 100 slots [CLAUDE]; old saves are repacked on load (SaveRules reshapeStash)
     stashUpgradeCost: [],    // R983: Upgrade items each +20 needs ([{ item, count }]); empty = none
     stashUpgradeBolts: 20,   // 2026-11-26 (Laurent): each stash upgrade costs this many Bolts more than the one before (1st 20, 2nd 40, 3rd 60 ...); 0 = free
+    easyAutoReload: true,    // 2026-11-27 (Laurent): on Easy, pulling the trigger on an empty weapon starts a reload (when there is ammo to load); false = dry click as on Hard
     easyLoss: 0.5,           // R968: Easy loses this share of the carried loot (by item, rounded down, R981)
     // XP (R972, R976 to R980, Centipede 30 Laurent 2026-11-20). Worked out only on extraction.
     xp: {

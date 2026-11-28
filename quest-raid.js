@@ -141,9 +141,10 @@ var QuestRaid = (function () {
   function liveProgress(inv, kills) {
     var s = Save.current(); if (!s) return {};
     var hs = [s.stash, inv]; if (inv && inv.worn && inv.worn.inner) hs.push(inv.worn.inner);
-    var by = {};
-    QuestRules.live(defs(), s, HubRules.keyOf, { kills: kills, holders: hs, map: mapName() }).forEach(function (r) { (by[r.quest] = by[r.quest] || []).push(r.now / r.need); });
+    var by = {}, rows = QuestRules.live(defs(), s, HubRules.keyOf, { kills: kills, holders: hs, map: mapName() });
+    rows.forEach(function (r) { (by[r.quest] = by[r.quest] || []).push(r.now / r.need); });
     var out = {}; for (var id in by) out[id] = by[id].reduce(function (a, b) { return a + b; }, 0) / by[id].length;
+    Object.defineProperty(out, '_goals', { value: rows }); // 2026-11-27: each goal's live count, for the quest drop-down (hub.js questInfo); not enumerable
     return out;
   }
 

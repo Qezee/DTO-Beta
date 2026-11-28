@@ -109,9 +109,10 @@ var Hub = (function () {
       '<div class="hubBody" id="hubBody">' + (cutNote ? '<div class="hubNote hubCut">' + esc(cutNote) + '</div>' : '') + body(s) + '</div></div>';
     if (tab === 'raid') { putMapRows($('hubMapSlot')); if (typeof SpaceMap !== 'undefined') SpaceMap.mount($('hubSpaceMap'), { onStart: spaceStart, save: Save.current() }); var tm = scr.querySelector('.smTest'); if (tm) tm.ontoggle = function () { testOpen = tm.open; }; }
     wire(scr);
-    var shopInv = tab === 'traders' && shop.right === 'inv';
+    var shopInv = tab === 'traders' && shop.right === 'inv' && shop.left !== 'quests'; // 2026-11-27: the QUESTS tab hides the stash side (R1816)
     if (tab === 'stash') stashOn(s); else if (!shopInv) stashOff(); else { var bar0 = $('hubStashBar'); if (bar0) bar0.classList.add('hidden'); }
     if (tab === 'traders') fillGrids(s);
+    if (tab === 'traders' || tab === 'quests') fillQuestItems(scr); // 2026-11-27: the quest item grids
     if (tab === 'traders') document.body.dataset.uiPal = shop.who; else delete document.body.dataset.uiPal; // UI palettes: the trader's on the whole TRADERS page (R1031)
     centerTabs(scr);
     if (tab === 'traders') showPop(); // 2026-11-21: a quest pop-up still to be seen (also after a reload)
@@ -402,18 +403,24 @@ var Hub = (function () {
       : '<div class="shopCase hidden" id="shopCase"><div class="shopCaseHead"><span id="shopCaseName"></span><button type="button" data-shopclose="1">CLOSE</button></div><div class="shopCaseScroll"><div class="shopGrid" id="shopCaseGrid"></div></div></div>' +
         '<div class="shopScroll" id="shopSellList"><div class="shopGrid" id="shopStashGrid"></div></div>';
     var rightW = s.stash.cols * cellPx() + 46, nNew = mach ? 0 : QuestRules.offered(questDefs(), s, t.id).available.length;
-    return '<div class="shopWrap" style="grid-template-columns: minmax(0, 1fr) min(' + rightW + 'px, 62%)">' +
+    // 2026-11-27 (Laurent, R1816 A): the STOCK / QUESTS / MARKET tabs sit above the trader's picture and greeting. On QUESTS the stash side
+    // is hidden (kept in the page, display none) and the screen shifts: the trader's picture, greeting and icons make one row across
+    // the top, the quest list and description fill the whole width below (ui-look.css .shopWrap.qMode).
+    var qMode = shop.left === 'quests';
+    return '<div class="shopWrap' + (qMode ? ' qMode' : '') + '" style="grid-template-columns: ' + (qMode ? 'minmax(0, 1fr)' : 'minmax(0, 1fr) min(' + rightW + 'px, 62%)') + '">' +
       // Laurent 2026-11-20: folder tabs that stick out of their box's outline (STOCK, STASH / INVENTORY on top; the trader squares
       // on the trader box's right edge); the picked tab is open into its box (no line between them)
-      '<div class="shopLeft"><div class="trRow"><div class="box2 shopCard"><div class="portrait">' + (t.portrait ? '<img src="' + t.portrait + '" alt="">' : mach ? esc(t.name.toUpperCase()) : 'PORTRAIT TODO') + '</div><div class="shopInfo">' +
-      '<div class="trName" style="border-color:' + col + '"><span>' + esc(t.name.toUpperCase()) + '</span><span class="trCr" style="color:' + crCol() + '">' + UiLook.seg7(String(HubRules.balance(H, s)), 22) + ' ' + crTag() + '</span></div>' +
-      '<div class="shopLog">' + log + '<div>| &gt;&gt; _</div></div>' +
-      '</div></div><div class="trStrip">' + strip + '</div></div>' +
+      '<div class="shopLeft">' +
       // 2026-11-21 (Laurent): a QUESTS tab beside STOCK, the trader's quests to browse, accept and complete (traderQuests)
-      '<div class="tabbed shopStockT"><div class="tabRow"><button data-left="stock" class="fTab' + (shop.left === 'stock' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">STOCK</button>' +
+      '<div class="tabRow shopLTabs"><button data-left="stock" class="fTab' + (shop.left === 'stock' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">STOCK</button>' +
       (mach ? '' : '<button data-left="quests" class="fTab' + (shop.left === 'quests' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">QUESTS' + (nNew ? ' <small>' + nNew + ' NEW</small>' : '') + '</button>') +
       (hasMarket(t.id) ? '<button data-left="market" class="fTab' + (shop.left === 'market' ? ' lit" style="border-color:' + col + ';--tc:' + col : '') + '">MARKET</button>' : '') + // 2026-11-23 the Matron's market
       '<small>' + (shop.left === 'quests' ? 'ACCEPT, COMPLETE' : shop.left === 'market' ? 'LAST ' + H.market.history + ' RESTOCKS' : 'BUY') + '</small></div>' +
+      '<div class="trRow"><div class="box2 shopCard"><div class="portrait">' + (t.portrait ? '<img src="' + t.portrait + '" alt="">' : mach ? esc(t.name.toUpperCase()) : 'PORTRAIT TODO') + '</div><div class="shopInfo">' +
+      '<div class="trName" style="border-color:' + col + '"><span>' + esc(t.name.toUpperCase()) + '</span><span class="trCr" style="color:' + crCol() + '">' + UiLook.seg7(String(HubRules.balance(H, s)), 22) + ' ' + crTag() + '</span></div>' +
+      '<div class="shopLog">' + log + '<div>| &gt;&gt; _</div></div>' +
+      '</div></div><div class="trStrip">' + strip + '</div></div>' +
+      '<div class="shopStockT">' +
       '<div class="box2 shopSide shopStock" id="shopStockBox" style="border-color:' + col + ';--bc:' + col + '">' +
       (shop.left === 'quests' ? traderQuests(s, t) : shop.left === 'market' ? marketView(s) :
       '<div class="shopScroll" id="shopBuyList"><div class="shopGrid" id="shopStockGrid"></div><div class="hubNote" id="shopStockNone"></div></div>' +
@@ -421,7 +428,7 @@ var Hub = (function () {
       '<div class="tabbed"><div class="tabRow"><button data-right="stash" class="fTab' + (shop.right === 'stash' ? ' lit' : '') + '">STASH</button>' +
       '<button data-right="inv" class="fTab' + (shop.right === 'inv' ? ' lit' : '') + '">INVENTORY</button><small><span id="shopStashUsed"></span> SELL</small></div>' +
       '<div class="box2 shopSide shopMine">' + right + '<div class="shopFoot"><div class="shopPick" id="shopPickSell"></div><button id="shopSellBtn" class="big">SELL</button></div></div></div>' +
-      '</div><div class="shopKeys">CLICK PICK &nbsp;/&nbsp; RIGHT-CLICK OR ENTER BUY, SELL &nbsp;/&nbsp; DOUBLE-CLICK DETAILS, TAGS &nbsp;/&nbsp; &uarr;&darr; NEXT ITEM &nbsp;/&nbsp; &larr;&rarr; STOCK, YOUR ITEMS</div>';
+      '</div><div class="shopKeys">' + (qMode ? '&uarr;&darr; NEXT QUEST &nbsp;/&nbsp; ENTER ACCEPT, COMPLETE &nbsp;/&nbsp; RIGHT-CLICK OR DOUBLE-CLICK AN ITEM: ITS DOSSIER' : 'CLICK PICK &nbsp;/&nbsp; RIGHT-CLICK OR ENTER BUY, SELL &nbsp;/&nbsp; DOUBLE-CLICK DETAILS, TAGS &nbsp;/&nbsp; &uarr;&darr; NEXT ITEM &nbsp;/&nbsp; &larr;&rarr; STOCK, YOUR ITEMS') + '</div>';
   }
 
   // The grids, drawn after the tab's HTML is in place. One cell size everywhere: CONFIG.inventory.cellPx.
@@ -483,7 +490,7 @@ var Hub = (function () {
         Array.prototype.forEach.call(ab.children, function (el) { if (el._item === oc) el.classList.add('opened'); });
       } else if (cw) cw.classList.add('hidden');
       $('shopStashUsed').textContent = InvRules.usedCells(s.stash) + ' / ' + s.stash.cols * s.stash.rows + ' CELLS /';
-    } else shopInvOn();
+    } else if (shop.left === 'quests') shopInvOff(); else shopInvOn(); // 2026-11-27 (R1816): no INVENTORY overlay while QUESTS hides the stash side
     pickUi();
   }
 
@@ -603,6 +610,7 @@ var Hub = (function () {
     if ($('tradePop')) return; // tradeKey has the keys
     if ($('questPop')) { if (k === 'Enter' || k === 'Escape' || k === ' ') { e.preventDefault(); closePop(); } return; } // the quest pop-up takes the keys while it is up
     if (shop.left === 'quests' && shop.side === 'buy' && (k === 'ArrowUp' || k === 'ArrowDown' || k === 'Enter')) { e.preventDefault(); questKey(k); return; } // the QUESTS tab: step the list, ENTER accepts or completes
+    if ((k === 'ArrowLeft' || k === 'ArrowRight') && shop.left === 'quests') { e.preventDefault(); return; } // 2026-11-27 (R1816): no sell side on QUESTS
     if (k === 'ArrowLeft' || k === 'ArrowRight') { shop.side = k === 'ArrowLeft' ? 'buy' : 'sell'; e.preventDefault(); pickUi(); return; }
     if (k === 'ArrowUp' || k === 'ArrowDown') {
       e.preventDefault();
@@ -751,14 +759,80 @@ var Hub = (function () {
     if (g.kind === 'mark') return 'MARK ' + ((g.rooms || []).length > 1 ? (g.rooms || []).length + ' ROOMS' : 'THE ROOM') + ' WITH A LIGHT STICK' + on;
     return 'TODO_GOAL_TEXT'; // flag goals: the flag's id is never shown (R958)
   }
-  function rewardHtml(d, t) {
+  function rewardHtml(d, t, noItems) { // noItems (2026-11-27): the items are in a grid above
     var r = d.rewards || {}, out = [];
     if (r.xp) out.push('+' + r.xp + ' XP');
     if (r.credits) out.push(crHtml(t, r.credits));
-    (r.items || []).forEach(function (x) { out.push(esc(keyName(x.item).toUpperCase()) + ((x.count || 1) > 1 ? ' x' + x.count : '')); });
+    if (!noItems) (r.items || []).forEach(function (x) { out.push(esc(keyName(x.item).toUpperCase()) + ((x.count || 1) > 1 ? ' x' + x.count : '')); });
     (r.unlock || []).forEach(function (id) { var u = HubRules.trader(H, id); if (u) out.push('UNLOCKS ' + esc(u.name.toUpperCase())); });
     (r.flags || []).forEach(function (f) { var nm = ((H.quests && H.quests.flagNames) || {})[f]; if (nm) out.push(esc(nm)); }); // 2026-11-26: a flag reward that has a name
-    return out.length ? out.join(' &nbsp;/&nbsp; ') : '<span class="dim">NONE</span>';
+    return out.length ? out.join(' &nbsp;/&nbsp; ') : noItems && (r.items || []).length ? '' : '<span class="dim">NONE</span>';
+  }
+  // 2026-11-27 (Laurent, R1808, R1809): clue words, marked by hand with *asterisks* in a quest's dialogue or task text, lit amber bold
+  function clueHtml(str) { return esc(str).replace(/\*([^*\n]+)\*/g, '<b class="qClue">$1</b>'); }
+  // 2026-11-27 (Laurent): a quest's items in grids, seen before accepting and on the QUESTS tabs: what its goals ask for (fetch,
+  // hand-in, own), what it gives on accept and its reward items. Right-click or double-click a tile: its Dossier (R1810).
+  function questItems(d) {
+    var need = [], give = [], rew = [];
+    (d.goals || []).forEach(function (g) { if ((g.kind === 'fetch' || g.kind === 'handIn' || g.kind === 'own') && g.item) need.push({ item: g.item, count: g.kind === 'own' ? 1 : g.count || 1 }); });
+    if (d.start && d.start.lighter) give.push({ lighter: true });
+    ((d.start && d.start.items) || []).forEach(function (x) { give.push({ item: x.item, count: x.count || 1 }); });
+    ((d.rewards && d.rewards.items) || []).forEach(function (x) { rew.push({ item: x.item, count: x.count || 1 }); });
+    return { need: need, give: give, rew: rew };
+  }
+  function itemsBox(list) { return list.length ? '<div class="qItems" data-qitems="' + esc(JSON.stringify(list)).replace(/"/g, '&quot;') + '"></div>' : ''; }
+  var qTiles = {}; // one made item per key, so a tile does not change between draws
+  function questTile(x) {
+    if (x.lighter) return { kind: 'lighter', rarity: 'common', name: 'Lighter', look: typeof LighterRules !== 'undefined' ? LighterRules.look(CONFIG.smoking.colours, Save.current()).id : null };
+    if (!(x.item in qTiles)) qTiles[x.item] = questMake(x.item) || null;
+    var it = qTiles[x.item]; if (!it) return null;
+    it = JSON.parse(JSON.stringify(it));
+    if ((it.kind === 'ammo' || it.stack) && x.count > 1) it.count = x.count; // a stack shows its count on the tile
+    return it;
+  }
+  function fillQuestItems(root) {
+    if (!root || typeof InvUI === 'undefined' || !InvUI.itemEl) return;
+    var c = Math.round(cellPx() * 0.8);
+    Array.prototype.forEach.call(root.querySelectorAll('.qItems[data-qitems]'), function (box) {
+      var list = []; try { list = JSON.parse(box.dataset.qitems); } catch (e) {}
+      box.removeAttribute('data-qitems');
+      list.forEach(function (x) {
+        var it = questTile(x); if (!it) return;
+        var sz = x.lighter ? { w: 2, h: 1 } : InvRules.size(it), cell = document.createElement('div'); cell.className = 'qPopItem';
+        var el = InvUI.itemEl(it, sz.w || 1, sz.h || 1, c); el.style.position = 'relative'; el.style.left = el.style.top = '0';
+        if (x.lighter) el.innerHTML = '';
+        cell.appendChild(el);
+        var nm = document.createElement('span'); nm.textContent = (x.lighter ? 'LIGHTER' : itemName(it).toUpperCase()) + (x.count > 1 && !countOf(it) ? ' x' + x.count : countOf(it) ? ' x' + countOf(it) : ''); cell.appendChild(nm);
+        if (!x.lighter) {
+          var dos = function (e) { e.preventDefault(); e.stopPropagation(); if (typeof Dossier !== 'undefined') Dossier.show(it, null); };
+          el.oncontextmenu = dos; el.ondblclick = dos;
+        }
+        box.appendChild(cell);
+      });
+    });
+  }
+  // The quest's details, shared by the trader's QUESTS tab and the drop-down on the QUESTS tables (2026-11-27, Laurent: "the objectives
+  // should be the first thing listed under the quest's name", in the trader's colour, R1809). o: { st (QuestRules.blocked), defs,
+  // live (in a raid: [{ goal, now, need }] for this quest, QuestRules.live), table (true: the drop-down, no name bar) }
+  function questInfo(d, s, t, o) {
+    o = o || {}; var st = o.st, defs = o.defs || questDefs(), gs = QuestRules.goals(d, s, HubRules.keyOf);
+    if (o.live) o.live.forEach(function (r) { var g = gs[r.goal]; if (g && !g.ok) { g.now = r.now; g.ok = r.now >= r.need; g.lastRaid = false; } });
+    var goals = gs.map(function (g) {
+      return '<div class="tqGoal' + (g.ok ? ' ok' : '') + '" style="--tc:' + t.credit + '"><span>' + (g.ok ? '[X] ' : '[ ] ') + esc(goalText(g.goal).toUpperCase()) + '</span>' + (st === 'active' && g.need > 1 ? '<b>' + (g.lastRaid && g.now ? '<small>LAST RAID </small>' : '') + g.now + ' / ' + g.need + '</b>' : '') + '</div>';
+    }).join('') || '<div class="tqGoal ok"><span>TODO_GOALS</span></div>';
+    var I = questItems(d), oneRaid = d.oneRaid ? ' <small>' + ((d.goals || []).some(function (g) { return g.kind === 'mark'; }) ? 'ALL MARKS IN ONE RAID' : 'ALL KILLS IN ONE RAID') + '</small>' : '';
+    return (o.table ? '' : '<div class="tqName" style="border-color:' + t.credit + '">' + esc((d.name || d.id).toUpperCase()) + '</div>') +
+      '<div class="tqLabel tqObjL" style="color:' + t.credit + '">OBJECTIVES' + oneRaid + '</div><div class="tqGoals">' + goals + '</div>' +
+      (o.table ? '' : '<div class="shopSub">' + esc((d.location || 'Any location').toUpperCase()) + (d.level > 1 ? ' / LEVEL ' + d.level + '+' : '') + '</div>') +
+      (I.need.length ? '<div class="tqLabel">ITEMS TO BRING</div>' + itemsBox(I.need) : '') +
+      (d.dialogue ? '<div class="tqSay"><span style="color:' + t.credit + '">' + esc(t.name.toUpperCase()) + '</span>' + clueHtml(d.dialogue) + '</div>' : '') + // 2026-11-24 (R1413): the trader's words above the task
+      '<div class="tqText">' + clueHtml(d.text || 'TODO_BRIEFING') + '</div>' +
+      (I.give.length ? '<div class="tqLabel">' + (st === null ? 'GIVEN ON ACCEPT' : 'GIVEN AT THE START') + '</div>' + itemsBox(I.give) +
+        (st === null ? '<div class="tqHint">' + (d.start && d.start.items ? 'Sent to your stash.' : '') + (d.start && d.start.lighter ? (d.start.items ? ' ' : '') + 'The Lighter goes straight into your LIGHTER slot (part of your gear for good).' : '') + '</div>' : '') : '') + // 2026-11-24
+      '<div class="tqLabel">REWARDS</div>' + itemsBox(I.rew) + '<div class="tqRew">' + rewardHtml(d, t, true) + '</div>' +
+      (!o.table && st === 'active' && gs.some(function (g) { return g.goal.kind === 'handIn' || g.goal.kind === 'fetch'; }) ? '<div class="tqHint">Hand-in items are taken from your stash, then your grid and bag.</div>' : '') +
+      (d.choice && st !== 'done' && st !== 'failed' ? '<div class="tqHint tqChoice">A CHOICE FOR GOOD: ' + esc(QuestRules.rivals(defs, d).map(function (x) { return (x.name || x.id) + ' (' + ((HubRules.trader(H, x.trader) || { name: x.trader }).name) + ')'; }).join(', ').toUpperCase()) + ' FAILS FOR GOOD AS SOON AS THIS ONE\'S GOALS ARE ALL MET, AND THE OTHER WAY ROUND.</div>' : '') + // 2026-11-26
+      (st === 'failed' ? '<div class="tqHint tqChoice">FAILED: ' + esc(((QuestRules.find(defs, (s.quests[d.id] || {}).failedBy) || {}).name || 'the other choice').toUpperCase()) + ' WAS DONE FIRST.</div>' : '');
   }
   function questList(s, who) { var o = QuestRules.offered(questDefs(), s, who); return { o: o, all: o.available.concat(o.active, o.done, o.failed || [], o.later) }; }
   function traderQuests(s, t) {
@@ -776,20 +850,8 @@ var Hub = (function () {
     var list = rowsOf(o.available, 'AVAILABLE', 'avail') + rowsOf(o.active, 'ACTIVE', 'active') + rowsOf(o.done, 'FINISHED', 'done') + rowsOf(o.failed || [], 'FAILED', 'failed') + rowsOf(o.later, 'LATER', 'later');
     var d = shop.quest ? QuestRules.find(defs, shop.quest) : null, det = '', btn = '<button id="tqBtn" class="big" disabled>ACCEPT</button>';
     if (d) {
-      var st = QuestRules.blocked(defs, s, d), gs = QuestRules.goals(d, s, HubRules.keyOf);
-      var goals = gs.map(function (g) {
-        return '<div class="tqGoal' + (g.ok ? ' ok' : '') + '"><span>' + (g.ok ? '[X] ' : '[ ] ') + esc(goalText(g.goal).toUpperCase()) + '</span>' + (st === 'active' && g.need > 1 ? '<b>' + (g.lastRaid && g.now ? '<small>LAST RAID </small>' : '') + g.now + ' / ' + g.need + '</b>' : '') + '</div>';
-      }).join('') || '<div class="tqGoal ok"><span>TODO_GOALS</span></div>';
-      det = '<div class="tqName" style="border-color:' + t.credit + '">' + esc((d.name || d.id).toUpperCase()) + '</div>' +
-        '<div class="shopSub">' + esc((d.location || 'Any location').toUpperCase()) + (d.level > 1 ? ' / LEVEL ' + d.level + '+' : '') + '</div>' +
-        (d.dialogue ? '<div class="tqSay"><span style="color:' + t.credit + '">' + esc(t.name.toUpperCase()) + '</span>' + esc(d.dialogue) + '</div>' : '') + // 2026-11-24 (R1413): the trader's words above the task
-        '<div class="tqText">' + esc(d.text || 'TODO_BRIEFING') + '</div>' +
-        '<div class="tqLabel">GOALS' + (d.oneRaid ? ' <small>' + ((d.goals || []).some(function (g) { return g.kind === 'mark'; }) ? 'ALL MARKS IN ONE RAID' : 'ALL KILLS IN ONE RAID') + '</small>' : '') + '</div>' + goals + '<div class="tqLabel">REWARDS</div><div class="tqRew">' + rewardHtml(d, t) + '</div>' +
-        (st === 'active' && gs.some(function (g) { return g.goal.kind === 'handIn' || g.goal.kind === 'fetch'; }) ? '<div class="tqHint">Hand-in items are taken from your stash, then your grid and bag.</div>' : '') +
-        (d.choice && st !== 'done' && st !== 'failed' ? '<div class="tqHint tqChoice">A CHOICE FOR GOOD: ' + esc(QuestRules.rivals(defs, d).map(function (x) { return (x.name || x.id) + ' (' + ((HubRules.trader(H, x.trader) || { name: x.trader }).name) + ')'; }).join(', ').toUpperCase()) + ' FAILS FOR GOOD AS SOON AS THIS ONE\'S GOALS ARE ALL MET, AND THE OTHER WAY ROUND.</div>' : '') + // 2026-11-26
-        (st === 'failed' ? '<div class="tqHint tqChoice">FAILED: ' + esc(((QuestRules.find(defs, (s.quests[d.id] || {}).failedBy) || {}).name || 'the other choice').toUpperCase()) + ' WAS DONE FIRST.</div>' : '') +
-        (st === null && d.start && d.start.lighter ? '<div class="tqHint">On accept: the Lighter, straight into your LIGHTER slot (part of your gear for good).</div>' : '') + // 2026-11-24
-        (st === null && d.start && d.start.items ? '<div class="tqHint">On accept: ' + d.start.items.map(function (x) { return esc(keyName(x.item)); }).join(', ') + ' sent to your stash.</div>' : '');
+      var st = QuestRules.blocked(defs, s, d);
+      det = questInfo(d, s, t, { st: st, defs: defs }); // 2026-11-27 (Laurent): objectives first under the name, clues lit, item grids (questInfo)
       if (st === null) btn = '<button id="tqBtn" class="big lit" data-qdo="accept">ACCEPT</button>';
       else if (st === 'active') { var ok = QuestRules.canComplete(d, s, HubRules.keyOf); btn = '<button id="tqBtn" class="big' + (ok ? ' lit' : '') + '" data-qdo="complete"' + (ok ? '' : ' disabled') + '>' + (shop.qNote || 'COMPLETE') + '</button>'; }
       else if (st === 'done') btn = '<button id="tqBtn" class="big" disabled>FINISHED</button>';
@@ -921,7 +983,7 @@ var Hub = (function () {
   // one table (TRADER, TASK, LOCATION, STATUS, PROGRESS), filtered by trader, location and progress [selects, CLAUDE]; the TRADER,
   // TASK, LOCATION and PROGRESS headers also sort (click again to reverse) [CLAUDE]. Rules: rules/quests.js. Quests are taken on
   // each trader's QUESTS tab (2026-11-21); the debug panel's "Sample quests" offers TODO ones to try both tabs.
-  var qs = { tab: 'active', trader: 'all', location: 'all', progress: 'all', sort: 'trader', dir: 1 };
+  var qs = { tab: 'active', trader: 'all', location: 'all', progress: 'all', sort: 'trader', dir: 1, open: {} }; // open (2026-11-27): the rows dropped down
   var SIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4.6"/><path d="M3 24c0-6 4-9.5 9-9.5s9 3.5 9 9.5z"/></svg>'; // placeholder silhouette
   // live (2026-11-27, the inventory's QUESTS tab in a raid): { questId: progress 0..1 } counted from this raid (QuestRaid.liveProgress)
   function quests(s, live) {
@@ -941,10 +1003,14 @@ var Hub = (function () {
     function th(key, label) { return '<th' + (key ? ' data-qsort="' + key + '" class="qs' + (qs.sort === key ? ' on' : '') + '"' : '') + '>' + label + (qs.sort === key ? (qs.dir === 1 ? ' &#9662;' : ' &#9652;') : '') + '</th>'; }
     var body = list.map(function (r) {
       var t = HubRules.trader(H, r.trader) || { name: r.trader, credit: '#888' }, pct = Math.round(r.progress * 100);
-      return '<tr><td class="qTr"><span class="qPic" style="border-color:' + t.credit + ';color:' + t.credit + '">' + SIL + '</span><span>' + esc(t.name.toUpperCase()) + '</span></td>' +
+      // 2026-11-27 (Laurent: "a drop down menu on each quests to be able to re-read the information and the objectives", R1811): a click on
+      // the row opens it under the row (questInfo), again closes it; any number open at once [CLAUDE]
+      var on = !!qs.open[r.id], d = on ? QuestRules.find(src.defs, r.id) : null;
+      var more = d ? '<tr class="qMore"><td colspan="5">' + questInfo(d, s, t, { table: true, st: r.state, defs: src.defs, live: live && live._goals ? live._goals.filter(function (x) { return x.quest === r.id; }) : null }) + '</td></tr>' : '';
+      return '<tr class="qRow' + (on ? ' on' : '') + '" data-qopen="' + esc(r.id) + '"><td class="qTr"><span class="qArrow">' + (on ? '&#9662;' : '&#9656;') + '</span><span class="qPic" style="border-color:' + t.credit + ';color:' + t.credit + '">' + SIL + '</span><span>' + esc(t.name.toUpperCase()) + '</span></td>' +
         '<td class="qName">' + esc(r.name) + '</td><td class="qLoc">' + esc(r.location) + '</td>' +
         '<td class="qSt ' + r.state + '">' + (r.state === 'done' ? 'FINISHED' : r.state === 'failed' ? 'FAILED' : 'ACTIVE!') + '</td>' +
-        '<td class="qPr"><b>' + pct + '%</b><div class="xpBar"><div style="width:' + pct + '%"></div></div></td></tr>';
+        '<td class="qPr"><b>' + pct + '%</b><div class="xpBar"><div style="width:' + pct + '%"></div></div></td></tr>' + more;
     }).join('');
     var empty = !all.length ? 'No quests taken yet. Traders offer theirs on their QUESTS tab (TRADERS).' : !list.length ? 'No quest matches these filters.' : '';
     return '<div class="tabbed qWrap"><div class="tabRow"><button data-qtab="active" class="fTab' + (qs.tab === 'active' ? ' lit' : '') + '">ACTIVE <small>' + nAct + '</small></button>' +
@@ -1044,6 +1110,8 @@ var Hub = (function () {
   function questClick(e, redraw) {
     var hd = e.target.closest('th[data-qsort]'); // QUESTS: a header click sorts, again reverses
     if (hd) { var k0 = hd.dataset.qsort; qs.dir = qs.sort === k0 ? -qs.dir : 1; qs.sort = k0; redraw(); return true; }
+    var qr = e.target.closest('tr[data-qopen]'); // 2026-11-27: a quest row drops down its details, again folds them
+    if (qr) { var qid = qr.dataset.qopen; if (qs.open[qid]) delete qs.open[qid]; else qs.open[qid] = true; if (window.Sfx && Sfx.menuClick) Sfx.menuClick(); redraw(); return true; }
     var b = e.target.closest('button'); if (!b || b.disabled) return false;
     var d = b.dataset;
     if (d.qtab) { qs.tab = d.qtab; qs.trader = qs.location = qs.progress = 'all'; redraw(); return true; } // filters reset: the other tab has other values
@@ -1164,5 +1232,5 @@ var Hub = (function () {
     if (Save.current() && v && v.indexOf('hub:') === 0) { shopBack(); open(v.slice(4) || 'character'); }
   }
 
-  return { questsHtml: quests, questClick: questClick, questChange: questChange, questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
+  return { questFill: fillQuestItems, questsHtml: quests, questClick: questClick, questChange: questChange, questRaid: questRaid, questDefs: questDefs, init: init, open: open, toMenu: toMenu, render: render, renderShop: function () { if (tab === 'traders') renderShop(); }, debugPanel: debugPanel, step: step, shown: shown, tradePad: tradePad, back: back, tab: function () { return tab; } }; // renderShop: item tags (item-tags.js)
 })();

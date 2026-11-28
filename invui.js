@@ -1732,6 +1732,7 @@ var InvUI = (function () {
     if (!s || typeof Hub === 'undefined' || !Hub.questsHtml) { q.innerHTML = '<div class="box2"><div class="hubNote">No quests on a Test run: quests are taken from the traders in the HUB, and only a raid from the HUB counts them.</div></div>'; return; }
     var sc = q.querySelector('.qScroll'), top = sc ? sc.scrollTop : 0;
     q.innerHTML = '<div class="qRaidNote">Progress counts what you carry and this raid\'s kills; it is written to your save when you get out.</div>' + Hub.questsHtml(s, h.questLive ? h.questLive() || {} : {});
+    if (Hub.questFill) Hub.questFill(q); // 2026-11-27: the item grids in a quest's drop-down
     sc = q.querySelector('.qScroll'); if (sc) sc.scrollTop = top;
   }
   function show(i, b, stash) {

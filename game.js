@@ -2748,6 +2748,7 @@
     }
     var rec = Weapons.update(dt, a, {
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y,
+      autoReload: !!(CONFIG.hub.easyAutoReload && Save.live() && Save.current().mode === 'easy'), // 2026-11-27 (Laurent): Easy reloads on an empty trigger pull
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, // sprint pose, sprint cancels a reload; v1.67: lowered during a pull-up too
       boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
       onNoise: onNoise,

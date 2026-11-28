@@ -1659,10 +1659,13 @@ var Weapons = (function () {
     switchT = Math.max(0, switchT - dt);
     streamNoiseT -= dt;
 
+    // 2026-11-27 (Laurent): on Easy (ctx.autoReload), a trigger pull on an empty weapon reloads it; no ammo to load: the dry click as before
+    var autoR = !!ctx.autoReload && a.fire && !a.reload && w.mag <= 0 && w.reloading <= 0 && !holstered && !s.ghost && !s.thrown;
+    if (autoR) a = Object.assign({}, a, { reload: true });
     if (a.reload && switchT <= 0 && mode !== 'melee' && offT < 0) { // not while the left hand holds the off-hand Shiv
       var r = s.hydra ? hydraReload(s, ctx) : CombatRules.startReload(w, cfg);
       if (s.hydra) { cfg = s.cfg; w = s.state; mode = cfg.fireMode; }
-      if (r === 'reload') { var RC0 = recReload(s); if (RC0) { w.recCue = 0; while (w.recCue < RC0.cues.length && RC0.cues[w.recCue].at <= 0) Sfx.reloadCue(RC0.cues[w.recCue++]); } else if (!revCues(s.id)) Sfx.reloadStart(cfg.family); burstLeft = 0; if (charge >= 0) Sfx.chargeStop(); charge = -1; } else if (r === 'noAmmo') Sfx.deny();
+      if (r === 'reload') { var RC0 = recReload(s); if (RC0) { w.recCue = 0; while (w.recCue < RC0.cues.length && RC0.cues[w.recCue].at <= 0) Sfx.reloadCue(RC0.cues[w.recCue++]); } else if (!revCues(s.id)) Sfx.reloadStart(cfg.family); burstLeft = 0; if (charge >= 0) Sfx.chargeStop(); charge = -1; } else if (r === 'noAmmo' && !autoR) Sfx.deny();
     }
     ammoCheckStep(dt, a, ctx, s, w, cfg);
 
