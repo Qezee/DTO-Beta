@@ -99,10 +99,26 @@ var RoachAnim = (function () {
 
   // The death blast: green chunks flung out and up (falling, bouncing once or twice on the floor, shrinking away) and a
   // fine green spray. RoachAnim.burst(parent, at, scale, floorY) -> { update(dt) -> false when done } (floorY: where the chunks land, 2026-11-20). Numbers: CONFIG.roaches.anim.burst
+  // 2026-11-28 (Laurent: "Killing roaches sometimes creates dips in frames"): the chunk geometry and material are made once and
+  // shared by every burst (they were made and thrown away per kill), and warmGroup() puts one of each in the run start's warm-up
+  // (Roaches.warmProbes), so the first kill no longer compiles shaders mid-fight.
+  var shared = null;
+  function sharedParts() {
+    if (!shared) { var B = A().burst; shared = { geo: new THREE.IcosahedronGeometry(1, 0), mat: new THREE.MeshStandardMaterial({ color: B.colour, emissive: B.glow, roughness: 0.35, metalness: 0, flatShading: true }) }; }
+    return shared;
+  }
+  function mistMat(K) { var B = A().burst; return new THREE.PointsMaterial({ color: B.mistColour, size: 0.05 * K, transparent: true, opacity: 0.9, depthWrite: false }); }
+  function warmGroup() {
+    var S = sharedParts(), g = new THREE.Group(), mesh = new THREE.InstancedMesh(S.geo, S.mat, 1), pg = new THREE.BufferGeometry();
+    mesh.setMatrixAt(0, new THREE.Matrix4().makeScale(0.05, 0.05, 0.05)); mesh.frustumCulled = false;
+    pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+    var pts = new THREE.Points(pg, mistMat(1)); pts.frustumCulled = false;
+    g.add(mesh); g.add(pts); g.userData.warmProbe = true;
+    return g;
+  }
   function burst(parent, at, scale, floorY) {
     var fy = floorY || 0, B = A().burst, K = scale || 1, n = B.chunks, m = B.mist, rnd = Math.random;
-    var mat = new THREE.MeshStandardMaterial({ color: B.colour, emissive: B.glow, roughness: 0.35, metalness: 0, flatShading: true });
-    var geo = new THREE.IcosahedronGeometry(1, 0);
+    var S = sharedParts(), mat = S.mat, geo = S.geo;
     var mesh = new THREE.InstancedMesh(geo, mat, n); mesh.frustumCulled = false;
     var P = [], dummy = new THREE.Object3D();
     for (var i = 0; i < n; i++) {
@@ -116,7 +132,7 @@ var RoachAnim = (function () {
       mpos[q * 3] = at.x; mpos[q * 3 + 1] = at.y; mpos[q * 3 + 2] = at.z;
     }
     var mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mpos, 3));
-    var mm = new THREE.PointsMaterial({ color: B.mistColour, size: 0.05 * K, transparent: true, opacity: 0.9, depthWrite: false });
+    var mm = mistMat(K);
     var mist = new THREE.Points(mg, mm); mist.frustumCulled = false;
     parent.add(mesh); parent.add(mist);
     var age = 0;
@@ -140,11 +156,11 @@ var RoachAnim = (function () {
         }
         mg.attributes.position.needsUpdate = true;
         mm.opacity = 0.9 * Math.max(0, 1 - age / (B.life * 0.6));
-        if (age >= B.life) { parent.remove(mesh); parent.remove(mist); geo.dispose(); mat.dispose(); mg.dispose(); mm.dispose(); return false; }
+        if (age >= B.life) { parent.remove(mesh); parent.remove(mist); mesh.dispose(); mg.dispose(); mm.dispose(); return false; } // geo, mat: shared, kept
         return true;
       }
     };
   }
 
-  return { pose: pose, solve: solve, burst: burst };
+  return { pose: pose, solve: solve, burst: burst, warmGroup: warmGroup };
 })();

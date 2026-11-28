@@ -628,7 +628,7 @@ var Doors = (function () {
     list.forEach(function (d) {
       if (d.def.elevator || d.def.fake) return; // F4: the elevator's doors are worked by its buttons (Elevator.target), never by hand; 2026-11-23: a fake airlock door is never used
       var dx = d.def.x - px, dz = d.def.z - pz, dist = Math.sqrt(dx * dx + dz * dz);
-      if (dist > CONFIG.player.interactRange) return;
+      if (dist > (CONFIG.player.doorReach || CONFIG.player.interactRange)) return;
       var dot = dist > 1e-3 ? (dx * fx + dz * fz) / dist : 1;
       if (dot < 0.55 && dist > 0.9) return;
       if (dist < bestD) { bestD = dist; best = d; }

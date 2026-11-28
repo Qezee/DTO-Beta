@@ -68,7 +68,7 @@
   function creatureProbes(on) {
     var at = { x: player.x, y: -30, z: player.z }, n = {};
     if (on && CONFIG.look.warmCreatures === false) return n;
-    [['astropods', window.Astropods], ['moths', window.Moths], ['centipedes', window.Centipedes]].forEach(function (e) {
+    [['astropods', window.Astropods], ['moths', window.Moths], ['centipedes', window.Centipedes], ['roaches', window.Roaches]].forEach(function (e) {
       if (e[1] && e[1].warmProbes) n[e[0]] = e[1].warmProbes(on, at);
     });
     return n;
@@ -536,6 +536,9 @@
     closeInv(true);
     // HUB H3: a raid from the HUB starts with the save's loadout (the start kit fills only what is empty, R989); a Test run with the test kit
     var hubSave = opts && opts.hub ? Save.current() : null, startArmour = hubSave ? applyLoadout(hubSave.loadout, true) : testKit();
+    // 2026-11-28 (Laurent: "Make the Jar of Soil spawn 100% of the time while the An Important Document quest is active"): an active
+    // quest's raid.sureLoot keys are never emptied on their placed Free loot spots (CONFIG.loot.emptyChance)
+    Loot.setSure(hubSave && window.QuestRules ? QuestRules.activeOn(CONFIG.hub.quests.list, hubSave).reduce(function (a, d) { return a.concat((d.raid && d.raid.sureLoot) || []); }, []) : []);
     Loot.reset(opts && opts.rand ? opts.rand : Math.random);
     Pickups.reset(); // 2026-11-19: the map's ammo spots as loose ammo items on the floor (after Loot.reset, which clears the floor)
     held = null; HeldView.hide(); Weapons.holster(false); // a held item is lost with the run
@@ -3354,7 +3357,7 @@
     // Round 53 (R205): a keycard swipe unlocking a door takes keyTime; walking out of reach or putting the key away cancels it
     if (run.keyDoor) {
       var kd = Doors.all().filter(function (q) { return q.def.id === run.keyDoor; })[0], kk = kd ? (run.keyShown || heldKey()) : null;
-      if (!kd || !kk || !Doors.powered(kd) || !DoorRules.keyFits(kd.state, kk) || Math.hypot(kd.def.x - player.x, kd.def.z - player.z) > CONFIG.player.interactRange || invOpen
+      if (!kd || !kk || !Doors.powered(kd) || !DoorRules.keyFits(kd.state, kk) || Math.hypot(kd.def.x - player.x, kd.def.z - player.z) > (CONFIG.player.doorReach || CONFIG.player.interactRange) || invOpen
         || (run.keyShown && (held || !Weapons.holstered()))) { // 2026-11-23: a key out for the swipe only: taking a weapon or item in hand cancels it
         keyStop();
       } else if ((run.keyT += dt) >= CONFIG.doors.keyTime) {

@@ -24,6 +24,7 @@ var Weapons = (function () {
   // R76: lastSweep = { dir, end } of the last cleave (end = clock when its recovery ended), for the Axe's alternation.
   var buffered = null, bareBuffered = false, lastSweep = null, lastWhoosh = null;
   // 2026-11-12: sprint blend (0 = up, 1 = full sprint pose), a press kept while the gun comes up, the melee impact spring
+  var walkK = 0, walkPh = null; // 2026-11-28: walking bob share (CONFIG.anim.viewmodel.walkBob) and the last bob phase, set in sprintGate
   var sprintK = 0, raiseBuf = null, lowered = false, bareHit = null, bareWhoosh = 0;
   // 2026-11-12: the off-hand Shiv strike (F with a gun and a Shiv in the other slot): its rig, elapsed s (-1 = none), length
   var offRig = null, offT = -1, offTime = 0;
@@ -1273,6 +1274,10 @@ var Weapons = (function () {
     var pose = running && !atk; // a melee attack in progress finishes first, then the weapon goes down
     sprintK = pose ? Math.min(1, sprintK + dt / SP.inTime) : Math.max(0, sprintK - dt / SP.outTime);
     lowered = running || sprintK > SP.fireBelow;
+    // the bob phase only moves while you really move (player.js): pushing into a wall fades the bob out
+    var ph = ctx.runPhase || 0, stepping = walkPh !== null && ph !== walkPh; walkPh = ph;
+    var WB = CONFIG.anim.viewmodel.walkBob, mv = ctx.move, wt = WB && WB.on !== false && !running && !holstered && stepping && mv && !mv.air ? Math.min(1, (mv.speed || 0) / (mv.walkSpeed || 1)) : 0;
+    walkK += (wt - walkK) * Math.min(1, dt * (WB && WB.blend || 8));
     if (raiseBuf) { raiseBuf.t -= dt; if (raiseBuf.t <= 0) raiseBuf = null; }
     if (!lowered && !raiseBuf) return a;
     var b = {}; for (var k in a) b[k] = a[k];
@@ -1489,6 +1494,10 @@ var Weapons = (function () {
       for (var si = 0; si < 7; si++) p[si] += SM.pose[si] * e;
       p[0] += Math.sin(ph / 2) * SM.bob.side * e; p[1] += sa * SM.bob.up * e; p[2] += Math.cos(ph) * SM.bob.forward * e; p[3] += sa * SM.bob.pitch * e;
     }
+    if (walkK > 0.001 && typeof ViewAnim !== 'undefined') { // 2026-11-28 walking bob: [x, y, z, pitch, yaw, roll] onto the melee pose [x, y, z, pitch, yaw, lean, roll]
+      var wb = ViewAnim.walkPose(walkK, ctx.runPhase || 0, 0);
+      p[0] += wb[0]; p[1] += wb[1]; p[2] += wb[2]; p[3] += wb[3]; p[4] += wb[4]; p[6] += wb[5];
+    }
     var J = CONFIG.anim.viewmodel.impact; // impact rebound spring and tremble
     ['y', 'z', 'p', 'w'].forEach(function (n) { springStep(mb, n, 'v' + n, J.stiffness, J.damping, dt); });
     var tr = 0; if (mb.t > 0) { mb.t -= dt; tr = mb.amp * Math.max(0, mb.t / mb.dur); }
@@ -1678,7 +1687,7 @@ var Weapons = (function () {
     feelT += dt; aimingNow = !!ctx.aiming; ignitePop = Math.max(0, ignitePop - dt);
     bloomAdd = CombatRules.bloomStep(bloomAdd, feelT - lastShotT, dt, GF().bloom); // 2026-11-28 (recoil review 1): the cone narrows again
     shakes.forEach(function (k) { k.t += dt; }); shakes = shakes.filter(function (k) { return k.t < k.k.time; });
-    if (a.fireSelect && CombatRules.toggleSelect(w, cfg)) Sfx.selector(); // R373: Military Carbine single shot / full auto
+    if (a.fireSelect && CombatRules.toggleSelect(w, cfg)) { Sfx.selector(); burstLeft = 0; } // R373: Military Carbine single shot / full auto; 2026-11-28 Kestrel full auto / 4-round burst
     if (a.fireSelect && s.hydra && switchT <= 0 && offT < 0) { // 2026-11-21 (Laurent): the Hydra's selector key switches its two loaded sets
       hydraSwap(s, 1 - s.hydra.active, ctx); cfg = s.cfg; w = s.state; mode = cfg.fireMode; Sfx.selector();
     }
@@ -1778,6 +1787,18 @@ var Weapons = (function () {
           var res = CombatRules.fire(w, cfg);
           if (res === 'fired') shoot(s, ctx); else if (res === 'empty' && a.fire) Sfx.dryFire(s.id, cfg.family);
         }
+      } else if (mode === 'select' && CombatRules.selectOf(w, cfg) === 'burst') { // 2026-11-28 (Laurent): the Kestrel's 4-round burst, one per click
+        if (burstLeft > 0) {
+          burstT -= dt;
+          if (burstT <= 0) {
+            if (CombatRules.fire(w, cfg, 1, true) === 'fired') { shoot(s, ctx); burstLeft--; burstT = cfg.burstInterval || cfg.fireInterval; } else burstLeft = 0;
+            if (burstLeft <= 0) w.cooldown = Math.max(w.cooldown, cfg.burstDelay || 0); // the pause before the next burst
+          }
+        } else if (a.fire) {
+          var rsb = CombatRules.fire(w, cfg);
+          if (rsb === 'fired') { shoot(s, ctx); burstLeft = (cfg.burstCount || 3) - 1; burstT = cfg.burstInterval || cfg.fireInterval; if (burstLeft <= 0) w.cooldown = Math.max(w.cooldown, cfg.burstDelay || 0); }
+          else if (rsb === 'empty') Sfx.dryFire(s.id, cfg.family);
+        }
       } else if (mode === 'select') { // R373: single shot per click, or full auto while held
         if (a.fire || (w.select === 'auto' && a.fireHeld && w.mag > 0)) {
           var rsel = CombatRules.fire(w, cfg);
@@ -1873,7 +1894,7 @@ var Weapons = (function () {
     cutT -= dt;
     vu.streaming = (flameT > 0 && (mode === 'stream' || mode === 'cone')) || cutT > 0; // Torch / Furnace firing this frame, or the Torch cutting a lock (2026-11-16)
     vu.chargeFrac = charge >= 0 && cfg.chargeTime ? Math.min(1, charge / cfg.chargeTime) : 0; // Coil charging
-    a.sprintK = sprintK; a.runPhase = ctx.runPhase || 0; a.bashU = swing > 0 ? 1 - swing : -1; // sprint pose and gun-butt strike
+    a.sprintK = sprintK; a.walkK = walkK; a.runPhase = ctx.runPhase || 0; a.bashU = swing > 0 ? 1 - swing : -1; // sprint pose and gun-butt strike
     var va = vu.va, off = va ? ViewAnim.update(view, w, cfg, dt, a) : null; // sway, recoil, firing shake, reloads, sprint, gun-butt
     if (vu.fx) { // Round 48: the flash drives the eye light (colour per weapon)
       var FL = MuzzleFX.update(view, dt, vu.streaming);
@@ -1888,7 +1909,8 @@ var Weapons = (function () {
     if (!va) { // box guns: the same sprint pose and gun-butt strike as the model guns
       off = { pos: [0, 0, 0], rot: [0, 0, 0] };
       var spo = ViewAnim.sprintPose(s.id, sprintK, a.runPhase), bso = a.bashU >= 0 ? ViewAnim.bashPose(s.id, a.bashU) : [0, 0, 0, 0, 0, 0];
-      for (var oi = 0; oi < 3; oi++) { off.pos[oi] = spo[oi] + bso[oi]; off.rot[oi] = spo[3 + oi] + bso[3 + oi]; }
+      var wpo = ViewAnim.walkPose(walkK, a.runPhase, vu.aimFrac || 0); // 2026-11-28 walking bob
+      for (var oi = 0; oi < 3; oi++) { off.pos[oi] = spo[oi] + bso[oi] + wpo[oi]; off.rot[oi] = spo[3 + oi] + bso[3 + oi] + wpo[3 + oi]; }
     }
     if (offU >= 0) { // off-hand Shiv: the gun, one-handed, moves aside
       var gpo = OffhandShiv.gunPose(s.id, offU);
@@ -1953,7 +1975,7 @@ var Weapons = (function () {
   function hudInfo() {
     var s = slots[cur], w = s.state, cfg = s.cfg;
     return {
-      name: s.ghost ? '' : cfg.name + (cfg.fireMode === 'select' ? (w.select === 'auto' ? '  [AUTO]' : '  [SEMI]') : '') + (s.hydra ? hydraLabel(s) : '') + kindLabel(w, cfg), mag: s.hydra ? HydraRules.shots(w, cfg) : w.mag, select: w.select || null, magSize: s.hydra && cfg.roundTicks > 1 ? cfg.magSize * cfg.roundTicks : cfg.magSize, // the Hydra counts shots (Plasma: 2 a unit) reserve: pools[cfg.ammo], unit: FAMILY_LABEL[cfg.ammo], melee: cfg.family === 'melee',
+      name: s.ghost ? '' : cfg.name + (cfg.fireMode === 'select' ? '  [' + String(CombatRules.selectOf(w, cfg)).toUpperCase() + ']' : '') + (s.hydra ? hydraLabel(s) : '') + kindLabel(w, cfg), mag: s.hydra ? HydraRules.shots(w, cfg) : w.mag, select: w.select || null, magSize: s.hydra && cfg.roundTicks > 1 ? cfg.magSize * cfg.roundTicks : cfg.magSize, // the Hydra counts shots (Plasma: 2 a unit) reserve: pools[cfg.ammo], unit: FAMILY_LABEL[cfg.ammo], melee: cfg.family === 'melee',
       attack: atk ? s.id + '.' + atk.slot : null, gauge: gauge(),
       reload: w.reloading > 0 ? (cfg.reloadMode === 'shell' ? w.mag / cfg.magSize : 1 - w.reloading / cfg.reloadTime) : -1,
       charge: charge >= 0 ? Math.min(1, charge / cfg.chargeTime) : -1, switching: switchT > 0,

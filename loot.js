@@ -3,6 +3,7 @@
 // amber = not fully searched yet, dim = searched.
 var Loot = (function () {
   var scene, boxes = [], lampOn, lampOff, drops = [], corpseN = 0;
+  var sure = []; // 2026-11-28: placed loot keys never emptied this run (the active quests' raid.sureLoot, set by game.js before reset)
 
   function init(sc) {
     scene = sc;
@@ -47,7 +48,7 @@ var Loot = (function () {
       b.items = LootRules.roll(L, pool, b.def.sector || 'common', rand || Math.random, CONFIG.meds, CONFIG.weapons, b.def.loot); // def.loot: chosen in BluuPrints (2026-11-16)
       // 2026-11-23 (Laurent): every container but Safes, Stashes and Vaultboxes (CONFIG.loot.emptyExcept) is empty one run in three
       // (CONFIG.loot.emptyChance), Free loot included. Quest items (handled above) and keys, rolled or placed by hand, are never emptied
-      if (L.emptyChance && (L.emptyExcept || []).indexOf(b.def.type || 'locker') < 0 && !b.corpse && !b.def.keyItem && !/^(key|quest)/.test(b.def.loot || '') && (rand || Math.random)() < L.emptyChance) b.items = [];
+      if (L.emptyChance && (L.emptyExcept || []).indexOf(b.def.type || 'locker') < 0 && !b.corpse && !b.def.keyItem && !/^(key|quest)/.test(b.def.loot || '') && sure.indexOf(b.def.loot) < 0 && (rand || Math.random)() < L.emptyChance) b.items = [];
       // 2026-11-22 (R1250): a named key placed by hand in BluuPrints (container field keyItem). Free loot holds only the key
       var hk = b.def.keyItem ? LootRules.namedKeyItem(L, b.def.keyItem) : null;
       if (hk) { if (b.floor && !b.rack) b.items = [hk]; else b.items.unshift(hk); }
@@ -303,7 +304,7 @@ var Loot = (function () {
   }
   function pick(d) { var i = drops.indexOf(d); if (i < 0) return false; drops.splice(i, 1); scene.remove(d.mesh); return true; }
 
-  return { drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
+  return { setSure: function (l) { sure = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
     init: init, reset: reset, addCorpse: addCorpse, glowObj: glowObj, removeBox: removeBox, removeItem: removeItem, markOpened: markOpened, target: target, update: update, take: take, put: put, info: info, searched: searched,
     all: function () { return boxes; }, byId: function (id) { return boxes.filter(function (b) { return b.def.id === id; })[0]; } };
 })();

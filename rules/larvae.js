@@ -120,6 +120,13 @@ var LarvaRules = (function () {
 
   function spot(list, C, rng) {
     var r = rng || Math.random, total = 0;
+    // 2026-11-28 (Laurent: "Place most of the Larvas on the walls instead of the floor"): Larva faces (a list with floor or ceiling
+    // faces) put C.larvae.wallShare of their spots on the walls, the rest on the floor and ceiling by area
+    var ws = C && C.larvae && C.larvae.wallShare;
+    if (ws != null && list.some(function (f) { return f.face === 'floor' || f.face === 'ceil'; })) {
+      var wl = list.filter(function (f) { return f.face === 'wall'; }), rest = list.filter(function (f) { return f.face !== 'wall'; });
+      if (wl.length && rest.length) list = r() < ws ? wl : rest;
+    }
     list.forEach(function (f) { total += f.area; });
     var pick = r() * total, f = list[list.length - 1];
     for (var i = 0; i < list.length; i++) { pick -= list[i].area; if (pick <= 0) { f = list[i]; break; } }

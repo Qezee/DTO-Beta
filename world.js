@@ -61,6 +61,14 @@ var World = (function () {
   }
 
   // 2026-11-18 (slanted walls): a box turned ang radians about the vertical (its w side runs along (cos ang, -sin ang))
+  // 2026-11-28 (Laurent: "Remove all the tomatoes from the planters except the planters in hydroponics"): a planter gets Feral
+  // Tomato spots only inside a room whose label (or its sectioned parent's) matches CONFIG.loot.tomatoSpawn.rooms (none listed = every room)
+  function tomatoRoomOk(level, p) {
+    var R = (CONFIG.loot.tomatoSpawn || {}).rooms; if (!R || !R.length) return true;
+    var sps = (level.spaces || []).filter(function (sp) { return (sp.floor || 1) === (p.floor || 1) && p.x >= sp.x0 && p.x <= sp.x1 && p.z >= sp.z0 && p.z <= sp.z1; });
+    function lab(sp) { var par = sp.sectionOf || sp.splitOf || String(sp.id).split('.')[0], ps = (level.spaces || []).filter(function (q) { return q.id === par; })[0]; return [sp.label || '', ps ? ps.label || '' : ''].join(' ').toLowerCase(); }
+    return sps.some(function (sp) { var l = lab(sp); return R.some(function (r) { return l.indexOf(String(r).toLowerCase()) >= 0; }); });
+  }
   function stripeTag(m) { if (m) m.userData.stripe = true; return m; } // C4: merged per material once the floor is built
   function addTurnedBox(group, w, h, d, x, y, z, ang, material) {
     var geo = new THREE.BoxGeometry(w, h, d); geo.rotateY(ang);
@@ -588,7 +596,7 @@ var World = (function () {
           built.group.traverse(function (o) { if (o.isMesh) o.userData.noBatch = true; });
         } else addProp(built.group);
         var listed = false, tomato = null;
-        if (!p.burnt && built.spec.tomatoSpots && built.spec.tomatoSpots.length) { // 2026-11-26: Feral Tomato spots on a live planter's soil (loot.js tomatoSpawn)
+        if (!p.burnt && built.spec.tomatoSpots && built.spec.tomatoSpots.length && tomatoRoomOk(level, p)) { // 2026-11-26: Feral Tomato spots on a live planter's soil (loot.js tomatoSpawn)
           built.group.updateMatrixWorld(true);
           tomato = { id: p.id, off: false, spots: built.spec.tomatoSpots.map(function (q) { var v = built.group.localToWorld(new THREE.Vector3(q.x, q.y, q.z)); return { x: v.x, y: v.y, z: v.z }; }) };
           (level.tomatoSpots = level.tomatoSpots || []).push(tomato); // game.js buildWorld empties the list

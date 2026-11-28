@@ -92,13 +92,22 @@ var CombatRules = (function () {
     return w;
   }
   // R373 (2026-11-16): fire selector, single shot <-> full auto. Returns the new setting, or null for other weapons.
-  function toggleSelect(w, cfg) {
+  // 2026-11-28 (Laurent: "Add a Select fire 4-round burst to the Kestrel"): cfg.selectModes lists the settings the selector steps
+  // through ('semi', 'auto', 'burst'; default semi and auto, the Carbine). selectOf: the setting now (a weapon from an older save,
+  // or one whose setting is not in its list, takes startSelect).
+  function selectModes(cfg) { return cfg.selectModes || ['semi', 'auto']; }
+  function selectOf(w, cfg) {
     if (cfg.fireMode !== 'select') return null;
-    w.select = w.select === 'auto' ? 'semi' : 'auto';
+    var M = selectModes(cfg); if (M.indexOf(w.select) < 0) w.select = M.indexOf(cfg.startSelect) >= 0 ? cfg.startSelect : M[0];
     return w.select;
   }
-  // The time to the next round: a selector weapon on single shot uses its semiInterval
-  function interval(w, cfg) { return cfg.fireMode === 'select' && w.select !== 'auto' && cfg.semiInterval ? cfg.semiInterval : cfg.fireInterval; }
+  function toggleSelect(w, cfg) {
+    if (cfg.fireMode !== 'select') return null;
+    var M = selectModes(cfg); w.select = M[(M.indexOf(selectOf(w, cfg)) + 1) % M.length];
+    return w.select;
+  }
+  // The time to the next round: a selector weapon on single shot uses its semiInterval (burst and auto: fireInterval)
+  function interval(w, cfg) { return cfg.fireMode === 'select' && w.select === 'semi' && cfg.semiInterval ? cfg.semiInterval : cfg.fireInterval; }
 
   // Try to fire. Returns 'fired', 'empty' (dry click), or 'busy' (cooling down or reloading).
   // cost: magazine rounds used (default 1). ignoreCooldown: for the 2nd and 3rd rounds of a burst.
@@ -445,7 +454,7 @@ var CombatRules = (function () {
     weaponDef: weaponDef, spreadDir: spreadDir, castAll: castAll, centre: centre, chainTargets: chainTargets, coneTargets: coneTargets,
     castSoft: castSoft, castThrough: castThrough, createWeapon: createWeapon, fire: fire, startReload: startReload, sprintCancel: sprintCancel, step: step, addAmmo: addAmmo,
     falloff: falloff, gunDamage: gunDamage, meleeDamage: meleeDamage, contactDamage: contactDamage,
-    reloadDuration: reloadDuration, toggleSelect: toggleSelect, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
+    reloadDuration: reloadDuration, toggleSelect: toggleSelect, selectOf: selectOf, selectModes: selectModes, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
     raySphere: raySphere, rayBox: rayBox, cast: cast,
     kindsOf: kindsOf, syncRounds: syncRounds, loadRounds: loadRounds, nextKind: nextKind, ammoCfg: ammoCfg,
     blooms: blooms, bloomShot: bloomShot, bloomStep: bloomStep, moveSpread: moveSpread, coneDeg: coneDeg, crouchRecoil: crouchRecoil, pullDown: pullDown

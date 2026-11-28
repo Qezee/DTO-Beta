@@ -30,6 +30,21 @@ var Roaches = (function () {
   function log(r, msg) { if (debugOn) console.log('[roach ' + r.id + '] ' + msg); }
 
   function init(s) { scene = s; }
+  // 2026-11-28: the death burst's shaders join the run start's warm-up (game.js creatureProbes), 30 m under the player
+  var probe = null;
+  function warmProbes(on, at) {
+    if (!on) { if (probe && probe.parent) probe.parent.remove(probe); return 0; }
+    if (!scene || !RoachAnim.warmGroup) return 0;
+    if (!probe) {
+      probe = RoachAnim.warmGroup();
+      // and the dropped Roach Head (every Roach drops one): its glassy material compiled on the first kill (a 30 to 50 ms frame)
+      var it = typeof LootRules !== 'undefined' && R().drop ? LootRules.pickItem(CONFIG.loot, 'bio:' + R().drop, 'common', Math.random) : null;
+      var g = it && typeof ItemLook !== 'undefined' ? ItemLook.floor(it) : null;
+      if (g) { g.traverse(function (o) { o.frustumCulled = false; }); probe.add(g); }
+    }
+    probe.position.set(at ? at.x : 0, at ? at.y || 0 : 0, at ? at.z : 0); scene.add(probe);
+    return 1;
+  }
   // R4 (2026-11-17): a sound at the Roach, heard by you within range (CONFIG.roaches.game.sound)
   function cue(r, name, range) {
     if (typeof Sfx === 'undefined' || !Sfx[name] || !env || !env.player) return;
@@ -430,7 +445,7 @@ var Roaches = (function () {
     var by = {}, up = 0; list.forEach(function (r) { by[r.s.state] = (by[r.s.state] || 0) + 1; if (r.surf === 'ceil') up++; });
     return 'ROACHES ' + list.length + ' (' + Object.keys(by).map(function (k) { return k + ' ' + by[k]; }).join(', ') + ', on the ceiling ' + up + ')  corners ' + corners.length + '  killed ' + st.killed;
   }
-  return { init: init, reset: reset, clear: clear, update: update, shot: shot, targets: targets, hit: hit, segment: segment,
+  return { warmProbes: warmProbes, init: init, reset: reset, clear: clear, update: update, shot: shot, targets: targets, hit: hit, segment: segment,
     spawnInFront: spawnInFront, state: state, info: info, stats: function () { return st; }, heard: function () { return heard; }, corners: function () { return corners; },
     setDebug: function (on) { debugOn = !!on; }, all: function () { return list; },
     paths: function () { return list.map(function (r) { return { id: r.id, path: r.path.map(function (w) { return { x: +w.x.toFixed(2), y: +w.y.toFixed(2), z: +w.z.toFixed(2), s: surfOf(w.n) }; }) }; }); },

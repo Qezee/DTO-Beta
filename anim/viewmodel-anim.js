@@ -462,6 +462,7 @@ var ViewAnim = (function () {
 
     // ---- 2026-11-12: sprint pose, gun-butt strike, impact jolt ----
     addPose(out, sprintPose(va.id, look.sprintK || 0, look.runPhase || 0), 1);
+    addPose(out, walkPose(look.walkK || 0, look.runPhase || 0, aimF), 1); // 2026-11-28 walking bob
     var bu = freezeBash !== null ? freezeBash : look.bashU;
     if (bu >= 0) addPose(out, bashPose(va.id, bu), 1);
     addPose(out, joltStep(va, dt), 1);
@@ -503,6 +504,15 @@ var ViewAnim = (function () {
       o[0] += h * B.side * e; o[1] += a * B.up * e; o[2] += Math.cos(ph) * B.forward * e;
       o[3] += a * B.pitch * e; o[4] += c * B.yaw * e; o[5] += h * B.roll * e;
     }
+    return o;
+  }
+  // 2026-11-28: the walking bob (CONFIG.anim.viewmodel.walkBob) at walk share k (0..1), bob phase ph, aim share aimF
+  function walkPose(k, ph, aimF) {
+    var B = C().walkBob, o = [0, 0, 0, 0, 0, 0];
+    if (!B || B.on === false || !(k > 0.001)) return o;
+    var e = k * ((1 - (aimF || 0)) + (aimF || 0) * B.aimKeep), a = Math.sin(ph + 0.6), h = Math.sin(ph / 2), c = Math.cos(ph / 2);
+    o[0] = h * B.side * e; o[1] = a * B.up * e; o[2] = Math.cos(ph) * B.forward * e;
+    o[3] = a * B.pitch * e; o[4] = c * B.yaw * e; o[5] = h * B.roll * e;
     return o;
   }
   // Gun-butt strike at swing share u (0..1): a short pull back, a fast strike, held, then home
@@ -595,7 +605,7 @@ var ViewAnim = (function () {
     return out;
   }
 
-  return { setup: setup, snapGrip: snapGrip, useGrip: useGrip, start: start, kick: kick, reset: reset, update: update, jolt: jolt, sprintPose: sprintPose, bashPose: bashPose,
+  return { setup: setup, snapGrip: snapGrip, useGrip: useGrip, start: start, kick: kick, reset: reset, update: update, jolt: jolt, sprintPose: sprintPose, walkPose: walkPose, bashPose: bashPose,
     bashWeight: bashWeight, freeHand: freeHand, dropHand: dropHand, idle: idle,
     freezeBash: function (u) { freezeBash = u === undefined ? null : u; },
     events: function () { return log.slice(); }, onEvent: function (fn) { listener = fn || null; },

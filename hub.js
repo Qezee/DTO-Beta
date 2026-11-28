@@ -124,7 +124,7 @@ var Hub = (function () {
     if (tab === 'traders' || tab === 'quests') fillQuestItems(scr); // 2026-11-27: the quest item grids
     if (tab === 'traders') document.body.dataset.uiPal = shop.who; else delete document.body.dataset.uiPal; // UI palettes: the trader's on the whole TRADERS page (R1031)
     centerTabs(scr);
-    if (tab === 'traders') showPop(); // 2026-11-21: a quest pop-up still to be seen (also after a reload)
+    if (tab === 'traders' || tab === 'quests') showPop(); // 2026-11-21: a quest pop-up still to be seen (also after a reload)
   }
 
   // ---- HUB H3: the STASH tab is the game's inventory screen (invui.js) with the stash beside your loadout; the HUB's
@@ -875,9 +875,13 @@ var Hub = (function () {
       '<div class="shopScroll tqDet">' + det + '</div></div>' +
       '<div class="shopFoot"><div class="shopPick on">' + (d ? '&gt; ' + esc((d.name || d.id).toUpperCase()) + '<br><small>' + (QuestRules.blocked(defs, s, d) === 'active' ? Math.round(QuestRules.progressOf(d, s, HubRules.keyOf) * 100) + '% DONE' : String(QuestRules.blocked(defs, s, d) || 'available').toUpperCase()) + '</small>' : '<small>PICK A QUEST</small>') + '</div>' + btn + '</div>';
   }
-  function questDo(what) {
-    var s = Save.current(), d = s && shop.quest && QuestRules.find(questDefs(), shop.quest); if (!d) return;
-    shop.qNote = '';
+  // 2026-11-28 (Laurent: "should be able to complete a quest from quest tab"): qid given = COMPLETE pressed in a quest's drop-down on
+  // the HUB QUESTS tab (quests below); the same rules, rewards and pop-up, then the QUESTS tab is drawn again (back)
+  function questDo(what, qid) {
+    var fromTab = !!qid; qid = qid || shop.quest;
+    var s = Save.current(), d = s && qid && QuestRules.find(questDefs(), qid); if (!d) return;
+    var back = fromTab ? render : renderShop;
+    if (fromTab) delete qs.note[qid]; else shop.qNote = '';
     var flags0 = mapSig(s);
     var stashCtx = { make: questMake,
       canPay: function (n, made) { var g = JSON.parse(JSON.stringify(s.stash)); (made || []).forEach(function (it) { InvRules.autoAdd(g, JSON.parse(JSON.stringify(it)), CONFIG.loot.stackLimit); }); return HubRules.canEarn(H, { stash: g }, n); }, // the Bolts reward needs room beside the item rewards
@@ -907,18 +911,19 @@ var Hub = (function () {
     // 2026-11-26 (Laurent, R1538): with firstUnlockQuest, they open when that quest is done instead of the first one
     var opensThem = H.quests.firstUnlockQuest ? d.id === H.quests.firstUnlockQuest : firstDone && !!QuestRules.find(H.quests.list || [], d.id);
     if (r.ok && opensThem) (H.quests.firstUnlock || []).forEach(function (id) { if (!HubRules.isOpen(s, id)) { HubRules.unlock(H, s, id); opened.push(HubRules.trader(H, id).name); } });
-    if (!r.ok) { shop.qNote = r.why === 'stash' ? 'STASH FULL' : 'NOT YET'; renderShop(); return; }
+    if (!r.ok) { var why = r.why === 'stash' ? 'STASH FULL' : 'NOT YET'; if (fromTab) qs.note[qid] = why; else shop.qNote = why; back(); return; }
     if (typeof Onboarding !== 'undefined') Onboarding.finished(d.id); // 2026-11-27: the Prologue handed in ends the onboarding
     say('Quest done: ' + (d.name || d.id) + '.' + (held ? ' STASH FULL: ' + HubRules.trader(H, d.trader).name.toUpperCase() + ' IS HOLDING YOUR REWARD IN A GIFT BOX.' : '') + (opened.length ? ' ' + opened.join(' and ') + ' want to talk.' : '')); Save.write();
     var rw = d.rewards || {}, unl = (rw.unlock || []).map(function (id) { var u = HubRules.trader(H, id); return u ? u.name : id; }).concat(opened);
     questPop({ kind: 'done', quest: d.name || d.id, who: d.trader, items: got, xp: rw.xp || 0, credits: held ? 0 : rw.credits || 0, unlock: unl, levelFrom: lv0, levelTo: s.level, say: rw.complete || '',
       next: CONFIG.hubWalk && CONFIG.hubWalk.range && CONFIG.hubWalk.range.on && d.id === CONFIG.hubWalk.range.quest ? { kind: 'range', who: d.trader } : null }); // 2026-11-28: then the Shooting Range's own pop-up // 2026-11-21: rewards and XP in the pop-up; 2026-11-23 (R1398): the giver's line
-    if (mapSig(s) !== flags0) { rebuild(); return; } // a world flag set or a quest's doors gone: rebuild the map (R958)
-    renderShop();
+    if (mapSig(s) !== flags0) { rebuild(fromTab ? 'quests' : null); return; } // a world flag set or a quest's doors gone: rebuild the map (R958)
+    back();
   }
   // 2026-11-26: the page reloads to rebuild the map; the trader, the QUESTS tab and the picked quest come back with it (init)
   var SHOP_KEEP = 'dto.hub.shopKeep';
-  function rebuild() {
+  function rebuild(view) { // view (2026-11-28): 'quests' comes back on the QUESTS tab
+    if (view) { Save.view('hub:' + view); location.reload(); return; }
     try { sessionStorage.setItem(SHOP_KEEP, JSON.stringify({ who: shop.who, left: shop.left, right: shop.right, quest: shop.quest })); } catch (e) {}
     Save.view('hub:traders'); location.reload();
   }
@@ -937,7 +942,7 @@ var Hub = (function () {
   function closePop() { try { sessionStorage.removeItem(POP); } catch (e) {} var el = $('questPop'); if (el) el.remove(); }
   function popOk() { var p = popData(); closePop(); if (p && p.next) { questPop(p.next); return true; } return false; } // 2026-11-28: OK shows the next pop-up (true) if there is one
   function showPop() {
-    var p = popData(), scr = $('hub'); if (!p || !scr || scr.classList.contains('hidden') || tab !== 'traders') return;
+    var p = popData(), scr = $('hub'); if (!p || !scr || scr.classList.contains('hidden') || (tab !== 'traders' && tab !== 'quests')) return; // 2026-11-28: QUESTS too (COMPLETE there)
     var old = $('questPop'); if (old) old.remove();
     var t = HubRules.trader(H, p.who) || HubRules.trader(H, 'oldMan'), done = p.kind === 'done';
     if (p.kind === 'range') { rangePop(scr, t); return; }
@@ -1023,7 +1028,7 @@ var Hub = (function () {
   // one table (TRADER, TASK, LOCATION, STATUS, PROGRESS), filtered by trader, location and progress [selects, CLAUDE]; the TRADER,
   // TASK, LOCATION and PROGRESS headers also sort (click again to reverse) [CLAUDE]. Rules: rules/quests.js. Quests are taken on
   // each trader's QUESTS tab (2026-11-21); the debug panel's "Sample quests" offers TODO ones to try both tabs.
-  var qs = { tab: 'active', trader: 'all', location: 'all', progress: 'all', sort: 'trader', dir: 1, open: {} }; // open (2026-11-27): the rows dropped down
+  var qs = { tab: 'active', trader: 'all', location: 'all', progress: 'all', sort: 'trader', dir: 1, open: {}, note: {} }; // note (2026-11-28): STASH FULL / NOT YET on a COMPLETE button // open (2026-11-27): the rows dropped down
   var SIL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4.6"/><path d="M3 24c0-6 4-9.5 9-9.5s9 3.5 9 9.5z"/></svg>'; // placeholder silhouette
   // live (2026-11-27, the inventory's QUESTS tab in a raid): { questId: progress 0..1 } counted from this raid (QuestRaid.liveProgress)
   function quests(s, live) {
@@ -1046,7 +1051,10 @@ var Hub = (function () {
       // 2026-11-27 (Laurent: "a drop down menu on each quests to be able to re-read the information and the objectives", R1811): a click on
       // the row opens it under the row (questInfo), again closes it; any number open at once [CLAUDE]
       var on = !!qs.open[r.id], d = on ? QuestRules.find(src.defs, r.id) : null;
-      var more = d ? '<tr class="qMore"><td colspan="5">' + questInfo(d, s, t, { table: true, st: r.state, defs: src.defs, live: live && live._goals ? live._goals.filter(function (x) { return x.quest === r.id; }) : null }) + '</td></tr>' : '';
+      // 2026-11-28 (Laurent): an active quest's drop-down has its COMPLETE button, lit once its goals are met (in the HUB only, not the raid's inventory tab)
+      var can = d && !live && r.state === 'active' ? QuestRules.canComplete(d, s, HubRules.keyOf) : false;
+      var doBtn = d && !live && r.state === 'active' ? '<div class="qDoRow"><button class="big' + (can ? ' lit' : '') + '" data-qdone="' + esc(r.id) + '"' + (can ? '' : ' disabled') + '>' + (qs.note[r.id] || 'COMPLETE') + '</button></div>' : '';
+      var more = d ? '<tr class="qMore"><td colspan="5">' + questInfo(d, s, t, { table: true, st: r.state, defs: src.defs, live: live && live._goals ? live._goals.filter(function (x) { return x.quest === r.id; }) : null }) + doBtn + '</td></tr>' : '';
       return '<tr class="qRow' + (on ? ' on' : '') + '" data-qopen="' + esc(r.id) + '"><td class="qTr"><span class="qArrow">' + (on ? '&#9662;' : '&#9656;') + '</span><span class="qPic" style="border-color:' + t.credit + ';color:' + t.credit + '">' + SIL + '</span><span>' + esc(t.name.toUpperCase()) + '</span></td>' +
         '<td class="qName">' + esc(r.name) + '</td><td class="qLoc">' + esc(r.location) + '</td>' +
         '<td class="qSt ' + r.state + '">' + (r.state === 'done' ? 'FINISHED' : r.state === 'failed' ? 'FAILED' : 'ACTIVE!') + '</td>' +
@@ -1168,6 +1176,7 @@ var Hub = (function () {
     if (d.left) { shop.left = d.left; shop.side = 'buy'; shop.qNote = ''; renderShop(); return; } // STOCK or QUESTS
     if (d.quest) { shop.quest = d.quest; shop.side = 'buy'; shop.qNote = ''; renderShop(); return; }
     if (d.qdo) { questDo(d.qdo); return; }
+    if (d.qdone) { questDo('complete', d.qdone); return; } // 2026-11-28: COMPLETE on the QUESTS tab
     if (d.right) { shop.right = d.right; shop.sell = null; shop.sure = null; renderShop(); return; }
     if (d.shopclose) { shop.open = null; shop.sell = null; shop.sure = null; renderShop(); return; } // 2026-11-27: the open storage item shut
     if (d.trader) { shop.who = d.trader; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; render(); return; }

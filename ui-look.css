@@ -1143,6 +1143,7 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #hub .qRow:hover td, #invQuests .qRow:hover td, #hub .qRow.on td, #invQuests .qRow.on td { background: rgba(var(--uiR),0.1); }
 #hub .qArrow, #invQuests .qArrow { display: inline-block; width: 14px; margin-right: 6px; color: var(--amber); vertical-align: middle; }
 #hub .qMore td, #invQuests .qMore td { padding: 4px 18px 14px 46px; background: rgba(0,0,0,0.35); font-size: 13px; color: var(--txt); }
+#hub .qDoRow { display: flex; justify-content: flex-end; margin-top: 10px; } /* 2026-11-28: COMPLETE on the QUESTS tab */
 #invQuests .tqLabel { font-family: var(--label); font-weight: 700; font-size: 12px; letter-spacing: 2px; color: var(--ink); margin: 10px 0 4px; border-bottom: 1px dotted var(--amber-lo); }
 #invQuests .tqGoal { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 13px; padding: 2px 0; }
 #invQuests .tqSay { margin: 10px 0 4px; color: var(--txt); opacity: 0.9; line-height: 1.4; font-style: italic; white-space: pre-line; }
