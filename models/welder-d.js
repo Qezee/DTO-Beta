@@ -17,7 +17,7 @@
   var BY = 0.056;                                   // bore axis height
   var CZ = -0.168, CR = 0.04, CT = 0.003, CB = -0.112; // canister: axis z, radius, top and bottom y
   var CELL = [0, (CT + CB) / 2, CZ];                // the Plasma Charge canister's centre (terminal up)
-  var O = 'welderOrange', D = 'welderDark', H = 'welderHose';
+  var O = 'welderShroud', D = 'welderDark', H = 'welderHose'; // 2026-11-29 (Laurent): the shroud blue (was welderOrange)
   var GRIP = [[0.040, 0.0], [-0.010, 0.0], [-0.008, -0.014], [0.022, -0.106], [0.026, -0.112], [0.078, -0.11], [0.072, -0.096], [0.044, 0.0]];
   var TRIG = [[0.004, 0.0], [0.0, -0.012], [0.003, -0.022], [0.007, -0.022], [0.005, -0.012], [0.008, 0.0]];
 
@@ -79,7 +79,7 @@
     // ---- Frame under the shroud, dark steel ----
     b.add('root', 'steel', D, K.profile([[0.064, -0.004], [0.064, 0.03], [-0.116, 0.03], [-0.116, 0.012], [-0.09, -0.012], [-0.012, -0.012], [0.044, -0.004]], 0.04, 0.003));
 
-    // ---- The orange armoured shroud: an angular block with a window in each side ----
+    // ---- The armoured shroud (blue since 2026-11-29, was orange): an angular block with a window in each side ----
     b.add('root', 'plastic', O, holeProfile(
       [[0.072, 0.026], [0.072, 0.074], [0.05, 0.098], [-0.03, 0.1], [-0.098, 0.094], [-0.12, 0.078], [-0.12, 0.03], [-0.092, 0.016], [0.034, 0.016]],
       [[-0.004, 0.05], [-0.016, 0.082], [-0.07, 0.086], [-0.094, 0.068], [-0.08, 0.044]], 0.074, 0.007));

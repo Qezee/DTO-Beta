@@ -340,6 +340,16 @@ var Sfx = (function () {
   function welderMake(P) { var h = SoundKit.flameLoop(ctx, cur || master, ctx.currentTime, P); return h && { gain: { gain: h.gain }, stop: function (at) { h.stop(at == null ? ctx.currentTime : at); } }; }
   function welderOn() { var F = CONFIG.audio.sampleWelder; return !!(F && F.on && typeof SoundKit !== 'undefined' && flameOn('welder', null, F, welderMake)); }
   // 2026-11-21: a one-shot from a recording (o: a playSample take with s); true when played (or muted), false while it decodes
+  // 2026-11-29 (Laurent): a sound row with `alt` (a list of overrides, each usually its own s) plays one of its takes at random: the row
+  // itself or one of the alts, never the same one twice in a row (key: which sound). Ricochets, whizzes, hits on a Pirate's flesh
+  var lastAlt = {};
+  function altTake(row, key) {
+    var A = row && row.alt; if (!A || !A.length) return row;
+    var n = A.length + 1, i = 0, tries = 0;
+    do { i = Math.floor(Math.random() * n); } while (i === lastAlt[key] && ++tries < 8);
+    lastAlt[key] = i; if (i === 0) return row;
+    var o = {}, k; for (k in row) o[k] = row[k]; for (k in A[i - 1]) o[k] = A[i - 1][k]; return o;
+  }
   function rec(o) {
     if (!o || !ctx || typeof SoundKit === 'undefined') return false;
     if (muted) return true;
@@ -430,7 +440,7 @@ var Sfx = (function () {
     bulletHit: function (mat, v, head) { // R383: louder recipe, plus the ricochet recording's first hit on hard surfaces
       var X = CONFIG.audio.sampleFx, H = X && X.hitPing; v = v == null ? 1 : v; mat = mat || 'metal';
       // R384: the material's own recording (head: a head hit on an Astropod or Pirate)
-      var SH = CONFIG.audio.sampleHits, sm = SH && SH.on && SH.mats[mat];
+      var SH = CONFIG.audio.sampleHits, sm = SH && SH.on && altTake(SH.mats[mat], 'hit:' + mat);
       if (sm && ctx && !muted && v > 0.02) {
         var so = {}, sk; for (sk in sm) so[sk] = sm[sk]; so.vol = sm.vol * v;
         if (head) { so.rate *= SH.head.rate; so.vol *= SH.head.vol; }
@@ -442,10 +452,14 @@ var Sfx = (function () {
         SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, 'ricochet', o);
       }
     },
-    ricochet: function (v) { fol('ricochet', v == null ? 1 : v); },
+    ricochet: function (v) { // 2026-11-29: the synth zing or a recording (CONFIG.audio.sampleFx.ricochet), taken in turn at random
+      v = v == null ? 1 : v; var RR = CONFIG.audio.sampleFx && CONFIG.audio.sampleFx.ricochet, r = RR && RR.on && altTake(RR, 'ricochet');
+      if (r && r.s && ctx && !muted && v > 0.02) { var o = {}, k; for (k in r) o[k] = r[k]; o.vol = r.vol * v; if (SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, r.s, o)) return; }
+      fol('ricochet', v);
+    },
     whiz: function (v) { // R383: the ricochet recording; the synth whiz until it has decoded, or with sampleFx.whiz.on false
-      v = v == null ? 1 : v; var W = CONFIG.audio.sampleFx && CONFIG.audio.sampleFx.whiz;
-      if (W && W.on && ctx && !muted && v > 0.02) { var o = {}, k; for (k in W) o[k] = W[k]; o.vol = W.vol * v; if (SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, 'ricochet', o)) return; }
+      v = v == null ? 1 : v; var W = CONFIG.audio.sampleFx && CONFIG.audio.sampleFx.whiz; W = W && W.on && altTake(W, 'whiz'); // 2026-11-29: alt takes
+      if (W && ctx && !muted && v > 0.02) { var o = {}, k; for (k in W) o[k] = W[k]; o.vol = W.vol * v; if (SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, W.s || 'ricochet', o)) return; }
       fol('whiz', v);
     },
     selector: function () { fol('selector', 1); },

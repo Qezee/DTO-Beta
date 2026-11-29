@@ -298,7 +298,8 @@ var VariationX = (function () {
   });
 
   // Ironwood (look C, field rifle): receiver 0.034 wide, brown stock on 'stock', forend to z -0.58
-  reg(typeof RifleModel !== 'undefined' && RifleModel, 'C', 'a black cheek riser (kept low), stock screws and a spacer line at the butt, a front sling swivel, receiver screws and panel lines, a knurled bolt shroud, chequered pads on the forend, extra brake ports on top.', function (s) {
+  var RIFLE_X_NOTE = 'a black cheek riser (kept low), stock screws and a spacer line at the butt, a front sling swivel, receiver screws and panel lines, a knurled bolt shroud, chequered pads on the forend, extra brake ports on top.';
+  function rifleX(s) {
     var x = s(), b = x.b, BY = 0.035, i;
     b.add('stock', 'polymer', 'polymer', K.box(0.03, 0.004, 0.12, 0.0015), [0, 0.047, 0.32]);
     b.add('stock', 'polymer', 'lysWhite', K.box(0.0372, 0.142, 0.0015), [0, -0.025, 0.4085], null, { noWear: true });   // white spacer line
@@ -311,7 +312,13 @@ var VariationX = (function () {
     b.add('root', 'steel', 'black', K.box(0.008, 0.008, 0.014, 0.001), [0, -0.014, -0.5]);
     for (i = 0; i < 3; i++) b.add('root', 'polymer', 'polymer', K.box(0.006, 0.0012, 0.005), [0, BY + 0.0122, -0.78 - i * 0.01], null, { noWear: true });
     return x.done('rifle-X');
-  });
+  }
+  reg(typeof RifleModel !== 'undefined' && RifleModel, 'C', RIFLE_X_NOTE, rifleX);
+  // 2026-11-29 (Laurent: "Keep the Ironwood the old model but with the new colours"): the same layer on look R (look C in the Red
+  // Lance colours, models/ironwood-slate-d.js) as key XR, its forend pads repainted red
+  reg(typeof RifleModel !== 'undefined' && RifleModel, 'R', RIFLE_X_NOTE + ' In the Red Lance colours: red handguard and forend with white pips, black body and stock, red levers and bolt knob.', function (s) {
+    var g = rifleX(s); NewWeapons.repaint(g, { rifleBrown: ['paint', 'spearRed'], black: ['steel', 'spearBlack'] }); g.name = 'rifle-XR'; return g;
+  }, 'XR', 'XR. Red Lance colours (Variation X)');
 
   // =====================================================================================================
   // Tools

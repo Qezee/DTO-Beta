@@ -19,6 +19,8 @@
 //   AttachRules.aimWalk(C, mods)                   -> how much of your walking speed you keep while aiming (C = CONFIG.aim)
 //   AttachRules.zoomFov(aimFov, zoom)              -> the aim field of view (degrees) at that magnification (x2 = half the tangent)
 //   AttachRules.summary(A, id)                     -> the one-line effect text of an attachment item
+//   AttachRules.twinCfg(cfg, mods)                 -> 2026-11-29: the cfg of a Twin Clip's quick flip reload (reloadTime x mods.twinReload), or cfg
+//   AttachRules.twinNext(fast, mods)               -> after a reload ends: is the next one the quick flip? (a Twin Clip alternates; none: false)
 // attach objects are { sight: 'redDot', mag: 'extMag', ... } (and lightCharge: 0..1 while a flashlight is in the tactical slot, 2026-11-21) or undefined; they are never changed in place (each call returns a new one).
 var AttachRules = (function () {
   function hasSlots(A, id) { return !!A && (A.weapons || []).indexOf(id) >= 0; }
@@ -81,10 +83,13 @@ var AttachRules = (function () {
 
   // ---- What the attachments on a gun change ----
   // Multipliers multiply, magAdd adds (magMul, 2026-11-21: x the gun's own magazine, the Drum Mag), the rest (noise, flash, zoom, flags) take the last item that sets them (slot order).
-  var MULS = ['reloadMul', 'recoilMul', 'hipRecoilMul', 'adsMul', 'aimWalkMul', 'spreadMul', 'slugRangeMul', 'shotVol']; // shotVol: the shot sound's volume (the Silencer, 2026-11-21)
+  var MULS = ['reloadMul', 'recoilMul', 'hipRecoilMul', 'adsMul', 'aimWalkMul', 'spreadMul', 'slugRangeMul', 'shotVol', 'fireIntervalMul', 'aimBloomMul', 'climbMul', 'twinReload']; // shotVol: the shot sound's volume (the Silencer, 2026-11-21)
+  // 2026-11-29: fireIntervalMul x the time between rounds (the Booster), aimBloomMul x the firing and moving spread while aimed (the Bracer Stock),
+  // climbMul x the climb a string of rounds adds (the Stub Grip), twinReload x the reload time of every second reload (the Twin Clip)
   function mods(A, attach) {
     var o = { magAdd: 0, magMul: 1, reloadMul: 1, recoilMul: 1, hipRecoilMul: 1, adsMul: 1, aimWalkMul: 1, spreadMul: 1, slugRangeMul: 1, shotVol: 1,
-      noise: null, flash: null, sound: null, zoom: 1, aimZoom: 1, outline: false, laser: false, light: null, grip: false, dot: null };
+      fireIntervalMul: 1, aimBloomMul: 1, climbMul: 1, twinReload: 1,
+      noise: null, flash: null, sound: null, zoom: 1, aimZoom: 1, outline: false, laser: false, laserColour: null, light: null, grip: false, dot: null, lowlight: false };
     attach = fix(A, attach);
     (A.slots || []).forEach(function (slot) {
       var d = def(A, attach && attach[slot]); if (!d) return;
@@ -99,6 +104,8 @@ var AttachRules = (function () {
       if (m.aimZoom) o.aimZoom = m.aimZoom; // 2026-11-21: the whole view magnified while aimed (the Apex Sight); no scope overlay
       if (m.outline) o.outline = true;
       if (m.laser) o.laser = true;
+      if (m.laser && d.laserColour !== undefined) o.laserColour = d.laserColour; // 2026-11-29: the Blue and Red Laser Tips
+      if (m.lowlight) o.lowlight = true; // 2026-11-29: the Lowlight Scope
       if (m.light) o.light = m.light; // 2026-11-21: a flashlight on the gun (its CONFIG.flashlights.stats id)
       if (d.dot) o.dot = d.dot;
       if (d.grip || d.mount === 'foregrip') o.grip = true;
@@ -109,12 +116,13 @@ var AttachRules = (function () {
   // are read from mods() when a round is fired. cfg is not changed; a new object comes back (the same object when nothing applies).
   function effective(A, cfg, attach) {
     var m = mods(A, attach);
-    if (!m.magAdd && m.magMul === 1 && m.reloadMul === 1 && m.adsMul === 1 && !m.noise && m.spreadMul === 1) return cfg;
+    if (!m.magAdd && m.magMul === 1 && m.reloadMul === 1 && m.adsMul === 1 && !m.noise && m.spreadMul === 1 && m.fireIntervalMul === 1) return cfg;
     var o = {}; for (var k in cfg) o[k] = cfg[k];
     if ((m.magAdd || m.magMul !== 1) && cfg.magSize) o.magSize = Math.round(cfg.magSize * m.magMul) + m.magAdd;
     if (m.reloadMul !== 1) { if (cfg.reloadTime) o.reloadTime = cfg.reloadTime * m.reloadMul; if (cfg.shellTime) o.shellTime = cfg.shellTime * m.reloadMul; }
     if (m.adsMul !== 1 && cfg.adsTime) o.adsTime = cfg.adsTime * m.adsMul;
     if (m.noise) o.noise = m.noise;
+    if (m.fireIntervalMul !== 1) { if (cfg.fireInterval) o.fireInterval = cfg.fireInterval * m.fireIntervalMul; if (cfg.burstInterval) o.burstInterval = cfg.burstInterval * m.fireIntervalMul; o.fireCarry = true; } // 2026-11-29: the Booster (fireCarry: CombatRules.fire keeps the faster rate between frames)
     if (m.spreadMul !== 1) { if (cfg.spreadHip) o.spreadHip = cfg.spreadHip * m.spreadMul; if (cfg.spreadAim) o.spreadAim = cfg.spreadAim * m.spreadMul; }
     return o;
   }
@@ -131,7 +139,9 @@ var AttachRules = (function () {
     var r = Math.PI / 180;
     return 2 * Math.atan(Math.tan(aimFov * r / 2) / zoom) / r;
   }
+  function twinCfg(cfg, m) { if (!m || !(m.twinReload < 1) || !cfg.reloadTime || cfg.reloadMode === 'shell') return cfg; var o = {}; for (var k in cfg) o[k] = cfg[k]; o.reloadTime = cfg.reloadTime * m.twinReload; return o; }
+  function twinNext(fast, m) { return !!(m && m.twinReload < 1) && !fast; }
   function summary(A, attId) { var d = def(A, attId); return d && d.text ? d.text : ''; }
   return { hasSlots: hasSlots, mount: mount, slotOf: slotOf, fits: fits, put: put, take: take, list: list, copy: copy, fix: fix, slotOpen: slotOpen, isLight: isLight, powered: powered, chargeKey: chargeKey,
-    mods: mods, effective: effective, recoil: recoil, aimWalk: aimWalk, zoomFov: zoomFov, summary: summary };
+    mods: mods, effective: effective, recoil: recoil, twinCfg: twinCfg, twinNext: twinNext, aimWalk: aimWalk, zoomFov: zoomFov, summary: summary };
 })();

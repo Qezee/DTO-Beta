@@ -535,6 +535,60 @@ var WeaponKit = (function () {
       g.fillText('LASER', w / 2, h - 3);
     }, rand);
   };
+  // 2026-11-29 (Laurent: "retexture the sides of the Pulse cannon", his dark sci-fi launcher picture): the Pulse Cannon H's side
+  // markings, drawn 2 px a millimetre in several colours (CONFIG.weaponModels.colours pcStencil, pcSeam, pcFaint, pcLabel, pcLed,
+  // sciRed): panel seams, a hex badge with the charge count, stencil lettering (the gun's own name, no brands), fine print as bars,
+  // a label, a barcode, a warning triangle, screws, an LED. The canvas's left edge is the muzzle end (on the left side of the gun).
+  function pcCol(n) { return '#' + ('000000' + W().colours[n].toString(16)).slice(-6); }
+  function pcWorn(rand) { return function (r, g, b) { var k = 0.88 + rand() * 0.12; return [r * k, g * k, b * k]; }; }
+  function pcFont(g, mm, cond) { g.font = 'bold ' + (mm * 2) + 'px ' + (cond ? '"DIN Condensed", "Arial Narrow", Arial, sans-serif' : '"Helvetica Neue", Helvetica, Arial, sans-serif'); }
+  function pcScrew(g, x, y) { g.fillStyle = pcCol('pcFaint'); g.beginPath(); g.arc(x * 2, y * 2, 3.2, 0, 2 * Math.PI); g.fill(); g.fillStyle = pcCol('pcSeam'); g.fillRect(x * 2 - 2, y * 2 - 0.5, 4, 1); }
+  function pcBars(g, x, y, w, rows, col, rand) { g.fillStyle = col; for (var r = 0; r < rows; r++) { var cx = x; while (cx < x + w) { var L = 3 + Math.floor(rand() * 9); if (cx + L > x + w) L = x + w - cx; g.fillRect(cx * 2, (y + r * 2.6) * 2, L * 2, 2); cx += L + 1.5; } } }
+  function pcSeams(g, rects) { g.strokeStyle = pcCol('pcSeam'); g.lineWidth = 2; rects.forEach(function (r) { g.strokeRect(r[0] * 2 + 1, r[1] * 2 + 1, r[2] * 2 - 2, r[3] * 2 - 2); }); }
+  function pcTriangle(g, x, y, s) {
+    g.fillStyle = pcCol('pcStencil'); g.beginPath(); g.moveTo((x + s / 2) * 2, y * 2); g.lineTo((x + s) * 2, (y + s * 0.88) * 2); g.lineTo(x * 2, (y + s * 0.88) * 2); g.closePath(); g.fill();
+    g.fillStyle = pcCol('pcSeam'); g.fillRect((x + s / 2) * 2 - 2, (y + s * 0.3) * 2, 4, s * 0.32 * 2); g.fillRect((x + s / 2) * 2 - 2, (y + s * 0.7) * 2, 4, 4);
+  }
+  DECAL.pcSideBox = function (hex, rand) { // 145 x 110 mm: the side box's face
+    var R = rng(4517);
+    return canvasDecal(290, 220, function (g) {
+      pcSeams(g, [[2, 2, 102, 106], [104, 2, 39, 37], [104, 39, 39, 36], [104, 75, 39, 33]]);
+      // hex badge with the charge count
+      var cx = 22 * 2, cy = 22 * 2, r = 13 * 2; g.strokeStyle = pcCol('pcStencil'); g.lineWidth = 3.4; g.beginPath();
+      for (var i = 0; i < 6; i++) { var a = Math.PI / 6 + i * Math.PI / 3; g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.stroke();
+      g.fillStyle = pcCol('pcStencil'); g.textAlign = 'center'; g.textBaseline = 'middle'; pcFont(g, 15, true); g.fillText('5', cx, cy + 2);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; pcFont(g, 4.2); g.fillText('PLASMA CHARGE', 40 * 2, 17 * 2); g.fillText('CAPACITY 5', 40 * 2, 23 * 2);
+      g.fillRect(40 * 2, 26 * 2, 56 * 2, 2);
+      pcBars(g, 8, 42, 58, 3, pcCol('pcFaint'), R);
+      // the gun's name, big and worn
+      g.fillStyle = pcCol('pcFaint'); pcFont(g, 17, true); g.fillText('PULSE CANNON', 6 * 2, 82 * 2, 94 * 2);
+      g.fillStyle = pcCol('pcStencil'); g.fillRect(6 * 2, 87 * 2, 92 * 2, 2); pcFont(g, 3.6); g.fillText('KEEP CLEAR OF THE EMITTER', 6 * 2, 95 * 2);
+      pcBars(g, 6, 99, 60, 2, pcCol('pcFaint'), R);
+      // right column: a label, a barcode, a warning triangle and an LED
+      g.fillStyle = pcCol('pcLabel'); g.fillRect(108 * 2, 8 * 2, 31 * 2, 15 * 2); pcBars(g, 110, 11, 27, 4, pcCol('pcSeam'), R);
+      g.fillStyle = pcCol('pcStencil'); for (var bx = 108; bx < 138; ) { var bw = R() < 0.5 ? 0.6 : 1.2; g.fillRect(bx * 2, 45 * 2, Math.max(1, bw * 2), 14 * 2); bx += bw + 0.6 + R() * 0.8; }
+      pcFont(g, 3.4); g.fillText('PC-H 0451', 108 * 2, 66 * 2);
+      pcTriangle(g, 112, 81, 15);
+      g.fillStyle = pcCol('pcLed'); g.fillRect(134 * 2, 99 * 2, 5, 5);
+      [[5, 5], [100, 5], [5, 104], [100, 104], [140, 5], [140, 104]].forEach(function (p) { pcScrew(g, p[0], p[1]); });
+    }, rand, pcWorn(rand));
+  };
+  DECAL.pcSideRear = function (hex, rand) { // 164 x 66 mm: the receiver's side between the side box and the stock
+    var R = rng(9133);
+    return canvasDecal(328, 132, function (g) {
+      pcSeams(g, [[2, 2, 40, 62], [42, 2, 70, 30], [42, 32, 70, 32], [112, 2, 50, 62]]);
+      g.fillStyle = pcCol('pcStencil');
+      for (var i = 0; i < 3; i++) { var x = (9 + i * 8) * 2, y = 18 * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 10, y - 10); g.lineTo(x + 15, y - 10); g.lineTo(x + 5, y); g.lineTo(x + 15, y + 10); g.lineTo(x + 10, y + 10); g.closePath(); g.fill(); }
+      pcFont(g, 3.4); g.fillText('CELL', 8 * 2, 34 * 2); pcBars(g, 8, 38, 28, 3, pcCol('pcFaint'), R);
+      g.fillStyle = pcCol('pcLabel'); g.fillRect(48 * 2, 7 * 2, 42 * 2, 17 * 2); pcBars(g, 50, 10, 38, 5, pcCol('pcSeam'), R);
+      g.fillStyle = pcCol('pcSeam'); for (i = 0; i < 6; i++) { g.save(); g.translate((56 + i * 8) * 2, 48 * 2); g.rotate(-0.5); g.fillRect(-2, -12, 4, 24); g.restore(); }
+      g.fillStyle = pcCol('sciRed'); g.fillRect(118 * 2, 8 * 2, 14 * 2, 6 * 2); g.fillStyle = pcCol('pcStencil'); g.fillRect(120 * 2, 10.5 * 2, 10 * 2, 2);
+      pcBars(g, 118, 20, 38, 3, pcCol('pcFaint'), R);
+      pcFont(g, 3.4); g.fillStyle = pcCol('pcStencil'); g.fillText('SAFE', 118 * 2, 40 * 2); g.fillText('FIRE', 138 * 2, 40 * 2);
+      g.fillStyle = pcCol('pcLed'); g.fillRect(152 * 2, 8 * 2, 5, 5);
+      [[5, 5], [38, 5], [5, 61], [38, 61], [158, 5], [158, 61]].forEach(function (p) { pcScrew(g, p[0], p[1]); });
+    }, rand, pcWorn(rand));
+  };
   DECAL.radiation = function (hex, rand) {
     return canvasDecal(24, 24, function (g, w, h) {
       var c = w / 2; g.fillStyle = '#fff';

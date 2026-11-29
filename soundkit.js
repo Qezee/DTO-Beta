@@ -88,6 +88,17 @@ var SoundKit = (function () {
     }
     var cv = ctx.createConvolver(); cv.buffer = ctx.__dtoRv[key]; return cv;
   }
+  // 2026-11-29 (Laurent: "the sound breaks after a couple of shots fired in a row"): one reverb per (output, length,
+  // brightness), shared by every sound that sends into it. Each shot used to build its own convolver, alive for its whole
+  // tail, so a burst piled up a dozen and the audio thread fell behind (crackles, then dropouts). The reverb is linear and
+  // the impulse was already shared, so the sum through one convolver sounds the same. Returns the input to send into.
+  function sharedReverb(ctx, secs, bright, out) {
+    var key = secs.toFixed(2) + '_' + bright.toFixed(2);
+    ctx.__dtoRvIn = ctx.__dtoRvIn || new WeakMap();
+    var m = ctx.__dtoRvIn.get(out); if (!m) { m = {}; ctx.__dtoRvIn.set(out, m); }
+    if (!m[key]) { var inG = ctx.createGain(), cv = reverb(ctx, secs, bright); inG.connect(cv); cv.connect(out); m[key] = inG; }
+    return m[key];
+  }
 
   // ---------- Astropod alert click [R277: dry insect clicks, Terminid reference] ----------
   // v: 0..1 loudness from distance; p: a CONFIG.audio.click variant
@@ -123,7 +134,7 @@ var SoundKit = (function () {
     var dest = out;
     if (p.room > 0) {
       dest = ctx.createGain(); dest.connect(out);
-      var sd = ctx.createGain(), rv = reverb(ctx, 0.35, 0.5); sd.gain.value = p.room; dest.connect(sd); sd.connect(rv); rv.connect(out);
+      var sd = ctx.createGain(); sd.gain.value = p.room; dest.connect(sd); sd.connect(sharedReverb(ctx, 0.35, 0.5, out));
     }
     function tick(tt, a, f1, f2) {
       nz(ctx, dest, tt, { type: 'bandpass', f: f1, q: p.q, vol: a, attack: 0.0004, decay: p.tick });
@@ -229,7 +240,7 @@ var SoundKit = (function () {
     comp.threshold.value = p.comp; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = 0.002; comp.release.value = 0.12;
     var mk = ctx.createGain(); mk.gain.value = p.makeup || 1.4; // make-up gain after the compressor
     sum.connect(comp); comp.connect(mk); mk.connect(out);
-    if (p.room > 0) { var send = ctx.createGain(), rv = reverb(ctx, p.roomSecs, p.roomBright); send.gain.value = p.room; sum.connect(send); send.connect(rv); rv.connect(out); }
+    if (p.room > 0) { var send = ctx.createGain(); send.gain.value = p.room; sum.connect(send); send.connect(sharedReverb(ctx, p.roomSecs, p.roomBright, out)); }
     if (p.slap > 0) {
       [1, 1.7].forEach(function (m, i) {
         var dl = ctx.createDelay(1), lp = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -305,22 +316,34 @@ var SoundKit = (function () {
     ctx.__dtoBlast[key] = b; return b;
   }
 
+  // 2026-11-29 (the sound breaking in bursts): the room is built once per output and shape, and each shot sends into it
+  // at its own refl / ring / tail levels (it was 6 delays, 6 panners and 5 filters per shot, alive for the whole tail).
+  // Same sum, except the small random spread of the echo times (5%) and ring modes (3%) is now picked once per room
   function realRoom(ctx, src, dest, p) {
-    var hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
-    hp.type = 'highpass'; hp.frequency.value = 150; lp.type = 'lowpass'; lp.frequency.value = p.refLp;
-    src.connect(hp); hp.connect(lp);
-    [0.007, 0.011, 0.017, 0.023, 0.031, 0.041].forEach(function (ms, i) {
-      var dl = ctx.createDelay(0.1), g = ctx.createGain();
-      dl.delayTime.value = ms * rnd(0.05); g.gain.value = p.refl * Math.pow(0.78, i);
-      lp.connect(dl); dl.connect(g); g.connect(panned(ctx, dest, i % 2 ? 0.5 : -0.5));
-    });
-    (p.modes || []).forEach(function (f) {
-      var bp = ctx.createBiquadFilter(), g = ctx.createGain();
-      bp.type = 'bandpass'; bp.frequency.value = f * rnd(0.03); bp.Q.value = 30; g.gain.value = p.ring;
-      src.connect(bp); bp.connect(g); g.connect(dest);
-    });
-    var rv = reverb(ctx, p.tailSecs, p.tailBright), tg = ctx.createGain(); tg.gain.value = p.tail;
-    src.connect(tg); tg.connect(rv); rv.connect(dest);
+    var key = p.refLp + '|' + (p.modes || []).join(',');
+    ctx.__dtoRoom = ctx.__dtoRoom || new WeakMap();
+    var m = ctx.__dtoRoom.get(dest); if (!m) { m = {}; ctx.__dtoRoom.set(dest, m); }
+    var R = m[key];
+    if (!R) {
+      R = m[key] = { refl: ctx.createGain(), ring: ctx.createGain() };
+      var hp = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+      hp.type = 'highpass'; hp.frequency.value = 150; lp.type = 'lowpass'; lp.frequency.value = p.refLp;
+      R.refl.connect(hp); hp.connect(lp);
+      [0.007, 0.011, 0.017, 0.023, 0.031, 0.041].forEach(function (ms, i) {
+        var dl = ctx.createDelay(0.1), g = ctx.createGain();
+        dl.delayTime.value = ms * rnd(0.05); g.gain.value = Math.pow(0.78, i);
+        lp.connect(dl); dl.connect(g); g.connect(panned(ctx, dest, i % 2 ? 0.5 : -0.5));
+      });
+      (p.modes || []).forEach(function (f) {
+        var bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = f * rnd(0.03); bp.Q.value = 30;
+        R.ring.connect(bp); bp.connect(dest);
+      });
+    }
+    var sr = ctx.createGain(); sr.gain.value = p.refl; src.connect(sr); sr.connect(R.refl);
+    if (p.modes && p.modes.length) { var sg = ctx.createGain(); sg.gain.value = p.ring; src.connect(sg); sg.connect(R.ring); }
+    var tg = ctx.createGain(); tg.gain.value = p.tail;
+    src.connect(tg); tg.connect(sharedReverb(ctx, p.tailSecs, p.tailBright, dest));
   }
 
   function metalClick(ctx, out, t, f, vol) {
@@ -598,7 +621,7 @@ var SoundKit = (function () {
 
   return {
     noiseBuf: noiseBuf, brownBuf: brownBuf, rnd: rnd, dbToGain: dbToGain, env: env, nz: nz, osc: osc,
-    panned: panned, shaper: shaper, reverb: reverb,
+    panned: panned, shaper: shaper, reverb: reverb, sharedReverb: sharedReverb,
     click: click, skitter: skitter, warmTaps: warmTaps, hiss: hiss, gunshot: gunshot, realShot: realShot, blastBuffer: blastBuffer, loadGunSample: loadGunSample, loadSample: loadSample, playSample: playSample, heartbeat: heartbeat, glassBreak: glassBreak, coughSample: coughSample, dragSample: dragSample, exhaleSample: exhaleSample, lighterSpark: lighterSpark, flameLoop: flameLoop, loopBuffer: loopBuffer, sampleReady: function (n) { return samples[n] || null; }, sampleShot: sampleShot, gunSampleReady: function () { return gunSample; }, duck: duck, falloff: falloff, place: place
   };
 })();

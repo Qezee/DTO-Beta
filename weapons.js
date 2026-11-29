@@ -138,7 +138,7 @@ var Weapons = (function () {
   function aimOf(v) { return v.userData.model ? v.userData.aim : vmAim; }
 
   // Slide, hammer, trigger and magazine of a model view; turns the gun toward the centre at the hip
-  function animateModel(view, w, cfg, dt) {
+  function animateModel(view, w, cfg, dt, gunId) {
     var ud = view.userData, P = ud.parts, M = CONFIG.weaponModels.motion, handsAnim = ud.va && ud.va.R; // handsAnim: ViewAnim owns the mag, shell and left hand
     ud.shot = flashT > 0 && ud.lastFlash <= 0; // a new shot
     if (ud.shot) ud.slideT = 1;
@@ -171,9 +171,12 @@ var Weapons = (function () {
       P.mag.visible = drop < 0.95; }
     var B = ud.base;
     if (P.pump) { // Bulkhead: rack the pump after each shot; the left hand rides on it
-      if (ud.shot) ud.pumpT = -M.pumpDelay;
+      if (ud.shot) { ud.pumpT = -M.pumpDelay; ud.pumpKind = 'shot'; ud.pumpCued = false; }
       var pk = 0;
-      if (ud.pumpT > -1) { ud.pumpT += dt; if (ud.pumpT >= M.pumpTime) ud.pumpT = -1; else if (ud.pumpT > 0) pk = Math.sin(Math.PI * ud.pumpT / M.pumpTime); }
+      // 2026-11-29 (Laurent): a gun with recorded pump cues (CONFIG.audio.samplePump) plays one as the pump starts back: 'shot' between
+      // shots, 'rack' for the rack after a reload from empty (viewmodel-anim.js sets pumpT 0 with no kind)
+      if (ud.pumpT >= 0 && !ud.pumpCued) { ud.pumpCued = true; var PC = CONFIG.audio.samplePump, pc = PC && PC.on && PC.guns[gunId]; if (pc && pc[ud.pumpKind || 'rack']) Sfx.reloadCue(pc[ud.pumpKind || 'rack']); }
+      if (ud.pumpT > -1) { ud.pumpT += dt; if (ud.pumpT >= M.pumpTime) { ud.pumpT = -1; ud.pumpKind = null; ud.pumpCued = false; } else if (ud.pumpT > 0) pk = Math.sin(Math.PI * ud.pumpT / M.pumpTime); }
       P.pump.position.z = B.pump.z + pk * M.pumpBack;
       ud.pumpOff = pk * M.pumpBack;
       if (!handsAnim) ud.handL.position.z = ud.handLZ + ud.pumpOff;
@@ -450,6 +453,7 @@ var Weapons = (function () {
     var A = CONFIG.attachments;
     s.attach = attachCopy(s.attach); s.mods = AttachRules.mods(A, s.attach); s.cfg = statReload(AttachRules.effective(A, s.base, s.attach));
     builtInLaser(s);
+    s.twinKeep = null; if (!(s.mods.twinReload < 1)) s.twinFast = false; // 2026-11-29: the Twin Clip (a new one starts on a normal reload)
     var st = s.state; if (!st) return;
     st.reloading = 0;
     if (s.cfg.magSize && st.mag > s.cfg.magSize) {
@@ -487,6 +491,7 @@ var Weapons = (function () {
       laserSpr.renderOrder = 15; laserSpr.frustumCulled = false; scene.add(laserSpr);
     }
     if (!on) { laserSpr.visible = false; return; }
+    var lc = s.mods && s.mods.laserColour != null ? s.mods.laserColour : L.colour; if (laserSpr.userData.col !== lc) { laserSpr.material.color.setHex(lc); laserSpr.userData.col = lc; } // 2026-11-29: the Blue and Red Laser Tips
     // 2026-11-21 (Laurent: "as accurately depicting the center of the firing radius as much as possible"): the laser is zeroed. Shots leave the eye
     // down the screen centre (spread around it), so the dot goes where that ray lands: the exact centre of fire. The laser still comes out of its lens on
     // the gun: if something is between the lens and that point (a door edge, a crate lip, an enemy), the dot lands on it instead, as a real laser would.
@@ -1093,7 +1098,7 @@ var Weapons = (function () {
     if (thruGlass) { var gc = {}; for (var gk in ctx) gc[gk] = ctx[gk]; gc.boxes = Glass.shotClear(ctx.boxes); ctx = gc;
       var nr0 = gc.near; gc.near = nr0 ? function (x0, z0, x1, z1) { return nr0(x0, z0, x1, z1, true); } : null; } // part 5: near's boxes cleared of glass the same way (game.js pirateShotNear thru)
     function glassHit(d, dist) { if (thruGlass) ctx.glassRay(o, d, dist); if (ctx.passRay) ctx.passRay(o, d, dist, 'round'); } // Moth M3: rounds kill every Moth on their path and fly on (R551)
-    var spread = CombatRules.coneDeg(cfg, !!ctx.aiming, bloomAdd, ctx.move, GF().bloom, ctx.spreadMul); // 2026-11-28 (recoil review 1): + firing bloom + moving
+    var spread = CombatRules.coneDeg(cfg, !!ctx.aiming, bloomAdd, ctx.move, GF().bloom, ctx.spreadMul, M.aimBloomMul); // + the Bracer Stock (2026-11-29) // 2026-11-28 (recoil review 1): + firing bloom + moving
     if (CombatRules.blooms(cfg)) bloomAdd = CombatRules.bloomShot(bloomAdd, GF().bloom, cfg); // this shot widens the next one
     var stream = mode === 'stream' || mode === 'cone';
     var noiseKey = charged ? cfg.chargedNoise : cfg.noise;
@@ -1109,8 +1114,9 @@ var Weapons = (function () {
         if (s.state.select === 'auto' && CL.autoScale) kp *= CL.autoScale;
         kp *= Math.min(CL.maxGrow, 1 + CL.pitchGrow * streak); yk *= 1 + CL.yawGrow * streak;
         if (Math.random() < CL.flip) wanderSign = -wanderSign;
-        yawNow += CL.wander * wanderSign * Math.min(1, streak / 6);
+        yawNow += CL.wander * wanderSign * Math.min(1, streak / 6) * (streak > 0 && M.climbMul ? M.climbMul : 1);
       }
+      if (streak > 0 && M.climbMul && M.climbMul !== 1) { kp *= M.climbMul; yk *= M.climbMul; } // 2026-11-29: the Stub Grip: every round after the first in a string climbs less; the first kicks the same
       var SK = GF().shake[s.id];
       addShake(s.id, (charged && SK && SK.charged ? SK.charged : 1) * (cfg.shakeScale || 1) * rm * (cfg.animKick == null ? 1 : cfg.animKick)); // R371: the screen jerks on this frame (R400: x Frag recoil; the Hydra: x its type's kick)
     } else if (flameT <= 0) { addShake(s.id, cfg.animKick == null ? 1 : cfg.animKick); ignitePop = 0.15; } // R374: a tiny jerk and a light pop as the flame first lights
@@ -1118,7 +1124,7 @@ var Weapons = (function () {
     var from = ctx.eye ? ctx.origin : muzzleFrom(s, eyeCtx), fx = typeof BulletFX !== 'undefined';
     if (!stream) flashT = 0.05;
     if (s.view.userData.va) ViewAnim.kick(s.view, (charged ? cfg.chargedKick || 3 : 1) * rm * (cfg.animKick == null ? 1 : cfg.animKick)); // gun recoil (guns with CONFIG.anim.viewmodel.recoil); the Hydra: x its type's kick
-    if (!stream && s.view.userData.fx && M.flash !== 'none') MuzzleFX.fire(s.view, charged ? 2 : 1, M.flash === 'small' ? CONFIG.attachments.smallFlash : null, cfg.plasmaFx); // Round 48 muzzle flash; a Flash Hider shows none, a Suppressor a small one
+    if (!stream && s.view.userData.fx && M.flash !== 'none') MuzzleFX.fire(s.view, charged ? 2 : 1, M.flash === 'small' ? CONFIG.attachments.smallFlash : M.flash === 'big' ? CONFIG.attachments.bigFlash : null, cfg.plasmaFx); // Round 48 muzzle flash; a Flash Hider shows none, a Suppressor a small one
 
     function point(d, dist) { return { x: o.x + d.x * dist, y: o.y + d.y * dist, z: o.z + d.z * dist }; }
     function wallMark(d, dist, colour) {
@@ -1146,7 +1152,7 @@ var Weapons = (function () {
         struck(ctx, ph);
         glassHit(pd, ph.dist);
         if (cfg.spitFire) spitFire(ctx, cfg, pd, ph);
-        if (fx) fxShot(cfg, ctx, from, pd, ph, np > 1); else tracer(o, pp.x, pp.y, pp.z, 0xffe6b0, 0.04); // a Slug draws as a full round
+        if (fx) fxShot(cfg, ctx, from, pd, ph, np > 1 && !cfg.twin); else tracer(o, pp.x, pp.y, pp.z, 0xffe6b0, 0.04); // a Slug draws as a full round; the Raptor's two bullets too (2026-11-29, cfg.twin)
         if (ph.target) {
           var e = tally.filter(function (x) { return x.t === ph.target; })[0];
           if (!e) { e = { t: ph.target, dmg: 0, n: 0, head: false }; tally.push(e); }
@@ -1818,8 +1824,11 @@ var Weapons = (function () {
     }
     if (charge < 0) Sfx.chargeStop(); // R309: the Coil hum ends whenever the charge is dropped (switch, sprint, melee, reload)
     var RC = recReload(s); // 2026-11-21: recorded reload cues (CONFIG.audio.sampleReload) as the reload gets to each
-    if (RC && w.reloading > 0) { var ru = 1 - w.reloading / CombatRules.reloadDuration(cfg); while (w.recCue < RC.cues.length && ru >= RC.cues[w.recCue].at) Sfx.reloadCue(RC.cues[w.recCue++]); }
+    if (RC && w.reloading > 0) { var rcs = (w.recEmpty && RC.empty) || RC.cues, ru = 1 - w.reloading / CombatRules.reloadDuration(cfg); while (w.recCue < rcs.length && ru >= rcs[w.recCue].at) Sfx.reloadCue(rcs[w.recCue++]); } // RC.empty: the cues of a reload from empty (2026-11-29, the Vulcan-4's handle rack)
+    if (ev === 'reloaded' && s.mods && s.mods.twinReload < 1 && !s.hydra) s.twinFast = AttachRules.twinNext(!!s.twinKeep, s.mods); // 2026-11-29: the Twin Clip alternates
+    if (s.twinKeep && !(w.reloading > 0) && ev !== 'reloaded') { s.cfg = s.twinKeep; s.twinKeep = null; } // a flip cut short (sprint, switch): the next reload is still the flip
     if (ev === 'reloaded') { if (!RC) { var RVe = revCues(s.id); if (!RVe) Sfx.reloadEnd(cfg.family); else if (!RVe.roundIn) Sfx.reloadShell(); } } // the P-9: no end sound (its close cue plays on the flick; each round has its own)
+    if (ev === 'reloaded' && s.twinKeep) { s.cfg = s.twinKeep; s.twinKeep = null; } // the flip is done: the gun's own reload time again
     else if (ev === 'shell') { var RVs = revCues(s.id); if (!(RVs && RVs.roundIn)) Sfx.reloadShell(); } // the P-9: its recorded round plays on the animation's roundIn
     meleeCd = Math.max(0, meleeCd - dt);
     switchT = Math.max(0, switchT - dt * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.swapMul || 1)); // 2026-11-29: Dexterity, swap and draw faster (R1979)
@@ -1829,9 +1838,12 @@ var Weapons = (function () {
     var autoR = !!ctx.autoReload && a.fire && !a.reload && w.mag <= 0 && w.reloading <= 0 && !holstered && !s.ghost && !s.thrown;
     if (autoR) a = Object.assign({}, a, { reload: true });
     if (a.reload && switchT <= 0 && mode !== 'melee' && offT < 0) { // not while the left hand holds the off-hand Shiv
+      // 2026-11-29: the Twin Clip: every second reload is the quick flip (s.cfg is the flip's cfg until it ends, so the animation and cues keep step)
+      if (!s.hydra && s.twinFast && !s.twinKeep && !(w.reloading > 0) && s.mods && s.mods.twinReload < 1) { var tc = AttachRules.twinCfg(s.cfg, s.mods); if (tc !== s.cfg) { s.twinKeep = s.cfg; s.cfg = cfg = tc; } }
       var r = s.hydra ? hydraReload(s, ctx) : CombatRules.startReload(w, cfg);
+      if (s.twinKeep && r !== 'reload' && !(w.reloading > 0)) { s.cfg = cfg = s.twinKeep; s.twinKeep = null; }
       if (s.hydra) { cfg = s.cfg; w = s.state; mode = cfg.fireMode; }
-      if (r === 'reload') { var RC0 = recReload(s); if (RC0) { w.recCue = 0; while (w.recCue < RC0.cues.length && RC0.cues[w.recCue].at <= 0) Sfx.reloadCue(RC0.cues[w.recCue++]); } else if (!revCues(s.id)) Sfx.reloadStart(cfg.family); burstLeft = 0; if (charge >= 0) Sfx.chargeStop(); charge = -1; } else if (r === 'noAmmo' && !autoR) Sfx.deny();
+      if (r === 'reload') { var RC0 = recReload(s); if (RC0) { w.recCue = 0; w.recEmpty = w.mag <= 0; var rc0 = (w.recEmpty && RC0.empty) || RC0.cues; while (w.recCue < rc0.length && rc0[w.recCue].at <= 0) Sfx.reloadCue(rc0[w.recCue++]); } else if (!revCues(s.id)) Sfx.reloadStart(cfg.family); burstLeft = 0; if (charge >= 0) Sfx.chargeStop(); charge = -1; } else if (r === 'noAmmo' && !autoR) Sfx.deny();
     }
     ammoCheckStep(dt, a, ctx, s, w, cfg);
 
@@ -2023,7 +2035,7 @@ var Weapons = (function () {
     var vu = view.userData, base = vu.basePos || (vu.basePos = view.position.clone()); // offsets go on top of base, so they never build up
     base.lerp(target, Math.min(1, dt * aimBlend()));
     view.position.copy(base);
-    if (vu.model) animateModel(view, w, cfg, dt);
+    if (vu.model) animateModel(view, w, cfg, dt, s.id);
     cutT -= dt;
     vu.streaming = (flameT > 0 && (mode === 'stream' || mode === 'cone')) || cutT > 0; // Torch / Furnace firing this frame, or the Torch cutting a lock (2026-11-16)
     vu.chargeFrac = charge >= 0 && cfg.chargeTime ? Math.min(1, charge / cfg.chargeTime) : 0; // Coil charging
@@ -2274,7 +2286,9 @@ var Weapons = (function () {
     setAttach: function (i, attach) { var s = slots[i]; if (!s) return false; s.attach = attachCopy(attach); refit(s); if (i === cur) applyAttach(s); return true; },
     // 2026-11-21: what the gun in hand gets from its attachments: walking speed while aiming (share of your walk), zoom (x), outline on, laser on
     aimWalk: function () { var s = slots[cur]; return s && s.cfg.family !== 'melee' ? AttachRules.aimWalk(CONFIG.aim, s.mods) : 1; },
-    zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.zoom - 1) * (1 - cantE()) : 1; }, // canted: the Longsight is off the eye
+    zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' && !sightDead(s) ? 1 + (s.mods.zoom - 1) * (1 - cantE()) : 1; }, // 2026-11-29: a battery scope with none (the Lowlight Scope): no zoom
+    lowlight: function () { var s = slots[cur]; return s && !holstered && s.mods && s.mods.lowlight && !sightDead(s) ? 1 : 0; }, // 2026-11-29: the Lowlight Scope lifts the dark in its window (0 or 1)
+    twinFast: function () { var s = slots[cur]; return !!(s && s.twinFast); }, // test hook: the Twin Clip's next reload is the quick flip // canted: the Longsight is off the eye
     canted: function () { return { on: cantOn, k: +cantE().toFixed(3) }; }, // 2026-11-28: the canted hold (test hook; k 0..1 how far rolled in)
     cantSet: function (on) { cantOn = !!on; }, // test hook: sets the toggle (as a middle click while aiming)
     aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' && !sightDead(s) ? 1 + (s.mods.aimZoom - 1) * (1 - cantE()) : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view

@@ -410,8 +410,11 @@ var NewWeaponsC = (function () {
   }
 
   // ======================================================== Rifle C (reference 6)
-  function rifle() {
-    var b = K.builder(), BY = 0.035, Bk = 'black', Br = 'rifleBrown', i;
+  // p (2026-11-29, Ironwood XR, models/ironwood-slate-d.js): a palette { body, guard (handguard), guardKind, forend, forendKind, stock, stockKind, accent };
+  // left out, look C's colours
+  function rifle(p) {
+    p = p || {};
+    var b = K.builder(), BY = 0.035, Bk = p.body || 'black', Br = p.forend || 'rifleBrown', Fk = p.forendKind || 'bakelite', St = p.stock || Br, Sk = p.stockKind || 'bakelite', Hg = p.guard || Bk, Gk = p.guardKind || 'steel', Or = p.accent || 'flareOrange', i;
     lower(b, { guard: ['steel', Bk] });
     b.pivot('slide', 'root', [0, BY, 0.005]); // the bolt, on the bore axis: turns up about it and slides back (CONFIG.weapons.rifle.bolt)
     b.pivot('shell', 'root', [0, 0.05, -0.04]);
@@ -419,29 +422,29 @@ var NewWeaponsC = (function () {
     b.pivot('stock', 'root', [0, 0, 0]);
     // Wrist (stays when a Stock attachment replaces the butt) and the stock: brown bakelite, black butt plate
     // a semi-pistol wrist (no separate pistol grip, as in the reference): the hand closes round its slanted front
-    b.add('root', 'bakelite', Br, K.profile([[0.04, 0.0], [-0.01, 0.0], [-0.008, -0.014], [0.016, -0.072], [0.095, -0.07], [0.095, 0.03], [0.03, 0.03], [0.03, 0.0]], 0.032, 0.003));
-    b.add('stock', 'bakelite', Br, K.profile([[0.09, 0.03], [0.17, 0.034], [0.24, 0.045], [0.41, 0.045], [0.41, -0.095], [0.385, -0.095], [0.37, -0.08], [0.09, -0.068]], 0.034, 0.004));
+    b.add('root', Sk, St, K.profile([[0.04, 0.0], [-0.01, 0.0], [-0.008, -0.014], [0.016, -0.072], [0.095, -0.07], [0.095, 0.03], [0.03, 0.03], [0.03, 0.0]], 0.032, 0.003));
+    b.add('stock', Sk, St, K.profile([[0.09, 0.03], [0.17, 0.034], [0.24, 0.045], [0.41, 0.045], [0.41, -0.095], [0.385, -0.095], [0.37, -0.08], [0.09, -0.068]], 0.034, 0.004));
     b.add('stock', 'polymer', 'polymer', K.box(0.037, 0.142, 0.012, 0.003), [0, -0.025, 0.415]);
     b.add('stock', 'steel', 'steel', new THREE.TorusGeometry(0.008, 0.0016, 4, 8).toNonIndexed(), [0, -0.075, 0.33], [0, PI / 2, 0]); // sling loop
     // Receiver: black steel, the top loading port, a lower block in front of the guard
     b.add('root', 'steel', Bk, K.box(0.034, 0.046, 0.2, 0.003), [0, 0.035, -0.06]);
     b.add('root', 'polymer', 'polymer', K.box(0.014, 0.0015, 0.05), [0, 0.0585, -0.04], null, { noWear: true });
     b.add('root', 'steel', Bk, K.box(0.032, 0.03, 0.09, 0.003), [0, 0.0, -0.115]);
-    b.add('root', 'paint', 'flareOrange', K.box(0.004, 0.008, 0.012, 0.001), [0.0185, 0.03, -0.12]);           // safety
+    b.add('root', 'paint', Or, K.box(0.004, 0.008, 0.012, 0.001), [0.0185, 0.03, -0.12]);           // safety
     b.add('root', 'polymer', 'polymer', K.box(0.0012, 0.004, 0.05), [0.0175, 0.04, -0.1], null, { noWear: true });
     // Bolt (shows behind the receiver when pulled back), its handle out to the right with an orange knob
     b.add('slide', 'steel', 'steel', K.cyl(0.0105, 0.13, 10), [0, 0, -0.03]);
     b.add('slide', 'steel', 'steel', K.cyl(0.012, 0.012, 10), [0, 0, 0.035]);
     b.add('slide', 'steel', 'steel', K.box(0.03, 0.006, 0.006, 0.001), [0.03, 0.005, 0], [0, 0, -0.35]);
-    b.add('slide', 'paint', 'flareOrange', K.cyl(0.0065, 0.012, 8), [0.045, -0.001, 0]);
+    b.add('slide', 'paint', Or, K.cyl(0.0065, 0.012, 8), [0.045, -0.001, 0]);
     // Forend (brown) under a black handguard with long vents, an orange lever
-    b.add('root', 'bakelite', Br, K.profile([[-0.16, 0.024], [-0.16, -0.026], [-0.2, -0.02], [-0.56, -0.01], [-0.58, 0.0], [-0.58, 0.024]], 0.034, 0.004));
-    b.add('root', 'steel', Bk, K.box(0.036, 0.032, 0.36, 0.003), [0, 0.038, -0.34]);
+    b.add('root', Fk, Br, K.profile([[-0.16, 0.024], [-0.16, -0.026], [-0.2, -0.02], [-0.56, -0.01], [-0.58, 0.0], [-0.58, 0.024]], 0.034, 0.004));
+    b.add('root', Gk, Hg, K.box(0.036, 0.032, 0.36, 0.003), [0, 0.038, -0.34]);
     [1, -1].forEach(function (s) {
       b.add('root', 'polymer', 'polymer', K.box(0.0012, 0.006, 0.12), [s * 0.0172, 0.042, -0.36], null, { noWear: true });
       for (var k = 0; k < 3; k++) b.add('root', 'polymer', 'polymer', K.cyl(0.0022, 0.0012, 6), [s * 0.0172, 0.035, -0.2 - k * 0.012], SIDE, { noWear: true });
     });
-    b.add('root', 'paint', 'flareOrange', K.box(0.004, 0.01, 0.02, 0.001), [0.0185, 0.03, -0.215]);
+    b.add('root', 'paint', Or, K.box(0.004, 0.01, 0.02, 0.001), [0.0185, 0.03, -0.215]);
     b.add('root', 'ember', 'rifleGlow', K.box(0.0012, 0.0015, 0.2), [-0.0175, 0.032, -0.36], null, { noWear: true }); // a thin glowing line, left side (reference)
     // Top rail from the receiver over the handguard (the loading port stays open behind it)
     b.add('root', 'steel', Bk, K.box(0.018, 0.006, 0.24, 0.001), [0, 0.057, -0.2]);
@@ -489,5 +492,5 @@ var NewWeaponsC = (function () {
   addOption(RifleModel, { name: 'C. Field rifle', note: 'From Laurent\'s reference 6: a black receiver and vented handguard with a long top rail over a brown bakelite stock and forend (no wood), orange safety, lever and bolt knob, a gas tube under the barrel, a slotted brake.' },
     rifle, function () { return longGrip(0.01, 0.019, -0.33, [-0.42, -0.3, 0.05]); });
 
-  return { WELD: WELD, PS: PS, vGrip: vGrip };
+  return { WELD: WELD, PS: PS, vGrip: vGrip, rifle: rifle };
 })();

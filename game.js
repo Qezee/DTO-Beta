@@ -1700,6 +1700,10 @@
     if (t.roach) { if (Roaches.hit(t.roach, dmg, 'body', 'blast', src)) { kill('roach'); run.roachKills = (run.roachKills || 0) + 1; } return; } // R3
     if (t.centi) { Centipedes.hit(t.centi, dmg, 'body', 'blast', src); return; } // C3: armour and the burrow-away inside
     if (t.egg || t.hatch) { if (EggClusters.hit(t, dmg, 'body', src && (src.family === 'fuel' || src.burns) ? 'burn' : 'blast', src)) kill(t.hatch ? 'hatchling' : 'egg'); return; } // E3: a blast bursts a cluster (Flame burns it), kills tiny Centipedes
+    if (src && src.by) { // 2026-11-29 (P1): a Pirate's grenade: the thrower is the attacker, the kill is not yours
+      if (t.pirate) { Pirates.hit(t.pirate, dmg, 'body', 'blast', src, src.by); plateFeedback(t.pirate, src.at || src.by, CONFIG.gunFeel.impact.soundRange); return; }
+      if (t.pod && t.pod.hp > 0) { if (src.family === 'fuel') Astropods.ignite(t.pod); Astropods.damage(t.pod, CombatRules.armoured(dmg, CombatRules.penetration(src, CONFIG.penetration), Astropods.armour(t.pod, 'body'), CONFIG.penetration.belowFactor), src.by); return; }
+    }
     if (t.pirate) { var pk = Pirates.hit(t.pirate, dmg, 'body', 'blast', src, player); mercHit(t.pirate, 'blast' + Math.round(run.time * 20), pk); if (pk) { run.pirateKills = (run.pirateKills || 0) + 1; pirateKill(t.pirate, src); }
       plateFeedback(t.pirate, src.at || player, CONFIG.gunFeel.impact.soundRange); return; } // 2026-11-18: its plate took some: clank, sparks
     var pod = t.pod; if (!pod || pod.hp <= 0) return;
@@ -1711,7 +1715,7 @@
   function grenadeHurtPlayer(dmg, src, from) {
     if (god || state !== 'playing') return;
     var d = CombatRules.armoured(dmg, CombatRules.penetration(src, CONFIG.penetration), armourLevel(), CONFIG.penetration.belowFactor);
-    blame(src && src.mangler ? 'mangler' : src && src.family === 'fuel' ? 'fire' : src && src.grenade ? 'grenade' : 'blast');
+    blame(src && src.by ? 'pirate:' + (src.by.type === 'raider' && src.by.leader ? 'raiderLeader' : src.by.type) : src && src.mangler ? 'mangler' : src && src.family === 'fuel' ? 'fire' : src && src.grenade ? 'grenade' : 'blast'); // 2026-11-29 (P1): a Pirate's grenade
     var gh0 = player.hp; if (src && src.mangler) bleedHit(gh0, d, src, 'manglerBlast', src, 'blast'); else bleedNext = null; // 2026-11-28 Bleeds: the Mangler's blast; your own grenades and fire never
     if (HealthRules.damage(player, d, false) > 0) { run.damageTaken += d; var fuel = !!(src && src.family === 'fuel'); if (fuel) fireFlash = Math.min(1, fireFlash + 0.6 + CONFIG.player.biteHit.flash); else hurtFlash = Math.min(1, hurtFlash + 0.6); biteHit(from, fuel); } // 2026-11-22: a Flame Grenade tints orange
     bleedRoll(gh0);
@@ -2247,7 +2251,7 @@
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * Weapons.aimBlend()); camera.updateProjectionMatrix(); }
     var wv = Weapons.view(), wu = wv && wv.userData, af = wu ? (wu.sightFrac != null ? wu.sightFrac : wu.aimFrac || 0) : 0, // sightFrac: less while canted (2026-11-28)
         scopeShow = aimOn && Weapons.zoom() > 1 && (state === 'playing' || state === 'walk');
-    Look.setScope(scopeShow ? Math.max(0, Math.min(1, (af - CONFIG.attachments.redDot.showFrom) / (1 - CONFIG.attachments.redDot.showFrom))) : 0, Weapons.zoom());
+    Look.setScope(scopeShow ? Math.max(0, Math.min(1, (af - CONFIG.attachments.redDot.showFrom) / (1 - CONFIG.attachments.redDot.showFrom))) : 0, Weapons.zoom(), Weapons.lowlight && Weapons.lowlight()); // + the Lowlight Scope (2026-11-29)
     Look.setWeaponFov(CONFIG.attachments.zoom.weaponKeepsFov && Math.abs(gunFov - camera.fov) > 0.05 ? gunFov : null);
     Look.setOutline(Weapons.outlineOn() && (state === 'playing' || state === 'walk'));
   }

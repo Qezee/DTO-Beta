@@ -307,11 +307,48 @@ var Look = (function () {
     renderer.autoClear = auto; renderer.shadowMap.autoUpdate = shadows;
   }
   var wFov = null, outlineOn = false, outlineMat = null, outlineSize = null, scopeK = 0, scopeZoom = 1;
-  function setScope(k, zoom) { scopeK = k; scopeZoom = zoom; }
+  var scopeLow = 0;
+  function setScope(k, zoom, low) { scopeK = k; scopeZoom = zoom; scopeLow = low || 0; } // low: the Lowlight Scope's lift 0..1 (2026-11-29)
   // 2026-11-21 (Laurent: a Longsight shows a big zoomed scope view, the rest of the screen stays as it is): the world is drawn again with a narrower
   // field of view into a square target, which is shown in a circle (CONFIG.attachments.scopeView.diameter of the screen height) with a black ring and a red
   // reticle over it; since 2026-11-21 (Laurent) the rest of the screen is black. All of it fades in as you aim. Only while a Longsight is aimed.
-  function scopePass() { if (scopeK >= 0.02 && scopeZoom > 1) ScopeView.draw(renderer, scene, camera, scopeK, scopeZoom); }
+  // 2026-11-29 (the Lowlight Scope): while its window is drawn the base light is raised (CONFIG.attachments.lowlight ambient / hemi, as Night Vision does
+  // for the whole frame) and the picture lifted; the lights go back at once, so only the window sees it
+  function scopePass() {
+    if (!(scopeK >= 0.02 && scopeZoom > 1)) return;
+    var LL = scopeLow > 0 && CONFIG.attachments.lowlight, a0 = amb ? amb.intensity : 0, h0 = hemi ? hemi.intensity : 0;
+    if (LL) { if (amb) amb.intensity = Math.max(a0, LL.ambient * scopeLow); if (hemi) hemi.intensity = Math.max(h0, LL.hemi * scopeLow); }
+    ScopeView.draw(renderer, scene, camera, scopeK, scopeZoom, LL ? { amt: scopeLow, gain: LL.gain, gamma: LL.gamma, tint: LL.tint, grain: LL.grain, vignette: LL.vignette,
+      reticle: LL.reticle, eyecup: LL.eyecup, edge: LL.edge, hot: LL.hotRange > 0 ? hotPass : null } : null);
+    if (LL) { if (amb) amb.intensity = a0; if (hemi) hemi.intensity = h0; }
+  }
+  // 2026-11-29 (Laurent's night-scope reference): enemies glow white in the Lowlight Scope's window, as a hot body does in his picture. Drawn into the
+  // window's target after the world, with the hostile models' meshes on the outline layer and a white matcap (light in the middle, greyer at the
+  // edges), so they keep their shape; the world's depth is kept, so walls hide them. Only within CONFIG.attachments.lowlight.hotRange m.
+  var hotMat = null;
+  function tagHostiles(range, layer) {
+    var r2 = range * range, any = false, cp = camera.position;
+    for (var i = 0; i < scene.children.length; i++) {
+      var c = scene.children[i]; if (!c.userData.hostile || !c.visible) continue;
+      var dx = c.position.x - cp.x, dz = c.position.z - cp.z; if (dx * dx + dz * dz > r2) continue;
+      c.traverse(function (m) { if (m.isMesh && !m.userData.olTag) { m.layers.enable(layer); m.userData.olTag = true; } });
+      any = true;
+    }
+    return any;
+  }
+  function hotPass(cam) {
+    var LL = CONFIG.attachments.lowlight, layer = CONFIG.attachments.outline.layer;
+    if (!tagHostiles(LL.hotRange, layer)) return;
+    if (!hotMat) {
+      var cv = document.createElement('canvas'); cv.width = cv.height = 64; var c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.6, '#e6e6e6'); g.addColorStop(1, '#8a8a8a'); c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+      hotMat = new THREE.MeshMatcapMaterial({ matcap: new THREE.CanvasTexture(cv), fog: false });
+    }
+    var shadows = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+    cam.layers.set(layer); scene.overrideMaterial = hotMat;
+    renderer.render(scene, cam);
+    scene.overrideMaterial = null; cam.layers.set(0); renderer.shadowMap.autoUpdate = shadows;
+  }
   function setWeaponFov(f) { wFov = f; }
   function setOutline(on) { outlineOn = !!on; }
   // 2026-11-21 (Laurent): the Apex Sight outlines enemies in orange while you aim through it. Every model that sets userData.hostile (Astropods, Pirates,
@@ -331,14 +368,7 @@ var Look = (function () {
       };
     }
     renderer.getDrawingBufferSize(outlineSize);
-    var r2 = O.range * O.range, any = false, cp = camera.position;
-    for (var i = 0; i < scene.children.length; i++) {
-      var c = scene.children[i]; if (!c.userData.hostile || !c.visible) continue;
-      var dx = c.position.x - cp.x, dz = c.position.z - cp.z; if (dx * dx + dz * dz > r2) continue;
-      c.traverse(function (m) { if (m.isMesh && !m.userData.olTag) { m.layers.enable(O.layer); m.userData.olTag = true; } });
-      any = true;
-    }
-    if (!any) return;
+    if (!tagHostiles(O.range, O.layer)) return; // (2026-11-29: the tagging moved to tagHostiles, shared with the Lowlight Scope)
     var auto = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
     renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
     camera.layers.set(O.layer); scene.overrideMaterial = outlineMat;

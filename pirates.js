@@ -62,6 +62,7 @@ var Pirates = (function () {
     clearAll();
     spawnSt = PirateSpawn.create(P());
     stats = { spawned: 0, kills: 0, deaths: 0 }; lastSpawn = ''; flashes = []; squads = {}; voiceG = {}; nearG = {}; radioG = {}; radioQ = [];
+    pressReset();
   }
   function clearAlive() { list.forEach(removeModel); list = []; }
   function clearAll() {
@@ -170,6 +171,10 @@ var Pirates = (function () {
         if (fresh && PB && spawnSt.spawned > 0 && spawnSt.next - ctx.t > PB.inMax && !anyNear(PB.ifNoneWithin, rd)) { spawnSt.next = inT; spawnSt.near = PB.near || 0; lastSpawn = 'Peak: next batch brought in'; }
       }
     }
+    // 2026-11-29 (P11): the threat level speeds the time to the next batch (after the first) and raises the smart types' odds
+    var THc = PRc() && PRc().threat, lvl = press ? press.threat.level : 0;
+    if (THc && THc.on && lvl > 0 && spawnSt.spawned > 0) spawnSt.next -= lvl * THc.paceBoost * dt;
+    C = threatWeights(C);
     if (!spawnSt.startDone) { spawnSt.startDone = true; if (C.startCount > 0) startSpawn(C, ctx); } // 2026-11-28: the raid-start batch
     var units = PirateSpawn.units(C, list);
     if (!PirateSpawn.due(spawnSt, C, { t: ctx.t, units: units })) return;
@@ -781,10 +786,14 @@ var Pirates = (function () {
     if (p.lookAmt > 0.01 && p.coverLook === 'over' && p.lookLean) { // 2026-11-20: leaned to one side over low cover (+ = its left: (cos yaw, -sin yaw))
       var dl = ((P().tactics.coverMoves || {}).overLeanHead || 0.13) * p.lookAmt * p.lookLean; return { x: Math.cos(p.yaw) * dl, z: -Math.sin(p.yaw) * dl };
     }
-    if (!(p.lookAmt > 0.01) || p.coverLook !== 'side' || !L) return null;
+    if (entryLook(p)) L = p.ov.e.lookAt; // 2026-11-29 (smart): leaned into a doorway before going in
+    else if (!(p.lookAmt > 0.01) || p.coverLook !== 'side' || !L) return null;
+    if (!(p.lookAmt > 0.01)) return null;
     var d = ((P().tactics.coverMoves || {}).lean || 0.3) * p.lookAmt; return { x: L.dx * d, z: L.dz * d };
   }
-  function lookingNow(p) { return p.tactic === 'cover' && p.sub === 'look' && !!p.lookIn && p.mode === 'alerted'; }
+  // 2026-11-29 (smart, CONFIG.pirates.smart.entry): leaning into a doorway from beside it (PirateBrain's entry overlay, p.ov)
+  function entryLook(p) { return !!(p.ov && p.ov.kind === 'entry' && p.ov.ph === 'look' && p.ov.in); }
+  function lookingNow(p) { return (p.tactic === 'cover' && p.sub === 'look' && !!p.lookIn && p.mode === 'alerted') || entryLook(p); }
   // 2026-11-19 (Laurent: "pirates should know to hide behind cover"): crouched low behind its cover (the brain's coverCrouch, only while fighting from cover)
   function coverLow(p) { return !!p.coverCrouch && p.tactic === 'cover' && p.mode === 'alerted'; } // 2026-11-18: + its feet (down in a sunk room's water, up a shaft)
   // Geometry of seeing: range, the cone (or very close), and a clear line from its eye
@@ -868,6 +877,7 @@ var Pirates = (function () {
   // 2026-11-17 (R561 to R569): how a Mercenary treats you now: 'help' | 'neutral' | 'hostile' (null: not a Mercenary)
   function trustNow() { var c = env.ctx; return c && c.trust ? c.trust() : CONFIG.trust.start; }
   function isMerc(p) { return PirateBrain.isMerc(P(), p.type); } // 2026-11-22: the Mercenary faction (Mercenary, Ex-Marine)
+  function smartType(p) { return PirateBrain.isSmart(P(), p.type) && !p.erratic; } // 2026-11-29 (R1984 to R1987): Hunter, Raider, Ex-Marine, Rogue
   function rawMood(p) { return isMerc(p) ? PirateBrain.mercMood(CONFIG.trust, trustNow(), p.grudge) : null; }
   // 2026-11-28 (Laurent): a trust-hostile Mercenary sparing you in low ready (lowReadyStep below) counts as neutral
   function moodOf(p) { var m = rawMood(p); return m === 'hostile' && p.lrSpared ? 'neutral' : m; }
@@ -877,6 +887,7 @@ var Pirates = (function () {
   function lowReadyStep(p, dt, ctx, pc) {
     var LG = CONFIG.trust.lowReady, was = !!p.lrSpared;
     var eligible = !!LG && isMerc(p) && rawMood(p) === 'hostile' && p.erratic !== 'rampage' && !(ctx.mercAttacked && ctx.mercAttacked());
+    p.lrElig = eligible; // 2026-11-29 (R1986): the standoff applies, so the smart shout split does not
     if (!eligible && !p.lrSt) { p.lrSpared = p.lrHold = false; return; }
     p.lrSt = p.lrSt || {};
     var r = PirateBrain.lowReadyStep(p.lrSt, dt, LG, { eligible: eligible, low: !!(ctx.playerLow && ctx.playerLow()),
@@ -948,16 +959,23 @@ var Pirates = (function () {
       // 2026-11-14: one decision for the whole group, kept while any of it fights (and groupMemory s after): all rush, or all retreat to one room
       V.groupTactic = function (rand) {
         var TC = P().tactics, sq = squads[p.squad];
-        if (!sq || env.t - sq.seen > TC.groupMemory) sq = squads[p.squad] = { tactic: rand() < TC.groupRushChance ? 'rush' : 'retreat', room: null, claimed: {}, seen: env.t };
+        var SMg = P().smart, smartSq = SMg && SMg.squadSmart && smartType(p); // 2026-11-29 (R1987): a smart squad never rushes
+        if (!sq || env.t - sq.seen > TC.groupMemory) sq = squads[p.squad] = { tactic: smartSq ? 'smart' : rand() < TC.groupRushChance ? 'rush' : 'retreat', room: null, claimed: {}, seen: env.t };
         sq.seen = env.t; return sq.tactic;
       };
       var mates = list.filter(function (q) { return q.squad === p.squad && q !== p; });
       V.leader = p.leader ? null : (mates.filter(function (q) { return q.leader; })[0] || null);
       mates.forEach(function (q) {
         if (V.squadAlert || q.mode !== 'alerted' || !q.target || (q.target === 'player' && p.truceT > 0)) return;
-        var a = actorByKey(q.target); if (a && (a === pl || a.hp > 0)) V.squadAlert = { key: q.target, x: a.x, z: a.z };
+        // 2026-11-29: what the squadmate knows: where you are while it sees you (fresh), else where it last saw you (was: your live
+        // position every frame, so a squad never lost you, even out of sight of all of it)
+        var a = actorByKey(q.target); if (!a || !(a === pl || a.hp > 0)) return;
+        var kn = q.sSeen ? { x: a.x, z: a.z } : q.lastSeen; if (kn) V.squadAlert = { key: q.target, x: kn.x, z: kn.z, fresh: !!q.sSeen };
       });
     }
+    // 2026-11-29 (P2, P3): the squad's orders for this member (squadRoles)
+    var sqo = p.squad ? squads[p.squad] : null;
+    if (sqo) { V.pincer = sqo.pincerAssign === p.id; V.suppress = sqo.supId === p.id && env.t < sqo.supUntil; }
     return V;
   }
 
@@ -1107,6 +1125,40 @@ var Pirates = (function () {
   }
   chooseRoom = timed('chooseRoom', chooseRoom);
   gridWay = timed('gridWay', gridWay); pathFrom = timed('pathFrom', pathFrom); steer = timed('steer', steer); avoidGoal = timed('avoidGoal', avoidGoal);
+  // ---- 2026-11-29 smart Pirates: doorways and corners (CONFIG.pirates.smart.doors) ----
+  // The frame of door (or opening) d seen from space `id`: half its width, the wall's direction (wx, wz) and the way into `id`
+  // (nx, nz); at(inset, lat) -> the floor point inset m into `id` from the door's line and lat m along the wall from its middle
+  function doorFrame(d, id) {
+    var q = NavRules.doorSidePoint(LEVEL, d, id, 1); if (!q) return null;
+    var nx = q.x - d.x, nz = q.z - d.z, nl = Math.sqrt(nx * nx + nz * nz) || 1; nx /= nl; nz /= nl;
+    var wx = -nz, wz = nx, half = (d.w || CONFIG.doors.width) / 2;
+    return { half: half, wx: wx, wz: wz, nx: nx, nz: nz, at: function (inset, lat) { return { x: d.x + nx * inset + wx * lat, z: d.z + nz * inset + wz * lat }; } };
+  }
+  // (floor hazards are only loud floors, water, glass, grating: a doorway spot may be on one; never over a shaft's hole)
+  function spotOk(pt, spaceId, r) { var sp = spaceAt(pt.x, pt.z); return !!sp && sp.id === spaceId && !blockedPoint(pt.x, pt.z, r) && !(LEVEL.shafts && ShaftRules.inHole(LEVEL.shafts, pt.x, pt.z, 0.5)); }
+  // Cover spots beside the doors and openings of space sp (each side of each opening: in sp, or in the space beyond it), hidden from
+  // the threat T0 standing (eyes thrY), with a peek point in the opening that sees it. Same shape as V.pick.cover's: { stand, peek, look, key, prop, over: false, wall: true }
+  function wallSpots(sp, T0, thrY, range) {
+    var SMd = P().smart.doors, out = [], eye = P().eyeHeight, ad = P().move.arriveDist; // goals one arrival distance past the spot (it stops that far short)
+    (LEVEL.doors || []).forEach(function (d) {
+      if (d.kind || (d.a !== sp.id && d.b !== sp.id) || !d.a || !d.b) return;
+      var dd = env.door[d.id]; if (dd && !DoorRules.isPassable(dd.state, CONFIG.doors)) return; // a shut door is a wall: nothing to peek through
+      [d.a, d.b].forEach(function (side) {
+        var G = doorFrame(d, side); if (!G) return;
+        [1, -1].forEach(function (s) {
+          var sn = G.at(SMd.inset, s * (G.half + SMd.side)), st = G.at(SMd.inset, s * (G.half + SMd.side + ad)), pn = G.at(SMd.inset, s * (G.half - SMd.peekIn)), pk = G.at(SMd.inset, s * (G.half - SMd.peekIn - ad)), lk = G.at(SMd.inset, s * (G.half + SMd.lookSide - ad));
+          if (!spotOk(st, side, 0.4) || !spotOk(sn, side, 0.4) || !spotOk(pk, side, 0.35) || !spotOk(pn, side, 0.35)) return;
+          var fy = floorUnder(sn.x, sn.z); // sn: where it stops, back from a peek; it must be out of sight there
+          if (sightClear(T0.x, thrY, T0.z, sn.x, eye + fy, sn.z) || sightClear(T0.x, thrY, T0.z, sn.x, 1.0 + fy, sn.z)) return; // seen there: no cover
+          if (!clearFn(T0.x, T0.z, pn.x, pn.z) || dist2(pn.x, pn.z, T0.x, T0.z) > range) return; // it must see the threat from where the peek stops
+          var look = spotOk(lk, side, 0.35) ? { x: lk.x, z: lk.z, dx: -s * G.wx, dz: -s * G.wz } : null;
+          out.push({ stand: st, peek: pk, look: look, key: 'door:' + d.id + ':' + side + ':' + s, prop: 'door:' + d.id + ':' + side + ':' + s, over: false, wall: true, top: null });
+        });
+      });
+    });
+    return out;
+  }
+
   var pick = {
     // 2026-11-26 (Laurent): a guard's next patrol stop (CONFIG.pirates.guards.patrol). Its loop is made the first time: stops among the
     // rooms (pieces of one room count once) it can walk to within maxDist m, on its own floor, never an elevator car or an airlock
@@ -1266,7 +1318,47 @@ var Pirates = (function () {
           });
         });
       });
+      // 2026-11-29 (Laurent: "taking fights while peeking from doorways, corners, or cover"): a smart type also weighs the spots beside
+      // the doors and openings of its room (or of the retreat room): against the wall, out of the threat's sight standing; it fires
+      // stepped into the opening (peek) and looks by leaning out from its edge (look)
+      var SMd = P().smart && P().smart.doors;
+      if (SMd && SMd.on && smartType(p)) wallSpots(sp, T0, thrY, p.fireRange).forEach(function (c) {
+        if (sq && sq.claimed[c.prop] && sq.claimed[c.prop] !== p.id) return;
+        if (dist2(c.stand.x, c.stand.z, T0.x, T0.z) < tc.coverMinDist) return;
+        var pd = pathFrom(p, c.stand.x, c.stand.z); if (pd > (room ? tc.retreatMaxPath + 15 : tc.coverSearchPath)) return;
+        var sc = pd - (SMd.bonus || 0) + Math.random() * 1.5;
+        if (sc < bs) { bs = sc; best = c; }
+      });
       if (best && sq) sq.claimed[best.prop] = p.id;
+      return best;
+    },
+    // 2026-11-29 (smart): the next door on its way, for a look into the room before it goes in (PirateBrain smartPost, CONFIG.pirates.smart.entry).
+    // { id, stand, lookAt: { x, z, dx, dz }, face } or null: no door within entry.reach, a seam, a shaft or a lift, a shut door (it opens
+    // it first; the next check finds it open), one it looked through within entry.memory s, or no free spot beside it
+    entry: function (p) {
+      var E = P().smart.entry, g = p.goal; if (!g || !p.space) return null;
+      var ts = spaceAt(g.x, g.z); if (!ts || ts.id === p.space) return null;
+      navCrow = hasCrowbar(p); navKey = p.doorKey || null;
+      var route = NavRules.route(LEVEL, p.space, ts.id, routable, LINKS);
+      navCrow = false; navKey = null;
+      if (!route || !route.length) return null;
+      var d = route[0]; if (d.kind || d.seam) return null;
+      var dd = env.door[d.id]; if (dd && !DoorRules.isPassable(dd.state, CONFIG.doors)) return null;
+      if (p.entryDone && p.entryDone[d.id] != null && p.t - p.entryDone[d.id] < E.memory) return null;
+      if (dist2(p.x, p.z, d.x, d.z) > E.reach) return null;
+      var other = d.a === p.space ? d.b : d.a, G = doorFrame(d, p.space); if (!G) return null;
+      var SMd = P().smart.doors, best = null, bd = Infinity;
+      [1, -1].forEach(function (s) {
+        var st = G.at(SMd.inset, s * (G.half + SMd.side)), lk = G.at(SMd.inset, s * (G.half + SMd.lookSide - P().move.arriveDist)); // it stops one arrival distance short
+        if (!spotOk(st, p.space, 0.4) || !spotOk(lk, p.space, 0.35)) return;
+        var dd2 = dist2(p.x, p.z, st.x, st.z); if (dd2 < bd) { bd = dd2; best = { stand: st, lookAt: { x: lk.x, z: lk.z, dx: -s * G.wx, dz: -s * G.wz } }; }
+      });
+      if (!best) { // no wall beside the door (a strip as wide as the door): a crouched pause just short of the threshold, looking in
+        var st0 = G.at(1.4, 0), lk0 = G.at(0.75 - P().move.arriveDist * 0.5, 0);
+        if (!spotOk(st0, p.space, 0.4) || !spotOk(lk0, p.space, 0.35)) return null;
+        best = { stand: st0, lookAt: { x: lk0.x, z: lk0.z, dx: 0, dz: 0 } };
+      }
+      var f = G.at(-3, 0); best.id = d.id; best.face = { x: f.x, z: f.z }; best.into = other;
       return best;
     },
     // A spot for a Torch to wait: a corner or the side of a door, out of the threat's sight, not too far from it, near the way it will come.
@@ -1343,6 +1435,24 @@ var Pirates = (function () {
       }
       return best;
     },
+    // 2026-11-29 (P3, CONFIG.pirates.pressure.pincer): a spot round your side for a squad member: pincer.dist m from where you were,
+    // at least pincer.angle degrees off the line from the rest of its squad to you, with a clear line to you, reachable within
+    // pincer.maxPath m; the shortest walk wins. null: none (it stays in cover)
+    pincer: function (p, at) {
+      var PI = PRc() && PRc().pincer; if (!PI || !at) return null;
+      var mates = list.filter(function (q) { return q !== p && q.squad === p.squad && q.hp > 0; }); if (!mates.length) return null;
+      var mx = 0, mz = 0; mates.forEach(function (q) { mx += q.x; mz += q.z; }); var from = { x: mx / mates.length, z: mz / mates.length };
+      var base = Math.atan2(from.z - at.z, from.x - at.x), best = null, bs = Infinity;
+      for (var k = 0; k < (PI.tries || 28); k++) {
+        var off = (PI.angle + Math.random() * (180 - PI.angle)) * Math.PI / 180 * (Math.random() < 0.5 ? -1 : 1), a = base + off;
+        var r = PI.dist[0] + Math.random() * (PI.dist[1] - PI.dist[0]), x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r;
+        var sp = spaceAt(x, z); if (!sp || sp.kind === 'airlock' || sp.kind === 'elevator' || blockedPoint(x, z, 0.5) || hazardAt(x, z)) continue;
+        if (PiratePressure.offAngle(from, at, { x: x, z: z }) < PI.angle || !clearLine(x, z, at.x, at.z)) continue;
+        var pd = pathFrom(p, x, z); if (!isFinite(pd) || pd > PI.maxPath || pd >= bs) continue;
+        bs = pd; best = { x: x, z: z };
+      }
+      return best;
+    },
     // 2026-11-17 erratic flee (R555): the inner side of the Extract door
     exit: function (p) {
       // 2026-11-20 Airlock Sets: the nearest airlock of either set [CLAUDE] (Pirates are not bound to the player's sets)
@@ -1402,6 +1512,8 @@ var Pirates = (function () {
   function hear(x, z, r, fromSpaces, source, passable, lure, kind, thruPass) {
     if (r <= 0) return;
     var C = P(), gun = !!(kind && C.gunshot && C.gunshot.kinds.indexOf(kind) >= 0); // R1283: a gunshot (CONFIG.pirates.gunshot)
+    var PRh = PRc(), PUh = PRh && PRh.push && PRh.push.on ? PRh.push : null, pushKind = !!(PUh && source === 'player' && !lure && PUh.cues.indexOf(kind) >= 0);
+    if (PRh && PRh.threat && source === 'player' && !lure && PRh.threat.loudKinds.indexOf(kind) >= 0) press.loud++; // P11: a loud shot of yours
     list.forEach(function (p) {
       if (p.mode === 'dead' || source === p) return;
       if (source === 'player' && p.truceT > 0) return; // R428: a Pirate in a truce ignores your noises (a cough too)
@@ -1414,6 +1526,7 @@ var Pirates = (function () {
       }
       var d = Infinity, rr = source === 'player' ? r * (T.hearMul || 1) : r; // the Rogue's sharp ears (R567)
       if (T.rogue && !T.guard && source === 'player' && !lure && C.rogue.cues.indexOf(kind) >= 0) rr = Math.max(rr, C.rogue.cueHear); // it listens for these
+      if (pushKind && (p.meter >= PUh.minMeter || (p.target === 'player' && (p.mode === 'alerted' || p.mode === 'search' || p.mode === 'hunt'))) && smartType(p) && PiratePressure.forType(C, PUh.types, p.type)) rr = Math.max(rr, PUh.hear); // P4: it knows you are about and listens for your reload or med
       (fromSpaces || []).forEach(function (s) { if (s) d = Math.min(d, NavRules.pathDistance(LEVEL, { x: x, z: z, space: s }, { x: p.x, z: p.z, space: p.space }, passable)); });
       var dm = C.detect.doorHearMul || 0, dAll = Infinity;
       if (d > rr && thruPass && dm > 0) (fromSpaces || []).forEach(function (s) { if (s) dAll = Math.min(dAll, NavRules.pathDistance(LEVEL, { x: x, z: z, space: s }, { x: p.x, z: p.z, space: p.space }, thruPass)); });
@@ -1458,7 +1571,9 @@ var Pirates = (function () {
     a.setXYZ(0, o.x, o.y, o.z); a.setXYZ(1, x, y, z); a.needsUpdate = true; tr.line.material.color.setHex(colour); tr.line.visible = true; tr.t = life;
   }
 
-  function fireAt(p, tgt, dt, ctx) {
+  // opt.warn (2026-11-29, R1985): a warning shot: a real round (sound, tracer, impact, the whiz past your head) that hits no one.
+  // Returns true when a shot went out.
+  function fireAt(p, tgt, dt, ctx, opt) {
     var C = P(), wd = p.wd, w = p.w, S = C.shooting, id = p.weaponId;
     var o = muzzlePos(p), cy = tgt.y + 0.0, dx = tgt.x - o.x, dy = cy - o.y, dz = tgt.z - o.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     var dir = { x: dx / len, y: dy / len, z: dz / len }, stream = wd.fireMode === 'stream';
@@ -1468,7 +1583,10 @@ var Pirates = (function () {
     if (res !== 'fired') return;
     w.cooldown = S.fireRate[id] || wd.fireInterval;
     var spread = (wd.spreadHip || 0) + S.baseSpread + (p.moving > 0.2 ? S.moveSpread : 0), pellets = wd.fireMode === 'pellets' ? (wd.pellets || 1) : 1;
-    var tl = targetsFor(p, ctx);
+    var PRf = PRc(), loose = !!(opt && opt.loose), mul = loose && PRf ? PRf.suppress.damage : 1;
+    if (loose && PRf) spread = PRf.suppress.spread;                                                      // P2: loose shots on your spot (its own cone, the gun's hip spread left out)
+    else if (PRf && !(opt && opt.warn)) spread = Math.max(0, spread + PiratePressure.settle(PRf.settle, p.seeT || 0)); // P6: its aim settles
+    var tl = opt && opt.warn ? [] : targetsFor(p, ctx);
     for (var i = 0; i < pellets; i++) {
       var d = CombatRules.spreadDir(dir, spread, Math.random(), Math.random());
       // 2026-11-24 performance: the boxes near the shot's line (ctx.shotNear, box grids), the same answers as the whole list
@@ -1486,7 +1604,7 @@ var Pirates = (function () {
           var hb = hk === 'surface' ? 0.01 : 0, he = { x: o.x + d.x * (h.dist - hb), y: o.y + d.y * (h.dist - hb), z: o.z + d.z * (h.dist - hb) };
           BulletFX.shot(o, he, { family: wd.family, kind: hk, mat: h.box ? h.box.mat || 'wall' : 'metal', floor: p.y || 0, by: 'pirate', pellet: pellets > 1, whiz: hk !== 'player' });
         } else tracer(o, o.x + d.x * h.dist, o.y + d.y * h.dist, o.z + d.z * h.dist, 0xffe6b0, S.tracerLife);
-        if (h.target) applyHit(p, h, wd, ctx, 'gun');
+        if (h.target) applyHit(p, h, wd, ctx, 'gun', mul);
       }
     }
     p.fireAnimT = 0.25; p.flashT = P().light.muzzle.time; flashes.push({ x: o.x, z: o.z, t: P().light.muzzle.time });
@@ -1503,11 +1621,29 @@ var Pirates = (function () {
       var am = p.amods, sf = Sfx.from(p, nr || 30); if (am && am.shotVol < 1) sf.quiet(am.shotVol);
       sf.shot(am && am.sound || id); // the gun's own shot, from where the Pirate stands
     }
+    return true;
+  }
+  // 2026-11-29 (Laurent, R1985): the warning shot, smart.warnDelay s after its line (p.warnShotT, set by openWith). It turns its gun on
+  // you and fires over and beside your head (smart.warnMiss); normal fire is held (p.yellHoldT) until it is out, or warnGiveUp s
+  // later when it can't (turning, reloading): then it simply fights.
+  function warnStep(p, dt, ctx, tgt) {
+    var SM = P().smart, pl = ctx.player;
+    p.warnShotT -= dt;
+    if (p.mode !== 'alerted' || tgt !== pl || p.hp <= 0) { p.warnShotT = null; p.warnAim = null; if (p.yellHoldT > 50) p.yellHoldT = 0; return; }
+    if (p.warnShotT > 0) return;
+    var dx = pl.x - p.x, dz = pl.z - p.z, d = Math.sqrt(dx * dx + dz * dz) || 1, W = SM.warnMiss;
+    p.yaw = faceTo(p, pl.x, pl.z, dt, 10);
+    if (Math.abs(angleDiff(Math.atan2(dx, dz), p.yaw)) < 0.3 && !(p.w.cooldown > 0) && !(p.w.reloading > 0)) {
+      if (!p.warnAim) p.warnAim = { s: (Math.random() < 0.5 ? 1 : -1) * (W.side[0] + Math.random() * (W.side[1] - W.side[0])), up: W.up[0] + Math.random() * (W.up[1] - W.up[0]) };
+      var A = p.warnAim, pt = { x: pl.x - dz / d * A.s, y: Player.eyeHeight(pl) + A.up, z: pl.z + dx / d * A.s };
+      if (fireAt(p, pt, dt, ctx, { warn: true })) { p.warnShotT = null; p.warnAim = null; p.yellHoldT = 0; stats.warnShots = (stats.warnShots || 0) + 1; return; }
+    }
+    if (p.warnShotT < -SM.warnGiveUp) { p.warnShotT = null; p.warnAim = null; p.yellHoldT = 0; }
   }
 
-  function applyHit(p, h, wd, ctx, kind) {
+  function applyHit(p, h, wd, ctx, kind, mul) { // mul (2026-11-29, P2): x the damage (suppressing shots)
     var t = h.target, part = h.part, C = P(), P2 = CONFIG.penetration;
-    var dmg = CombatRules.gunDamage(wd, part, h.dist) * C.shooting.damageMul;
+    var dmg = CombatRules.gunDamage(wd, part, h.dist) * C.shooting.damageMul * (mul != null ? mul : 1);
     if (t.player) {
       var lvl = ctx.playerArmour ? ctx.playerArmour() : CONFIG.player.armourLevel; // R412: the worn armour's level
       lvl = CombatRules.armourLevel({ body: lvl, head: lvl }, part, false, 0, CONFIG.armour.headshotsIgnore); // 2026-11-16: a head hit ignores it
@@ -1554,7 +1690,7 @@ var Pirates = (function () {
     if (byYou && isMerc(p)) mercHurt(p);
     if (byActor && !(byActor.kind === 'pirate' && byActor === p) && !(byYou && moodOf(p) === 'help' && p.erratic !== 'rampage')) p.hitBy = { key: keyOf(byActor), x: byActor.x, z: byActor.z }; // R563: a trusting Mercenary never turns on you
     if (byActor && env.ctx && byActor === env.ctx.player && p.truceT > 0) { p.truceT = 0; stats.trucesBroken = (stats.trucesBroken || 0) + 1; } // R429: hurting it ends the truce
-    if (p.hp <= 0) { die(p); return true; }
+    if (p.hp <= 0) { if (byYou && press) press.kills++; die(p); return true; } // P11: a kill of yours
     return false;
   }
 
@@ -1743,12 +1879,23 @@ var Pirates = (function () {
     } else if (!quiet && pc && pc.seen) {
       spots = T.rogue && !T.guard ? PirateSense.sightFill(D, pc.dist, pc.light, T.fillMul, pc.crouched) > 0 : (p.meter >= 1 && p.target === 'player');
     }
+    // 2026-11-29 (Laurent, R1985): a smart type spots you when it turns on you (a fight on you, a Rogue's strike, a sprung ambush), and
+    // rolls how it opens the fight (CONFIG.pirates.smart.spot): shout | warn | open. The Ex-Marine's low-ready standoff comes first (R1986).
+    var smartSpot = !friendly && smartType(p) && !p.lrElig;
+    if (smartSpot) spots = !quiet && !!(pc && pc.seen) && p.mode === 'alerted' && p.meter >= 1 && p.target === 'player';
     if (!PirateVoice.step(p.voice, dt, spots, VC)) return;
-    var line = PirateVoice.lineFor(VC, p.type, p.leader, friendly); if (!line) return;
+    var roll = null;
+    if (smartSpot) {
+      roll = p.spotRoll || (p.spotRoll = p.ambSprung ? 'open' : spotRoll(Math.random));
+      if (roll === 'warn' && (p.melee || !p.wd || p.wd.fireMode === 'stream')) roll = 'shout'; // a Torch has no warning shot
+      if (roll === 'open') { openWith(p, 'open'); return; }
+    }
+    var line = PirateVoice.lineFor(VC, p.type, p.leader, friendly); if (!line) { if (roll) openWith(p, roll); return; }
     var ok = PirateVoice.free(voiceG, env.t, VC, p.squad);
     if (ok === 'gap') { p.voice.armed = true; return; } // another Pirate just spoke: try again next frame
-    if (ok !== 'ok') return;                            // its Raider group just called it out: this one stays quiet (or answers)
+    if (ok !== 'ok') { if (roll) openWith(p, roll); return; } // its Raider group just called it out: this one stays quiet (or answers)
     say(p, line);
+    if (roll) openWith(p, roll);
     if (p.squad && !friendly && VC.answer) { // R944: one squadmate answers
       var mates = list.filter(function (q) { return q.squad === p.squad; }).map(function (q) {
         return { id: q.id, leader: q.leader, ok: q.mode !== 'dead' && q.hp > 0 && q.erratic !== 'flee' && q.erratic !== 'cower' && !(q.truceT > 0) };
@@ -1827,6 +1974,20 @@ var Pirates = (function () {
       });
     });
   }
+  // 2026-11-29 (R1985): how a smart type opens a fight on you: shout (its line, then it holds fire voice.yellHold s), warn (its line,
+  // then a warning shot smart.warnDelay s later: p.warnShotT, weaponStep... fireStep), open (no line, it fires as soon as it can)
+  function spotRoll(rand) {
+    var S = P().smart.spot, r = rand() * ((S.shout || 0) + (S.warn || 0) + (S.open || 0));
+    return r < S.shout ? 'shout' : r < S.shout + S.warn ? 'warn' : 'open';
+  }
+  function openWith(p, roll) {
+    var SM = P().smart, VC = P().voice, ST = stats.smartOpen = stats.smartOpen || { shout: 0, warn: 0, open: 0, ambush: 0 };
+    ST[roll] = (ST[roll] || 0) + 1; if (p.ambSprung) ST.ambush++;
+    p.spotRoll = null; p.ambSprung = false; p.lastRoll = roll;
+    if (roll === 'shout') p.yellHoldT = Math.max(p.yellHoldT || 0, VC.yellHold || 0);
+    else if (roll === 'warn') { p.warnShotT = SM.warnDelay; p.yellHoldT = 99; } // held until the warning shot is out (warnStep)
+    else p.yellHoldT = 0;
+  }
   function say(p, line, noSquad) { // noSquad: an answer or a truce "Sup" (does not restart its group's squadGap)
     var VC = P().voice, S = VC.styles[line.style]; if (!S) return;
     if (p.voiceRate == null) p.voiceRate = 1 + (Math.random() * 2 - 1) * (VC.pitchVar || 0);
@@ -1873,6 +2034,7 @@ var Pirates = (function () {
     if (p.erratic === 'flee') p.avoidSpaces = threatSpaces(p, V);
     var pcV = null; for (var vi = 0; vi < V.cands.length; vi++) if (V.cands[vi].key === 'player') { pcV = V.cands[vi]; break; } // before the Rogue's brain hides it
     PirateBrain.step(p, dt, V, C, Math.random);
+    pressAfterBrain(p, dt, ctx); // 2026-11-29 (P1, P3, P5, P6): sight timers, the pincer order taken, the grenade
     lowReadyStep(p, dt, ctx, pcV); // 2026-11-28 (Laurent): a trust-hostile Mercenary and your low ready
     voiceStep(p, dt, ctx, pcV); // 2026-11-20: its line when it spots you
     nearbyStep(p, ctx);         // 2026-11-23: busy noises when it is in the room next to yours
@@ -1881,6 +2043,9 @@ var Pirates = (function () {
     if (!p.erratic) lungeStep(p);         // 2026-11-17 (R557): a loose Epic or Prime item in sight: it sprints for it
     var locked = lockStep(p, dt, ctx);   // 2026-11-17 (R558, R559): locked in by the Fusebox
     if (p.mode === 'cower' && (p.arrived || !p.goal) && p.cowerFace) p.yaw = faceTo(p, p.cowerFace.x, p.cowerFace.z, dt, 4);
+    // 2026-11-29 (smart): it faces into the doorway it looks through, or the way you come while it waits or lies in ambush
+    if (p.ov && p.ov.kind === 'entry' && p.ov.ph === 'look' && p.ov.at) p.yaw = faceTo(p, p.ov.e.face.x, p.ov.e.face.z, dt, 8);
+    else if (((p.ov && p.ov.kind === 'wait' && p.ov.at) || (p.mode === 'ambush' && (p.arrived || !p.goal))) && p.ambPos) p.yaw = faceTo(p, p.ambPos.x, p.ambPos.z, dt, 6);
     p.light = lightAt(p.x, p.z);
     var tgt = null, tk = p.target ? actorByKey(p.target) : null;
     if (tk && (tk === ctx.player || tk.hp > 0)) tgt = tk;
@@ -1930,13 +2095,19 @@ var Pirates = (function () {
     contactStep(p, dt, ctx); // 2026-11-17 (R560): touching you, it hits you
     if (p.mode === 'flee' && p.goal && dist2(p.x, p.z, p.goal.x, p.goal.z) <= C.erratic.exitReach) { leave(p); return; } // R555: out through the Extract
     // ---- aim and fire at the target
+    if (p.warnShotT != null) warnStep(p, dt, ctx, tgt); // 2026-11-29 (R1985): its warning shot first
     if (p.mode === 'alerted' && tgt) {
       var tx = tgt.x, tz = tgt.z, ty = tgt === ctx.player ? Player.eyeHeight(tgt) * 0.6 : tgt.kind === 'pirate' ? P().hit.bodyY : 0.6;
       if (tgt !== ctx.player && tgt.kind !== 'pirate') { var pa = Astropods.aimPoint(tgt); tx = pa.x; ty = pa.y; tz = pa.z; } // 2026-11-18: an Astropod where its body is (a wall, the ceiling)
       if (tgt === ctx.player && p.headOnly) { var th = Player.headAt(tgt); tx = th.x; tz = th.z; ty = th.y - 0.1; } // 2026-11-18: only the leaned head shows
       var want = Math.atan2(tx - p.x, tz - p.z), err = angleDiff(want, p.yaw);
       if (!p.act && (p.moving === 0 || p.wantFire)) p.yaw += clamp(err, -C.move.turnRate * 1.5 * dt, C.move.turnRate * 1.5 * dt);
-      if (p.wantFire && !(p.yellHoldT > 0) && !(p.lrHold && tgt === ctx.player) && Math.abs(angleDiff(want, p.yaw)) < 0.25) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
+      if (p.wantFire && !(p.yellHoldT > 0) && !(p.lrHold && tgt === ctx.player) && Math.abs(angleDiff(want, p.yaw)) < 0.25) {
+        if (tgt !== ctx.player) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
+        else if (capOk(p)) { if (fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx)) capTake(p); } // P10: at most cap.max at you at once
+        else press.stats.capHeld++;
+      }
+      pressFire(p, dt, ctx); // 2026-11-29 (P2, P5): suppressing shots, last-known shots
     }
     // ---- footsteps
     // 2026-11-28 (Laurent): the walk animation's plants give the steps; while it does not play (firing, flinching from a hit,
@@ -1948,6 +2119,146 @@ var Pirates = (function () {
     } else if (p.moving <= 0.2) p.stepT = Math.min(p.stepT, 0.15);
   }
 
+
+  // ---------------------------------------------------------------- pressure (2026-11-29, Laurent picked P1 to P6, P10, P11)
+  // CONFIG.pirates.pressure; pure parts in rules/pirate-pressure.js, brain phases (push, pincer, suppress, throw hold) in pirate-brain.js.
+  // press: { slots (P10: Pirate id -> last time it fired at you), threat (P11), lastThrow (P1, any Pirate), loud, kills (P11 events
+  // since the last step), stats (the run report and DTO checks) }
+  var press = null;
+  function PRc() { var C = P(); return C.pressure && C.pressure.on && typeof PiratePressure !== 'undefined' ? C.pressure : null; }
+  function pressReset() {
+    press = { slots: {}, threat: typeof PiratePressure !== 'undefined' ? PiratePressure.threatNew() : { level: 0 }, lastThrow: -99, loud: 0, kills: 0,
+              stats: { capHeld: 0, grenades: 0, pincers: 0, suppress: 0, supShots: 0, lastKnown: 0 } };
+  }
+  function pressStep(dt) {
+    var PR = PRc(); if (!PR || !press) return;
+    PiratePressure.threatStep(press.threat, dt, PR.threat, { loudShots: press.loud, kills: press.kills });
+    press.loud = 0; press.kills = 0;
+  }
+  // P11: the spawn odds with the smart types (and their squads) raised by the threat level
+  function threatWeights(C) {
+    var PR = PRc(), lvl = press ? press.threat.level : 0;
+    if (!PR || !PR.threat || !PR.threat.on || lvl <= 0) return C;
+    var o = Object.create(C); o.typeWeights = PiratePressure.weights(C.typeWeights, C.smart.types, lvl, PR.threat.smartBoost, C.groups);
+    return o;
+  }
+  // P10: may it fire at you now (at most cap.max Pirates at once)
+  function capOk(p) { var PR = PRc(); return !PR || !press || PiratePressure.capFree(PR.cap, press.slots, p.id, env.t); }
+  function capTake(p) { if (PRc() && press) PiratePressure.capTake(press.slots, p.id, env.t); }
+  // P2, P3: each squad fighting you: who goes round your side (pincerAssign, taken by the brain on its next step), who suppresses
+  function squadRoles(dt, ctx) {
+    var PR = PRc(); if (!PR || !press) return;
+    var groups = {}, id;
+    list.forEach(function (p) { if (p.squad && p.hp > 0 && p.mode !== 'dead') (groups[p.squad] = groups[p.squad] || []).push(p); });
+    for (id in groups) {
+      var m = groups[id], sq = squads[id]; if (!sq) continue;
+      var fighting = m.filter(function (q) { return q.mode === 'alerted' && q.target === 'player' && !q.erratic; });
+      sq.rolesDbg = { members: m.length, fighting: fighting.length, cover: fighting.filter(function (q) { return q.tactic === 'cover'; }).map(function (q) { return q.id + ':' + q.sub + (q.sSeen ? ':seen' : '') + (q.leader ? ':L' : ''); }) };
+      if (!fighting.length) { sq.pincerId = null; sq.pincerAssign = null; sq.supId = null; sq.nextPincer = null; continue; }
+      var PI = PR.pincer;
+      if (PI && PI.on && sq.pincerAssign == null) {
+        if (sq.pincerId != null) {
+          var pm = m.filter(function (q) { return q.id === sq.pincerId; })[0];
+          if (!pm || pm.tactic !== 'pincer') { sq.pincerId = null; sq.nextPincer = env.t + rnd(PI.every[0], PI.every[1]); }
+        } else {
+          if (sq.nextPincer == null) sq.nextPincer = env.t + rnd(PI.every[0], PI.every[1]);
+          if (env.t >= sq.nextPincer && m.length >= PI.minAlive) {
+            sq.nextPincer = env.t + rnd(PI.every[0], PI.every[1]);
+            var cand = fighting.filter(function (q) { return !q.leader && !q.melee && q.tactic === 'cover' && !q.sSeen && !(q.pushT > 0) && !q.throwing; });
+            if (cand.length && Math.random() < PiratePressure.chance(PI.chance, PI.chanceAtMax, press.threat.level)) sq.pincerAssign = cand[Math.floor(Math.random() * cand.length)].id;
+          }
+        }
+      }
+      var SU = PR.suppress;
+      if (SU && SU.on) {
+        if (sq.supId != null) {
+          var sm = m.filter(function (q) { return q.id === sq.supId; })[0];
+          if (env.t >= sq.supUntil || !sm || sm.mode !== 'alerted' || sm.throwing) sq.supId = null;
+        }
+        var mover = fighting.some(function (q) { return q.tactic === 'pincer' || (q.tactic === 'cover' && q.sub === 'move'); });
+        if (sq.supId == null && mover && !(sq.supNext > env.t)) {
+          var sc = fighting.filter(function (q) { return q.tactic === 'cover' && q.cover && !q.melee && !q.sSeen && (q.sub === 'duck' || q.sub === 'look') && !q.throwing; });
+          if (sc.length) { var s1 = sc[Math.floor(Math.random() * sc.length)]; sq.supId = s1.id; sq.supUntil = env.t + rnd(SU.time[0], SU.time[1]); sq.supNext = sq.supUntil + 2; press.stats.suppress++; }
+        }
+      }
+    }
+  }
+  // After its brain step: P6 sight timers, P3 the pincer order taken (its walkie keys up), P5 sight lost, P1 the grenade
+  function pressAfterBrain(p, dt, ctx) {
+    var PR = PRc(); if (!PR || !press) return;
+    var S = PR.settle;
+    if (p.sSeen) { p.seeT = (p.seeT || 0) + dt; p.unseenT = 0; } else { p.unseenT = (p.unseenT || 0) + dt; if (p.unseenT > S.reset) p.seeT = 0; }
+    var sq = p.squad ? squads[p.squad] : null;
+    if (sq && sq.pincerAssign === p.id) {
+      sq.pincerAssign = null;
+      if (p.tactic === 'pincer') { sq.pincerId = p.id; press.stats.pincers++; radioSound(p, 'key'); }
+      else sq.nextPincer = env.t + rnd(PR.pincer.every[0], PR.pincer.every[1]);
+    }
+    var C = P(), sawP = p.mode === 'alerted' && !!p.sSeen && !!p.sBest && p.sBest.key === 'player', LK = PR.lastKnown;
+    if (LK && LK.on && !p.melee && smartType(p) && PiratePressure.forType(C, LK.types, p.type) && p.wasSawP && !sawP && p.mode === 'alerted' && p.target === 'player') {
+      p.lkLeft = LK.shots[0] + Math.floor(Math.random() * (LK.shots[1] - LK.shots[0] + 1)); p.lkT = LK.window;
+    }
+    p.wasSawP = sawP;
+    grenadeStep(p, dt, ctx, PR.grenade, sawP);
+    if (p.mode === 'wander' || p.mode === 'return') p.grenUsed = 0; // a new fight, a new grenade
+  }
+  // P1: pin pulled (clack), "Watch out!", then the lob onto where it last saw you
+  function grenadeStep(p, dt, ctx, G, sawP) {
+    if (!G || !G.on) return;
+    if (p.gren) {
+      p.gren.t += dt;
+      if (p.hp <= 0 || p.stunT > 0 || p.mode !== 'alerted' || p.climb) { p.gren = null; p.throwing = false; return; } // the pin goes back
+      p.yaw = faceTo(p, p.gren.to.x, p.gren.to.z, dt, 10);
+      if (p.gren.t >= G.windup) {
+        var o = { x: p.x + Math.sin(p.yaw) * 0.5, y: (p.y || 0) + 1.55, z: p.z + Math.cos(p.yaw) * 0.5 }; // its hand, in front of its body
+        var v = PiratePressure.lob(o, p.gren.to, G.angle, CONFIG.throwing.gravity, G.maxSpeed);
+        if (v && typeof Grenades !== 'undefined') {
+          Grenades.lob({ kind: 'grenade', item: G.grenade, rarity: 'uncommon', w: 1, h: 1, n: 1 }, o, v, G.fuse, p);
+          press.stats.grenades++; p.swingT = 0.45; stats.lastGrenade = p.type + ' threw at ' + Math.round(env.t) + ' s';
+        }
+        p.gren = null; p.throwing = false;
+      }
+      return;
+    }
+    if (sawP) { p.grenLost = rnd(G.lost[0], G.lost[1]); p.grenRolled = false; return; }
+    if (p.mode !== 'alerted' || p.target !== 'player' || p.melee || !smartType(p) || !PiratePressure.forType(P(), G.types, p.type)) return;
+    if ((p.grenUsed || 0) >= G.perFight || p.grenRolled || !p.lastSeen || p.pushT > 0 || p.tactic === 'pincer' || p.suppressing || p.climb || p.stunT > 0) return;
+    if (p.grenLost == null || p.loseT < p.grenLost || env.t - press.lastThrow < G.gap) return;
+    var ls = p.lastSeen, d = dist2(p.x, p.z, ls.x, ls.z); if (d < G.range[0] || d > G.range[1]) return;
+    var fy = floorUnder(ls.x, ls.z);
+    if (!sightClear(p.x, (p.y || 0) + P().eyeHeight, p.z, ls.x, fy + G.aimY, ls.z)) return;
+    p.grenRolled = true; // one roll each time it loses you
+    if (Math.random() >= PiratePressure.chance(G.chance, G.chanceAtMax, press.threat.level)) return;
+    p.gren = { t: 0, to: { x: ls.x, y: fy + 0.05, z: ls.z } }; p.throwing = true; p.grenUsed = (p.grenUsed || 0) + 1; press.lastThrow = env.t;
+    Sfx.from(p, G.pinRange).pinPull();
+    var VC = P().voice, L = VC && VC.lines.watchOut;
+    if (L && VC.on) say(p, { key: 'watchOut', text: L.text, file: L.file, style: L.style }, true);
+  }
+  // P2: where a suppressing shot aims at spot ls: suppress.aimY over its floor, raised so the whole cone (suppress.spread at that
+  // distance) passes over a crouched player's head (crouch eye height + the head sphere + 5 cm)
+  function suppressPoint(p, ls) {
+    var SU = PRc().suppress, fy = floorUnder(ls.x, ls.z), d = dist2(p.x, p.z, ls.x, ls.z);
+    var top = CONFIG.player.crouchEyeHeight + P().playerHit.headR + 0.05 + Math.tan(SU.spread * Math.PI / 180) * d;
+    return { x: ls.x, y: fy + Math.max(SU.aimY, top), z: ls.z };
+  }
+  // P2 suppressing shots (no cap slot) and P5 last-known shots (a cap slot), aimed at where it last saw you
+  function pressFire(p, dt, ctx) {
+    var PR = PRc(); if (!PR || !press || p.throwing) return;
+    if (p.suppressing && p.lastSeen) {
+      var SU = PR.suppress, pt = suppressPoint(p, p.lastSeen), want = Math.atan2(pt.x - p.x, pt.z - p.z);
+      p.yaw = faceTo(p, pt.x, pt.z, dt, 8);
+      p.supT = (p.supT || 0) - dt;
+      if (p.supT <= 0 && Math.abs(angleDiff(want, p.yaw)) < 0.2 && fireAt(p, pt, dt, ctx, { loose: true })) { p.supT = rnd(SU.every[0], SU.every[1]); press.stats.supShots++; }
+      return;
+    }
+    if (p.lkLeft > 0) {
+      var LK = PR.lastKnown; p.lkT -= dt;
+      if (p.lkT <= 0 || p.sSeen || p.mode !== 'alerted' || p.coverCrouch || p.pushT > 0 || !p.lastSeen) { p.lkLeft = 0; return; }
+      var l2 = p.lastSeen, q = { x: l2.x, y: floorUnder(l2.x, l2.z) + LK.aimY, z: l2.z }, w2 = Math.atan2(q.x - p.x, q.z - p.z);
+      p.yaw = faceTo(p, q.x, q.z, dt, 10);
+      if (Math.abs(angleDiff(w2, p.yaw)) < 0.2 && capOk(p) && fireAt(p, q, dt, ctx)) { capTake(p); p.lkLeft--; press.stats.lastKnown++; }
+    }
+  }
 
   // ---------------------------------------------------------------- erratic Pirates (2026-11-17, Laurent, R552 to R557)
   function rarityOk(it) { return !!it && P().erratic.rarities.indexOf(it.rarity) >= 0; }
@@ -2187,11 +2498,13 @@ var Pirates = (function () {
     });
     buildLight(ctx);
     flashes.forEach(function (f) { f.t -= dt; });
+    pressStep(dt, ctx); // 2026-11-29 (P11): the threat level
     if (!ctx.noSpawn) spawnStep(dt, ctx);
     // A squad always has a leader: the first of its living members
     var seenSq = {};
     list.forEach(function (p) { if (p.squad && !seenSq[p.squad]) { var m = list.filter(function (q) { return q.squad === p.squad; }); if (!m.some(function (q) { return q.leader; })) m[0].leader = true; seenSq[p.squad] = 1; } });
     blindStep(dt, ctx);
+    squadRoles(dt, ctx); // 2026-11-29 (P2, P3): who suppresses, who goes round
     list.slice().forEach(function (p) { if (p.mode !== 'dead') updatePirate(p, dt, ctx); });
     radioBlips(); radioRun(); // 2026-11-24: walkie-talkies
     list.forEach(function (p) { if (p.squad && p.mode === 'alerted' && squads[p.squad]) squads[p.squad].seen = env.t; });
@@ -2238,12 +2551,13 @@ var Pirates = (function () {
         var cw = T.crouched || p.erratic === 'cower' || coverLow(p), lowNow = coverLow(p); // 2026-11-19: crouched behind cover, not the aim pose
         // 2026-11-20 cover moves (R942, R943): drop into cover, a look only, stand up to fire over low cover
         var CMv = C.tactics.coverMoves || {}, inCover = p.tactic === 'cover' && p.mode === 'alerted' && p.cover && p.moving < 0.2;
-        var covSt = !inCover ? null : p.sub === 'look' && p.lookIn ? 'coverPeek' : p.sub === 'peek' && p.cover.over && !p.peekIn ? 'coverRise' : lowNow || p.sub === 'return' || p.sub === 'move' || (p.sub === 'peek' && !p.peekIn) ? 'coverDuck' : null; // move's last tick / return / a peek's first tick: no aim-pose flash between walking and the duck
+        var covSt = entryLook(p) && p.moving < 0.2 ? 'coverPeek' : !inCover ? null : p.sub === 'look' && p.lookIn ? 'coverPeek' : p.sub === 'peek' && p.cover.over && !p.peekIn ? 'coverRise' : lowNow || p.sub === 'return' || p.sub === 'move' || (p.sub === 'peek' && !p.peekIn) ? 'coverDuck' : null; // move's last tick / return / a peek's first tick: no aim-pose flash between walking and the duck
         var st = p.mode === 'dead' ? 'dead' : p.hurtT > 0 ? 'hit' : p.swingT > 0 ? 'melee' : p.fireAnimT > 0 ? 'fire' : p.act === 'cutDoor' ? 'cutDoor' : p.act === 'pryDoor' ? 'pryDoor' : p.act === 'openDoor' ? 'openDoor' : p.act === 'loot' ? 'loot'
           : covSt ? covSt
           : p.mode === 'alerted' && p.moving < 0.2 && p.target && !lowNow ? 'aim' : p.moving > 0.2 ? (p.gait === 'sprint' ? 'sprint' : (cw || p.gait === 'crouch') ? 'crouchWalk' : 'walk') : cw ? 'crouchIdle' : 'idle';
         var peekEye = null, lean = 0;
-        if (st === 'coverPeek' && p.coverLook === 'over' && p.cover.top != null) peekEye = p.cover.top - (p.y || 0) + (CMv.lookClear || 0.1); // its eyes just over the top
+        if (st === 'coverPeek' && entryLook(p)) { var EL = p.ov.e.lookAt; lean = Math.max(-1, Math.min(1, EL.dx * Math.cos(p.yaw) - EL.dz * Math.sin(p.yaw))); } // 2026-11-29: the doorway lean
+        else if (st === 'coverPeek' && p.coverLook === 'over' && p.cover.top != null) peekEye = p.cover.top - (p.y || 0) + (CMv.lookClear || 0.1); // its eyes just over the top
         else if (st === 'coverPeek' && p.cover.look) lean = Math.max(-1, Math.min(1, p.cover.look.dx * Math.cos(p.yaw) - p.cover.look.dz * Math.sin(p.yaw))); // + = its left
         var prog = st === 'melee' ? 1 - p.swingT / C.contact.swingTime : st === 'coverRise' ? Math.min(1, p.subT / (CMv.rise || 0.3)) : p.actProgress;
         // 2026-11-20 (A1): head, torso and aim follow what it looks at; (A2) the spot reaction; (V2) the goggles show its alert
@@ -2346,7 +2660,8 @@ var Pirates = (function () {
   }
   function state() {
     return list.map(function (p) {
-      return { id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, lowReady: p.lrSt ? p.lrSt.phase || 'watch' : null, lowAck: +(p.lrAckK || 0).toFixed(2), rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
+      return { smart: smartType(p) ? { ov: p.ov ? p.ov.kind + (p.ov.ph ? ':' + p.ov.ph : '') + (p.ov.in ? ':in' : '') : null, coverWall: p.cover ? !!p.cover.wall : null, roll: p.lastRoll || null, approaching: p.approachT != null && p.approachT < 5, entries: p.entries || 0, waits: p.waits || 0, ambushes: p.ambushes || 0, warnPending: p.warnShotT != null, react: +(p.reactNeed || 0).toFixed(2) } : null,
+        id: p.id, type: p.type, mode: p.mode, gait: p.gait, mood: moodOf(p), grudge: !!p.grudge, lowReady: p.lrSt ? p.lrSt.phase || 'watch' : null, lowAck: +(p.lrAckK || 0).toFixed(2), rPhase: p.rPhase || null, armourHp: p.armourHp, weapon: p.weaponId, crouchHold: !!p.crouchHold, tactic: p.tactic || null, sub: p.sub || null, coverLow: coverLow(p), coverLook: p.coverLook || null, lookIn: !!p.lookIn, lookAmt: +(p.lookAmt || 0).toFixed(2), coverOver: p.cover ? !!p.cover.over : null, coverAt: p.cover ? p.cover.stand : null, truce: +(p.truceT || 0).toFixed(1), smoking: p.smoke ? p.smoke.state : null, cigs: carried(p).filter(function (it) { return it.item === 'cigarette'; }).reduce(function (n, it) { return n + it.count; }, 0), x: +p.x.toFixed(2), z: +p.z.toFixed(2), space: p.space, hp: Math.round(p.hp), meter: +p.meter.toFixed(2), light: +p.light.toFixed(2),
         target: p.target, goal: p.goal ? { x: +p.goal.x.toFixed(1), z: +p.goal.z.toFixed(1) } : null, squad: p.squad, leader: p.leader, weapon: p.weaponId, mag: p.w.mag, flashlight: p.flashlight,
         loot: InvRules.usedCells(p.inv) + '/' + p.inv.cols * p.inv.rows, items: carried(p).map(function (o) { return o.kind + ':' + (o.weapon || o.family || o.unique || o.item || o.cat); }), act: p.act, wantFire: p.wantFire, hunting: p.hunting, tactic: p.tactic, sub: p.sub, retreat: p.retreat,
         erratic: p.erratic || null, lock: p.lock ? { phase: p.lock.phase, t: +p.lock.t.toFixed(1), door: p.lock.door ? p.lock.door.id : null } : null, entryDoor: p.entryDoor || null, space: p.space,
@@ -2418,6 +2733,18 @@ var Pirates = (function () {
     actors: function () { return list; }, all: function () { return list; }, corpses: function () { return corpses; },
     blockers: function () { return list.map(function (p) { return { x: p.x, z: p.z, r: p.radius }; }); },
     spawnState: function () { return spawnSt; }, stats: function () { return stats; },
+    // 2026-11-29 (P1 to P6, P10, P11): the pressure state; setThreat(v) sets the threat level (checks)
+    pressure: function () { if (!press) return null; return { threat: +press.threat.level.toFixed(3), stats: press.stats, slots: Object.keys(press.slots).filter(function (k) { return env.t - press.slots[k] <= ((PRc() || {}).cap || {}).hold; }).length,
+      pushes: list.reduce(function (n, p) { return n + (p.pushes || 0); }, 0), squads: Object.keys(squads).map(function (k) { var q = squads[k]; return { id: k, pincer: q.pincerId, sup: q.supId, nextPincer: q.nextPincer != null ? +(q.nextPincer - env.t).toFixed(1) : null, supNext: q.supNext != null ? +(q.supNext - env.t).toFixed(1) : null, roles: q.rolesDbg || null }; }) }; },
+    // 2026-11-29 (P2 check): Pirate i fires `n` suppressing shots at where you stand (aimY over that floor); returns the hits and damage on you
+    suppressTest: function (i, n) {
+      var p = list[i || 0], ctx = env.ctx, pl = ctx && ctx.player, PR = PRc(); if (!p || !pl || !PR) return null;
+      var h0 = stats.shotHits || 0, d0 = stats.dmgToYou || 0, fired = 0, pt = suppressPoint(p, pl);
+      p.yaw = Math.atan2(pl.x - p.x, pl.z - p.z);
+      for (var k = 0; k < (n || 10); k++) { p.w.cooldown = 0; p.w.reloading = 0; if (p.w.mag <= 0) p.w.mag = 99; if (fireAt(p, pt, 0, ctx, { loose: true })) fired++; }
+      return { fired: fired, hits: (stats.shotHits || 0) - h0, dmg: +((stats.dmgToYou || 0) - d0).toFixed(1), weapon: p.weaponId, eye: +Player.eyeHeight(pl).toFixed(2), aimY: +pt.y.toFixed(2) };
+    },
+    setThreat: function (v) { if (press) press.threat.level = Math.max(0, Math.min(1, +v || 0)); return press && press.threat.level; },
     // 2026-11-18 tests: what a standing Pirate at (x, z) facing yaw sees of you: 'body', 'head' (leaned out) or null
     seesPlayerFrom: function (x, z, yaw) { return env.ctx ? seePlayer({ x: x, z: z, yaw: yaw, y: 0, crouchAmt: 0 }, env.ctx.player) : null; },
     sightClear: function (ax, ay, az, bx, by, bz) { return sightClear(ax, ay, az, bx, by, bz); }, // 2026-11-19 debug and checks: a clear 3D line through the props and walls

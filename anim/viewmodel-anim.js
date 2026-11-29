@@ -363,7 +363,10 @@ var ViewAnim = (function () {
 
   function applyHand(va, rig) {
     var hl = va.hl, c = va.cur;
-    hl.position.copy(c.pos); hl.quaternion.copy(c.q);
+    // 2026-11-29 (Laurent: the bracer vanished on the pump): the pump's slide (va.pumpZ) is added on top of the settled hand,
+    // exactly, so the hand never trails it and the pump never counts as the hand leaving the gun (the forearm turned away)
+    var pz = va.pumpZ || 0;
+    hl.position.copy(c.pos); hl.position.z += pz; hl.quaternion.copy(c.q);
     va.joints.forEach(function (j) { j.o.quaternion.copy(j.rest).slerp(j.curl, c.curl); });
     var arm = hl.userData.parts.arm, off = c.pos.distanceTo(va.restPos);
     if (!arm || !va.elbow) return;
@@ -372,7 +375,7 @@ var ViewAnim = (function () {
     // elbow stays on the body's left whatever the gun's tilt; on the gun it blends back to the grip's own elbow
     var RC = C().reload, cam = rig.parent && rig.parent.parent;
     rig.updateMatrixWorld(true);
-    var elGrip = rig.localToWorld(va.elbow.clone()), wrist = rig.localToWorld(c.pos.clone()), el = elGrip;
+    var elGrip = rig.localToWorld(va.elbow.clone()), wrist = rig.localToWorld(hl.position.clone()), el = elGrip;
     if (cam) {
       var sh = cam.localToWorld(V((va.R && va.R.shoulder) || RC.shoulder)) /* per gun: where the forearm points off the gun */, toSh = sh.sub(wrist).normalize();
       el = elGrip.lerp(wrist.clone().addScaledVector(toSh, 0.3), Math.min(1, Math.max(c.curl, off * 12)));
@@ -402,7 +405,7 @@ var ViewAnim = (function () {
       // 2026-11-25 (Laurent): a reload that ran to the end closes with a wrist flick to the right (cut short: it just swings shut)
       if (va.rv && va.rv.open > 0 && va.lastU > 0.85 && R.flick) va.rv.flickT = 0;
       if (va.rv && va.rv.open > 0) emit('shut', va.id); // the cylinder starts to close (on the flick, or at once when cut short)
-      if (R && R.kind === 'shell' && va.empty && ud.pumpT !== undefined) ud.pumpT = 0; // rack the pump once loaded from empty
+      if (R && ((R.kind === 'shell' && va.empty) || (R.rackPump && (va.empty || va.lastU > 0.85))) && ud.pumpT !== undefined) { ud.pumpT = 0; ud.pumpKind = null; ud.pumpCued = false; } // rack the pump once loaded from empty (R.rackPump: a magazine reload that racks it after every reload run to the end, empty or not: the T-00B, Laurent 2026-11-29)
     }
     if (R) {
       var target = null;
@@ -422,7 +425,7 @@ var ViewAnim = (function () {
         if (R.slideLock && P.slide && w.mag === 0 && !(ud.slideT > 0.5)) P.slide.position.z = CONFIG.weaponModels.motion.slideBack; // empty: slide locked back
       }
       var restNow = pose(va.restPos.clone(), va.restQ.clone(), 0);
-      if (ud.pumpOff) restNow.pos.z += ud.pumpOff; // the left hand rides the pump
+      va.pumpZ = target ? 0 : ud.pumpOff || 0; // the left hand rides the pump (added in applyHand; not while a reload moves it)
       if (target) va.cur = target;
       else va.cur = mix(va.cur, restNow, Math.min(1, dt * CV.reload.handEase * (va.cur.pos.distanceTo(restNow.pos) < 0.002 ? 4 : 1)));
       applyHand(va, ud.rig);

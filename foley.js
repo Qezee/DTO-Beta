@@ -474,7 +474,7 @@ var Foley = (function () {
     var vol = v * p.vol * rnd(0.06), k = rnd(p.pitchVar || 0.05);
     var drive = ctx.createGain(), sh = K.shaper(ctx, p.drive || 2), post = ctx.createGain();
     drive.gain.value = 1; post.gain.value = p.post || 0.65; drive.connect(sh); sh.connect(post); post.connect(out); // post: the level after the drive (it pins the peak near full scale)
-    if (p.room) { var rv = K.reverb(ctx, p.roomLen || 0.5, 0.35), rg = ctx.createGain(); rg.gain.value = p.room; rv.connect(rg); rg.connect(out); post.connect(rv); }
+    if (p.room) { var rg = ctx.createGain(); rg.gain.value = p.room; post.connect(rg); rg.connect(K.sharedReverb(ctx, p.roomLen || 0.5, 0.35, out)); } // 2026-11-29: one shared reverb (soundkit.js sharedReverb)
     nz(ctx, drive, t, { type: 'highpass', f: p.crackF * k, vol: vol, attack: 0.0004, decay: 0.014 });
     nz(ctx, drive, t, { type: 'bandpass', f: p.bodyF0 * k, f2: p.bodyF1 * k, q: 1.6, vol: vol * 1.2, attack: 0.0012, decay: p.bodyLen });
     nz(ctx, drive, t, { type: 'bandpass', f: p.bodyF0 * 1.9 * k, f2: p.bodyF1 * 2.3 * k, q: 3, vol: vol * 0.45, attack: 0.002, decay: p.bodyLen * 0.7 });
@@ -490,7 +490,7 @@ var Foley = (function () {
     var c = charged ? 1 : p.small, len = charged ? 1 : 0.5, vol = v * p.vol * c * rnd(0.04);
     var drive = ctx.createGain(), sh = K.shaper(ctx, p.drive), post = ctx.createGain();
     drive.gain.value = 1; post.gain.value = 1; drive.connect(sh); sh.connect(post); post.connect(out);
-    var rv = K.reverb(ctx, 1.3 * len + 0.3, 0.35), rg = ctx.createGain(); rg.gain.value = p.room; rv.connect(rg); rg.connect(out); post.connect(rv);
+    var rg = ctx.createGain(); rg.gain.value = p.room; post.connect(rg); rg.connect(K.sharedReverb(ctx, 1.3 * len + 0.3, 0.35, out)); // 2026-11-29: one shared reverb (soundkit.js sharedReverb)
     nz(ctx, drive, t, { type: 'highpass', f: 1800, vol: vol, attack: 0.0004, decay: 0.03 + 0.03 * len });
     nz(ctx, drive, t, { type: 'lowpass', f: p.bodyF, f2: 180, vol: vol * 1.1, attack: 0.001, decay: 0.25 * len + 0.08 });
     nz(ctx, drive, t, { type: 'lowpass', f: p.thumpF, q: 2.5, vol: vol * p.thump * (charged ? 1 : 0.5), attack: 0.002, decay: 0.3 * len + 0.1 });

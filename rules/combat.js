@@ -127,7 +127,7 @@ var CombatRules = (function () {
     var rs = syncRounds(w, cfg);
     w.mag -= cost; w.shotsFired++;
     if (rs) { var k = ''; for (var i = 0; i < cost; i++) k = rs.length ? rs.pop() : ''; w.shotKind = k; w.favour = k; } // R396: the kind fired last is favoured
-    if (!ignoreCooldown) w.cooldown = interval(w, cfg);
+    if (!ignoreCooldown) { var iv = interval(w, cfg); w.cooldown = cfg.fireCarry && w.carry > 0 ? iv - Math.min(w.carry, iv * 0.5) : iv; } // fireCarry (2026-11-29, the Booster): the time between rounds is kept on average, not rounded up to whole frames
     return 'fired';
   }
 
@@ -153,7 +153,9 @@ var CombatRules = (function () {
   // 2026-11-12 (Laurent): a reload no longer throws away the rounds left in the magazine; it tops the
   // magazine up from the reserve (replaces the Tarkov rule) for Ballistic weapons. Fuel and Plasma weapons (cfg.dropClip, 2026-11-13) swap it for a fresh cell; since 2026-11-21 the old clip's rounds go back to the grid (w.returned). roundsLost stays 0, kept for the stats screens.
   function step(w, cfg, dt) {
-    w.cooldown = w.cooldown - dt > 1e-6 ? w.cooldown - dt : 0; // ignore float leftovers so 0.1 s = exactly 6 frames at 60 fps
+    // 2026-11-29: carry: how far past 0 the cooldown ran this step (read by fire() on a gun with cfg.fireCarry, the Booster), 0 on any other step
+    var cl = w.cooldown - dt; w.carry = w.cooldown > 0 && cl <= 1e-6 ? -cl : 0;
+    w.cooldown = cl > 1e-6 ? cl : 0; // ignore float leftovers so 0.1 s = exactly 6 frames at 60 fps
     if (w.reloading > 0) {
       w.reloading -= dt;
       if (w.reloading <= 0 && cfg.reloadMode === 'shell') {
@@ -323,11 +325,13 @@ var CombatRules = (function () {
     var walk = B.walk * Math.min(1, sp / (m.walkSpeed || 1)), crouch = B.crouchWalk * Math.min(1, sp / (m.crouchSpeed || 1));
     return (walk * (1 - c) + crouch * c) * k;
   }
-  // The cone (half-angle deg) a shot flies in: the gun's own + the firing bloom (less aimed) + moving; x mul (the Precision stat)
-  function coneDeg(cfg, aiming, add, m, B, mul) {
+  // The cone (half-angle deg) a shot flies in: the gun's own + the firing bloom (less aimed) + moving; x mul (the Precision stat).
+  // aimMul (2026-11-29, the Bracer Stock): x the bloom and moving parts while aimed only (from the hip they stay)
+  function coneDeg(cfg, aiming, add, m, B, mul, aimMul) {
     var base = aiming ? cfg.spreadAim : cfg.spreadHip;
     if (!blooms(cfg)) return base * (mul || 1);
-    return (base + (add || 0) * (aiming ? B.aimScale : 1) + moveSpread(B, m, aiming)) * (mul === undefined ? 1 : mul);
+    var k = aiming && aimMul !== undefined && aimMul !== null ? aimMul : 1;
+    return (base + ((add || 0) * (aiming ? B.aimScale : 1) + moveSpread(B, m, aiming)) * k) * (mul === undefined ? 1 : mul);
   }
   // The recoil share while crouched (crouch 0..1 blends from standing), stacked on k (the attachments), never under floor
   function crouchRecoil(k, crouch, C, floor) {

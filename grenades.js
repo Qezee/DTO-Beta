@@ -51,6 +51,14 @@ var Grenades = (function () {
     Sfx.whoosh('bare');
     return add(it, p, fuse, false);
   }
+  // 2026-11-29 (P1, CONFIG.pirates.pressure.grenade): a Pirate's throw: launched from o with velocity v ({ vx, vy, vz }, PiratePressure.lob);
+  // by: the Pirate, so its blast is blamed on it and kills are not yours
+  function lob(it, o, v, fuse, by) {
+    Sfx.from(o, 20).whoosh('bare');
+    var g = add(it, { x: o.x, y: o.y, z: o.z, vx: v.vx, vy: v.vy, vz: v.vz, t: 0 }, fuse, false); g.by = by || null;
+    g.skipT = 0.2; // walls and floors only at first, so a contact grenade (Flame) does not burst on the thrower's own body
+    return g;
+  }
   function dropLive(it, x, y, z, fuse) { var g = floorBelow(x, z, y); return add(it, { x: x, y: Math.max(g, y), z: z, vx: 0, vy: 0, vz: 0, t: 0 }, fuse, y <= g + 0.01); } // g: the floor under it, a sunk room's too (2026-11-28)
 
   // The surface normal at a wall hit (h.box: the axis-aligned box it hit; h.ceil: the ceiling)
@@ -90,7 +98,7 @@ var Grenades = (function () {
   function blastLive(g) {
     var i = live.indexOf(g); if (i < 0) return;
     live.splice(i, 1); scene.remove(g.mesh);
-    explode(g.type, g.p.x, g.p.y, g.p.z);
+    explode(g.type, g.p.x, g.p.y, g.p.z, g.by);
   }
 
   // Line of sight from the blast to a point: nothing solid in between (obstacles stop the damage, Laurent)
@@ -102,11 +110,12 @@ var Grenades = (function () {
   }
   // 2026-11-28 (Laurent): the floor nearest below height y at (x, z) (a sunk room's floor, a raised floor; not a walkway above)
   function floorBelow(x, z, y) { return typeof LEVEL !== 'undefined' && LEVEL ? LevelGraph.standBelow(LEVEL, x, z, y) : 0; }
-  function explode(type, x, y, z) {
+  function explode(type, x, y, z, by) {
     var t = G().types[type]; if (!t) return;
     var fl = floorBelow(x, z, y); // 2026-11-28: blastY counts from the floor under the blast, not from 0 m (in a sunk room it went off in the air)
     var o = { x: x, y: Math.max(fl + G().blastY, y + 0.1), z: z }, boxes = ctx.boxes(), sp = LevelGraph.spaceAt(LEVEL, x, z);
     var src = t.family === 'fuel' ? { family: 'fuel', grenade: type } : { family: 'blast', penetration: t.penetration || 0, grenade: type };
+    if (by) src.by = by; // 2026-11-29 (P1): a Pirate's grenade
     src.at = o; // 2026-11-18: where it went off (game.js: sparks off the side of a Pirate's plate facing the blast)
     // Damage: each enemy target once, by its nearest sphere in sight
     if (t.damage > 0) {
@@ -255,6 +264,6 @@ var Grenades = (function () {
     stepFx(dt);
   }
 
-  return { init: init, reset: reset, lightCount: function () { return lights.length; }, launch: launch, dropLive: dropLive, explode: explode, targets: targets, detonate: detonate, update: update, shardStats: function () { return shardStats; }, nailShards: nailShards,
-           live: function () { return live.map(function (g) { return { type: g.type, x: g.p.x, y: g.p.y, z: g.p.z, fuse: g.fuse, resting: g.resting, enemyHits: g.enemyHits || 0, lastN: g.lastN || null, vx: g.p.vx }; }); } };
+  return { init: init, reset: reset, lightCount: function () { return lights.length; }, launch: launch, lob: lob, dropLive: dropLive, explode: explode, targets: targets, detonate: detonate, update: update, shardStats: function () { return shardStats; }, nailShards: nailShards,
+           live: function () { return live.map(function (g) { return { type: g.type, x: g.p.x, y: g.p.y, z: g.p.z, fuse: g.fuse, resting: g.resting, enemyHits: g.enemyHits || 0, lastN: g.lastN || null, vx: g.p.vx, by: g.by ? g.by.type : null }; }); } };
 })();

@@ -1315,7 +1315,8 @@ var Hub = (function () {
     var C = CONFIG.smoking.colours, now = LighterRules.look(C, s);
     function hex(n) { return '#' + ('00000' + n.toString(16)).slice(-6); }
     var sw = C.list.map(function (e) {
-      var ok = LighterRules.unlocked(C, s, e.id), bg = e.stripe !== undefined ? 'linear-gradient(' + hex(e.body) + ' 0 38%,' + hex(e.stripe) + ' 38% 62%,' + hex(e.body) + ' 62%)' :
+      var ok = LighterRules.unlocked(C, s, e.id), bg = e.stripe !== undefined && e.tip !== undefined ? 'linear-gradient(' + hex(e.tip) + ' 0 26%,' + hex(e.body) + ' 26% 39%,' + hex(e.stripe) + ' 39% 61%,' + hex(e.body) + ' 61%)' : // 2026-11-29: Heavy AP, a top and a band
+        e.stripe !== undefined ? 'linear-gradient(' + hex(e.body) + ' 0 38%,' + hex(e.stripe) + ' 38% 62%,' + hex(e.body) + ' 62%)' :
         e.tip !== undefined ? 'linear-gradient(' + hex(e.tip) + ' 0 26%,' + hex(e.body) + ' 26%)' :
         e.cross !== undefined ? 'linear-gradient(60deg,transparent 44%,' + hex(e.cross) + ' 44% 56%,transparent 56%) center 62%/100% 50% no-repeat,linear-gradient(-60deg,transparent 44%,' + hex(e.cross) + ' 44% 56%,transparent 56%) center 62%/100% 50% no-repeat,' + hex(e.body) : hex(e.body);
       return '<button class="ltSw' + (e.id === now.id ? ' lit' : '') + (ok ? '' : ' locked') + '"' + (ok ? ' data-ltcol="' + e.id + '"' : ' disabled') + ' title="' + (ok ? e.name : 'LOCKED') + '"><i style="background:' + bg + '"></i><small>' + (ok ? e.name : 'LOCKED') + '</small></button>';

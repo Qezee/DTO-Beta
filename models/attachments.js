@@ -23,7 +23,7 @@ var AttachModels = (function () {
   function C(d) { var L = AC().looks; return L[d.look] || L[d.slot] || L.gds; }
   // The window's middle above the bottom of the base (no riser), per sight model; must match the geometry below
   var CENTRE = { Reflex: 0.02, Tube: 0.026, Scope: 0.03, Holo: 0.03 };
-  var LEN = { Suppressor: 0.2, Muffle: 0.17, Silencer: 0.21, Compensator: 0.045, FlashHider: 0.05, Choke: 0.05 }; // muzzle devices, m
+  var LEN = { Suppressor: 0.2, Muffle: 0.17, Silencer: 0.21, Compensator: 0.045, FlashHider: 0.05, Choke: 0.05, Booster: 0.071 }; // muzzle devices, m
 
   function lensMat(tint, opacity) {
     var L = AC().redDot.lens;
@@ -185,6 +185,7 @@ var AttachModels = (function () {
   // Longsight (Laurent 2026-11-21: a long thin scope, like a Vudu): a slim tube on two ring mounts, a wide objective bell in front, a ribbed eyepiece behind,
   // a turret on top and a side knob. Aimed, the model is hidden (userData.hideAimed) and Look draws a big zoomed circle with a reticle instead.
   function scope(d, r) {
+    if (d.look === 'lowlight') return lowlightScope(d, r); // 2026-11-29: its own housing (Laurent's picture)
     var b = K.builder(), Co = C(d), y = r || 0, cy = y + CENTRE.Scope, i;
     riser(b, y, Co);
     b.add('root', 'paint', Co.mount, K.box(0.024, 0.008, 0.11, 0.0015), [0, y + 0.004, 0.0]);                      // the mount rail
@@ -206,6 +207,66 @@ var AttachModels = (function () {
       var lens = new THREE.Mesh(new THREE.CircleGeometry(zr[1], 16), lensMat(0x9fb8a8, 0.1)); lens.name = 'lens';
       lens.position.set(0, cy, zr[0]); if (zr[0] > 0) lens.rotation.y = PI; lens.renderOrder = 10; g.add(lens);
     });
+    g.userData.centre = cy; g.userData.hideAimed = true; g.userData.scope = true;
+    return g;
+  }
+  // 2026-11-29 (Laurent's picture of a boxy electronic rifle sight): the Lowlight Scope. A long dark housing with a hood that overhangs the front round a
+  // big ringed lens (cyan-tinted glass), a ribbed lower band on both sides, + and - buttons under the lens, a knurled wheel under the front, a sheet-metal
+  // cradle with side plates and screws on the rail, a blank pale label plate on the right (no lettering), a top button, an oval slot, a rubber eyepiece,
+  // a braided cable out of a grommet on the right running back down to the gun, a small green power light. Window middle at CENTRE.Scope (cy) [CLAUDE: sizes]
+  function lowlightScope(d, r) {
+    var b = K.builder(), Co = C(d), y = r || 0, cy = y + CENTRE.Scope, i;
+    var W = 0.036, H = 0.034, zf = -0.064, zr = 0.054, L = zr - zf, zc = (zf + zr) / 2, hy = cy + 0.003; // the housing: front, rear, middle; its middle height
+    riser(b, y, Co);
+    // The cradle: a rail clamp, two sheet-metal side plates up to the housing, cross bars, screws, a locking lever at the front
+    b.add('root', 'steel', Co.mount, K.box(0.03, 0.007, 0.1, 0.0012), [0, y + 0.0035, -0.004]);
+    [1, -1].forEach(function (sx) {
+      b.add('root', 'steel', Co.mount, K.box(0.0022, 0.016, 0.07, 0.0005), [sx * 0.0158, y + 0.013, -0.004]);
+      b.add('root', 'steel', Co.mount, K.box(0.0022, 0.006, 0.02, 0.0005), [sx * 0.0158, y + 0.018, -0.052]); // its front tab
+      [-0.03, 0.0, 0.024].forEach(function (z) { b.add('root', 'steel', Co.trim, K.cyl(0.0021, 0.0012, 6), [sx * 0.0172, y + 0.012, z], [0, PI / 2, 0]); });
+    });
+    [-0.036, 0.028].forEach(function (z) { b.add('root', 'steel', Co.mount, K.box(0.03, 0.004, 0.008, 0.0006), [0, y + 0.02, z]); });
+    b.add('root', 'steel', Co.trim, K.box(0.006, 0.004, 0.028, 0.0008), [0.019, y + 0.006, 0.03]);                     // the lock lever
+    b.add('root', 'steel', Co.trim, K.cyl(0.0035, 0.003, 8), [0.0205, y + 0.006, 0.042], [0, PI / 2, 0]);
+    knurl(b, Co.trim, 0, y + 0.012, -0.04, 0.0105, 0.005, 'y', 14);                                                     // the knurled wheel under the front
+    // The housing: the box, the hood plate over it that runs past the front, its cheeks round the lens
+    b.add('root', 'plastic', Co.body, K.box(W, H, L, 0.004), [0, hy, zc], null, { noWear: true });
+    b.add('root', 'plastic', Co.body, K.box(W + 0.003, 0.006, L + 0.016, 0.0025), [0, hy + H / 2 + 0.002, zc - 0.007], null, { noWear: true });
+    [1, -1].forEach(function (sx) { b.add('root', 'plastic', Co.body, K.profile([[0, 0], [-0.016, 0.004], [-0.016, 0.022], [0, 0.022]], 0.0028, 0.0004), [sx * (W / 2 + 0.0002), hy - 0.002, zf + 0.0005], null, { noWear: true }); });
+    // The ribbed band low on both sides, a groove over it
+    [1, -1].forEach(function (sx) {
+      for (i = 0; i < 14; i++) b.add('root', 'paint', Co.trim, K.box(0.0012, 0.011, 0.0018, 0.0002), [sx * (W / 2 + 0.0005), hy - 0.01, zf + 0.012 + i * 0.0036], null, { noWear: true });
+      b.add('root', 'paint', Co.groove || Co.mount, K.box(0.0008, 0.0012, L - 0.01, 0.0002), [sx * (W / 2 + 0.0003), hy - 0.0025, zc], null, { noWear: true });
+    });
+    // The lens: a bezel ring, an inner ring, a deep barrel; + and - buttons under it on the front face
+    b.add('root', 'steel', Co.trim, ring(0.0142, 0.0108, 0.01, 18), [0, cy + 0.001, zf - 0.004]);
+    b.add('root', 'steel', Co.knob, ring(0.0112, 0.0085, 0.006, 18), [0, cy + 0.001, zf - 0.006]);
+    for (i = 0; i < 12; i++) { var a = i / 12 * PI * 2; b.add('root', 'steel', Co.knob, K.box(0.0014, 0.0014, 0.009, 0.0002), [Math.cos(a) * 0.0145, cy + 0.001 + Math.sin(a) * 0.0145, zf - 0.004], null, { noWear: true }); } // grip ridges on the bezel
+    [[-0.0135, 1], [0.0135, 0]].forEach(function (bt) {
+      b.add('root', 'polymer', Co.mount, K.cyl(0.0034, 0.0025, 10), [bt[0], hy - 0.0135, zf - 0.0012]);
+      b.add('root', 'paint', Co.label, K.box(0.003, 0.0006, 0.0004, 0.0001), [bt[0], hy - 0.0135, zf - 0.0026], null, { noWear: true });              // the - bar
+      if (bt[1]) b.add('root', 'paint', Co.label, K.box(0.0006, 0.003, 0.0004, 0.0001), [bt[0], hy - 0.0135, zf - 0.0026], null, { noWear: true }); // the + bar
+    });
+    // The rear: the eyepiece, a top button, an oval slot on each side
+    b.add('root', 'polymer', 'polymer', ring(0.0128, 0.0095, 0.012, 14), [0, cy + 0.001, zr + 0.006]);
+    b.add('root', 'paint', Co.trim, K.box(0.008, 0.0025, 0.006, 0.0005), [0.004, hy + H / 2 + 0.0055, -0.016]);
+    [1, -1].forEach(function (sx) { b.add('root', 'paint', Co.groove || Co.mount, K.box(0.0008, 0.004, 0.011, 0.0018), [sx * (W / 2 + 0.0003), hy + 0.008, zr - 0.009], null, { noWear: true }); });
+    // The label plate on the right, blank: a pale plate, a dark border, a dot and lines where text would be
+    b.add('root', 'paint', Co.label, K.box(0.0005, 0.016, 0.03, 0.0002), [W / 2 + 0.0004, hy + 0.003, zr - 0.03], null, { noWear: true });
+    b.add('root', 'paint', Co.mount, K.cyl(0.0012, 0.0004, 8), [W / 2 + 0.0008, hy + 0.0075, zr - 0.042], [0, PI / 2, 0], { noWear: true });
+    [0.0075, 0.002, -0.001, -0.004].forEach(function (dy, k) { b.add('root', 'paint', Co.mount, K.box(0.0003, k ? 0.0007 : 0.0022, k ? 0.022 : 0.016, 0.0001), [W / 2 + 0.0008, hy + 0.003 + dy, zr - 0.029 + (k ? 0 : 0.003)], null, { noWear: true }); });
+    // The cable: a grommet low on the right, a braided cable that bends down and back along the gun
+    b.add('root', 'polymer', 'polymer', K.cyl(0.0042, 0.007, 10), [W / 2 + 0.003, hy - 0.006, -0.012], [0, PI / 2, 0]);
+    var curve = new THREE.CatmullRomCurve3([new THREE.Vector3(W / 2 + 0.006, hy - 0.006, -0.012), new THREE.Vector3(W / 2 + 0.012, hy - 0.01, -0.004),
+      new THREE.Vector3(W / 2 + 0.012, y + 0.002, 0.016), new THREE.Vector3(W / 2 + 0.008, y - 0.004, 0.05), new THREE.Vector3(W / 2 + 0.006, y - 0.006, 0.09)]);
+    var cab = new THREE.TubeGeometry(curve, 24, 0.0026, 6, false).toNonIndexed(); cab.userData.round = true;
+    b.add('root', 'polymer', Co.cable, cab, [0, 0, 0]);
+    var g = b.build('lowlight');
+    var deep = new THREE.Mesh(new THREE.CircleGeometry(0.0088, 18), new THREE.MeshBasicMaterial({ color: 0x06090a })); deep.position.set(0, cy + 0.001, zf - 0.0032); deep.rotation.y = PI; g.add(deep); // the dark inside behind the glass
+    var iris = new THREE.Mesh(new THREE.RingGeometry(0.0034, 0.0056, 18), new THREE.MeshBasicMaterial({ color: Co.lens || 0x2f8a92, transparent: true, opacity: 0.55 })); iris.position.set(0, cy + 0.001, zf - 0.0036); iris.rotation.y = PI; g.add(iris); // a cyan ring deep in the lens
+    var glass = new THREE.Mesh(new THREE.CircleGeometry(0.0086, 18), lensMat(Co.lens || 0x2f7f86, 0.45)); glass.name = 'lens'; glass.position.set(0, cy + 0.001, zf - 0.0072); glass.rotation.y = PI; glass.renderOrder = 10; g.add(glass);
+    var rear = new THREE.Mesh(new THREE.CircleGeometry(0.0095, 16), lensMat(0x9fb8a8, 0.1)); rear.name = 'lens'; rear.position.set(0, cy + 0.001, zr + 0.0115); rear.rotation.y = PI; rear.renderOrder = 10; g.add(rear);
+    if (Co.glow) litBox(g, Co.glow, 0.0006, 0.0025, 0.004, -(W / 2 + 0.0004), hy + 0.008, zr - 0.016, 'powerLight');
     g.userData.centre = cy; g.userData.hideAimed = true; g.userData.scope = true;
     return g;
   }
@@ -548,7 +609,8 @@ var AttachModels = (function () {
   // drum in three segments split by gunmetal seam rings, pale ship-panel inlays on the caps round a six-sided gunmetal hub, a gunmetal collar on the feed
   // tower with a lit cyan indicator, a lit cyan light line along the drum's right side (a round-count window look, not a working gauge), an angular
   // release tab on top and three vent slots by the saddle. Colours: CONFIG.attachments.looks.drumSci.
-  function magDrum(d, o) {
+  function magDrum(d, o) { var k = AC().drumOption || 'front'; return k === 'front' ? magDrumFront(d, o) : k === 'side' ? magDrumSide(d, o) : magDrumSci(d, o); }
+  function magDrumSci(d, o) {
     var b = K.builder(), Co = C(d), i;
     var TW = 0.024, TD = 0.044, TH = 0.05;                  // feed tower: width, depth, height
     var R = 0.056, DL = 0.1, zc = -0.022, yc = -TH - R + 0.012; // drum: radius, length along z, centre
@@ -604,7 +666,8 @@ var AttachModels = (function () {
   }
   // 2026-11-29 (Laurent): three more Grip items, all on the Foregrip's rail point (mount 'foregrip'; the left hand moves to them the same way).
   // Shapes [CLAUDE]; the Side Grip from his reference (a polymer grip with a thumb shelf, on a short rail block under the handguard).
-  function angledGrip(d) { // origin on the rail; a long wedge under the rail, sloping down toward the muzzle (-z), a lip at its front
+  function angledGrip(d) { return (AC().angledOption || 'loop') === 'loop' ? angledLoop(d) : angledWedge(d); }
+  function angledWedge(d) { // origin on the rail; a long wedge under the rail, sloping down toward the muzzle (-z), a lip at its front
     var b = K.builder(), Co = C(d), i, T = -0.32;
     b.add('root', 'paint', Co.body, K.box(0.024, 0.008, 0.07, 0.0012), [0, -0.004, 0]);                            // the rail clamp, long
     b.add('root', 'steel', Co.trim, K.cyl(0.003, 0.028, 8), [0, -0.004, 0.024], [0, PI / 2, 0]);                     // its bolt
@@ -642,8 +705,9 @@ var AttachModels = (function () {
     b.add('root', 'steel', Co.trim, K.cyl(0.0058, 0.006, 10), [0, -0.012, -0.0245]);                           // the lens barrel
     b.add('root', 'steel', Co.knob, K.box(0.0025, 0.005, 0.012, 0.0006), [0.0098, -0.012, 0.008]);              // pressure switch lead
     b.add('root', 'paint', Co.accent, K.box(0.004, 0.003, 0.014, 0.0006), [0, -0.0235, 0.008], null, { noWear: true }); // a red index mark
+    if (d.laserColour !== undefined) [1, -1].forEach(function (sx) { b.add('root', 'paint', Co.accent, K.box(0.0008, 0.006, 0.03, 0.0003), [sx * 0.0092, -0.013, -0.002], null, { noWear: true }); }); // 2026-11-29: a band of the laser's colour down each side
     var g = b.build('laserTip');
-    var lens = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 12), new THREE.MeshBasicMaterial({ color: AC().laser.colour })); lens.name = 'laserLens';
+    var lens = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 12), new THREE.MeshBasicMaterial({ color: d.laserColour !== undefined ? d.laserColour : AC().laser.colour })); lens.name = 'laserLens'; // 2026-11-29: the Blue and Red Laser Tips' lens
     lens.position.set(0, -0.012, -0.0281); lens.rotation.y = PI; g.add(lens);
     g.userData.len = 0.024; g.userData.lens = lens;
     return g;
@@ -771,7 +835,8 @@ var AttachModels = (function () {
   // lightening window, dark inset panels with raised grip texture on the rear upright, a rubber cheek riser on two steel posts with a
   // knob (its top kept at 0.038, low for the aimed view), a steel hinge block with screws and a QD sling socket at the front joint, panel
   // lines, a ribbed rail under the belly, a ribbed rubber butt pad on a steel spacer, a sling loop. Colours: the 'ergo' look.
-  function stockErgo(d, o) {
+  function stockErgo(d, o) { return (AC().ergoOption || 'open') === 'open' ? stockErgoOpen(d, o) : stockErgoSculpt(d, o); }
+  function stockErgoSculpt(d, o) {
     var b = K.builder(), Co = C(d), L = (o && o.len) || 0.24, i, j, SIDE = [0, PI / 2, 0], panel = Co.panel || 'sciDark';
     b.add('root', 'polymer', Co.body, holeProfile(
       [[0.016, 0.016], [0.016, -0.03], [L * 0.3, -0.044], [L * 0.62, -0.054], [L - 0.014, -0.088], [L - 0.014, 0.014], [L * 0.8, 0.03], [L * 0.45, 0.026], [L * 0.2, 0.019]],
@@ -810,6 +875,123 @@ var AttachModels = (function () {
     var t = new THREE.TorusGeometry(0.008, 0.0016, 4, 8).toNonIndexed(); t.userData.round = true; t.rotateY(PI / 2);
     b.add('root', 'steel', Co.trim, t, [0, -0.1, L - 0.03]);
     b.add('root', 'steel', Co.trim, K.box(0.008, 0.012, 0.012, 0.001), [0, -0.09, L - 0.03]);
+    var g = b.build('ergoGrip'); g.userData.len = L; return g;
+  }
+  // ---- 2026-11-29 (Laurent's photo of a compact rifle: "Have the angled grip look like this grip, the drum mag look like this mag, and the ergo grip
+  // stock look like this stock"). The old looks stay behind CONFIG.attachments.angledOption / drumOption / ergoOption. Shapes [CLAUDE, from the photo] ----
+  // Angled Grip: a closed loop under the rail. A front post (where the left hand holds, on the rail point), a hooked lip at its foot, a long stippled
+  // bottom bar running back, a rear leg sloping up to the rail; an open window in the middle; a QD socket on the post; a rail clamp on top.
+  function angledLoop(d) {
+    var b = K.builder(), Co = C(d), i;
+    b.add('root', 'plastic', Co.body, holeProfile(
+      [[-0.008, 0], [0.055, 0], [0.055, -0.008], [0.036, -0.062], [0.032, -0.076], [0.02, -0.083], [-0.008, -0.088], [-0.018, -0.085], [-0.019, -0.073], [-0.009, -0.068], [-0.008, -0.01]],
+      [[0.008, -0.012], [0.04, -0.012], [0.024, -0.058], [0.018, -0.066], [0.008, -0.068]], 0.022, 0.003));
+    b.add('root', 'paint', Co.body, K.box(0.024, 0.007, 0.066, 0.0012), [0, -0.0035, 0.023]);                                // the rail clamp along the top
+    [0.004, 0.044].forEach(function (z) { b.add('root', 'steel', Co.trim, K.cyl(0.0026, 0.026, 8), [0, -0.004, z], [0, PI / 2, 0]); }); // its two bolts
+    // stippled panels on the bottom bar's sides and a ribbed belly under it
+    [1, -1].forEach(function (sx) {
+      b.add('root', 'polymer', Co.panel || 'polymer', K.profile([[-0.004, -0.072], [0.024, -0.069], [0.026, -0.079], [-0.004, -0.083]], 0.0012, 0.0002), [sx * 0.0112, 0, 0], null, { noWear: true });
+      for (i = 0; i < 5; i++) b.add('root', 'polymer', 'polymer', K.box(0.0014, 0.0016, 0.0016, 0.0002), [sx * 0.0119, -0.0745 - (i % 2) * 0.004, -0.001 + i * 0.0055], null, { noWear: true });
+      b.add('root', 'steel', Co.trim, K.cyl(0.0042, 0.0014, 10), [sx * 0.0112, -0.04, 0], [0, PI / 2, 0]);                    // the QD socket on the post
+      b.add('root', 'polymer', 'polymer', K.cyl(0.0024, 0.0016, 8), [sx * 0.0116, -0.04, 0], [0, PI / 2, 0], { noWear: true });
+    });
+    for (i = 0; i < 6; i++) b.add('root', 'polymer', 'polymer', K.box(0.02, 0.0012, 0.0024, 0.0003), [0, -0.0885 + i * 0.0009, -0.003 + i * 0.0045], [-0.18, 0, 0], { noWear: true }); // grip ribs under the bar
+    var g = b.build('angledGrip'); g.userData.len = 0.088; return g;
+  }
+  // Drum Mag: a fat drum lying side-on across the gun (its flat faces left and right) under a short feed tower; a stepped block over the drum's top,
+  // a raised rim and a big winding knob with a cap on the left face, two seam bands, a latch at the front foot. The cyan light line (the rounds-left
+  // gauge, drumGauge) stays, along the left face under the knob. Origin at the top of the magazine in the magwell, down -y, forward -z.
+  function magDrumSide(d, o) {
+    var b = K.builder(), Co = C(d), i;
+    var TW = 0.024, TD = 0.044, TH = 0.046, R = 0.058, DW = 0.078, zc = -0.012, yc = -TH - R + 0.016;
+    var trim = Co.trim || 'frame', knob = Co.knob || trim, SX = [0, PI / 2, 0];
+    b.add('root', 'plastic', Co.body, K.box(TW, TH, TD, 0.002), [0, -TH / 2, 0]);                                              // the feed tower
+    b.add('root', 'steel', trim, K.box(TW + 0.004, 0.008, TD + 0.004, 0.002), [0, -0.016, 0]);                                 // its collar
+    b.add('root', 'plastic', Co.body, K.cyl(R, DW, 28), [0, yc, zc], SX);                                                      // the drum
+    [-1, 1].forEach(function (sx) {
+      b.add('root', 'plastic', Co.body, K.cyl(R - 0.004, 0.004, 28), [sx * (DW / 2 + 0.002), yc, zc], SX);                     // the face plates
+      b.add('root', 'plastic', Co.body, ring(R - 0.004, R - 0.011, 0.004, 28), [sx * (DW / 2 + 0.005), yc, zc], SX);            // their raised rims
+      b.add('root', 'steel', trim, K.cyl(R + 0.0012, 0.004, 28), [sx * DW / 4, yc, zc], SX, { noWear: true });                  // the seam bands
+    });
+    // the winding knob on the left face: a hub, a ridged knob, a cap
+    b.add('root', 'plastic', Co.body, K.cyl(0.02, 0.006, 20), [-(DW / 2 + 0.007), yc, zc], SX);
+    knurl(b, knob, -(DW / 2 + 0.014), yc, zc, 0.012, 0.01, 'x', 16);
+    b.add('root', 'steel', trim, K.cyl(0.0065, 0.004, 12), [-(DW / 2 + 0.021), yc, zc], SX);
+    // the stepped block over the drum's top, joining the tower
+    b.add('root', 'plastic', Co.body, K.box(DW * 0.86, 0.026, 0.066, 0.004), [0, yc + R - 0.006, zc + 0.006]);
+    b.add('root', 'plastic', Co.body, K.box(DW * 0.62, 0.012, 0.046, 0.003), [0, yc + R + 0.012, zc + 0.012]);
+    [-1, 1].forEach(function (sx) { b.add('root', 'steel', trim, K.box(0.0012, 0.01, 0.05, 0.0004), [sx * DW * 0.43, yc + R - 0.006, zc + 0.006], null, { noWear: true }); }); // its side grooves
+    // the latch at the front foot
+    b.add('root', 'steel', trim, K.box(0.03, 0.012, 0.014, 0.002), [0, yc - R + 0.012, zc - R + 0.006]);
+    b.add('root', 'steel', knob, K.cyl(0.0035, 0.034, 8), [0, yc - R + 0.012, zc - R - 0.002], SX);
+    var g = b.build('drumMag');
+    var glowM = new THREE.MeshBasicMaterial({ color: Co.glow || 0x3fd0dc });
+    var LL = 0.064, lineG = new THREE.BoxGeometry(0.0012, 0.004, LL); lineG.translate(0, 0, -LL / 2);
+    var line = new THREE.Mesh(lineG, glowM); line.name = 'drumLight'; line.position.set(-(DW / 2 + 0.0047), yc - 0.036, zc + LL / 2); g.add(line);
+    g.userData.gauge = line;
+    g.userData.len = -(yc - R); return g;
+  }
+  // 2026-11-29 (Laurent, a photo of a gold compact rifle: "the drum's cylindrical shape should be rotate 90 degrees so it circular shape is aligned
+  // with the barrel of the gun, not perpendicular to it"): look 'side' turned a quarter turn about the vertical, its round faces front and back.
+  // The feed tower stays in the magwell; the knob and its hub on the front face (toward the muzzle, like the photo's hub), the seam bands round
+  // the drum, the stepped block over its top running along the gun, the latch under the front face. The cyan light line (the rounds-left gauge,
+  // drumGauge, scales z) runs along the drum's left side, shortening toward the rear. Origin at the top of the magazine in the magwell, down -y,
+  // forward -z.
+  function magDrumFront(d, o) {
+    var b = K.builder(), Co = C(d);
+    var TW = 0.024, TD = 0.044, TH = 0.046, R = 0.058, DW = 0.078, zc = -0.012, yc = -TH - R + 0.016;
+    var trim = Co.trim || 'frame', knob = Co.knob || trim, SX = [0, PI / 2, 0], fz = zc - DW / 2; // fz: the front face
+    b.add('root', 'plastic', Co.body, K.box(TW, TH, TD, 0.002), [0, -TH / 2, 0]);                                              // the feed tower
+    b.add('root', 'steel', trim, K.box(TW + 0.004, 0.008, TD + 0.004, 0.002), [0, -0.016, 0]);                                 // its collar
+    b.add('root', 'plastic', Co.body, K.cyl(R, DW, 28), [0, yc, zc]);                                                          // the drum, axis along the barrel
+    [-1, 1].forEach(function (sz) {
+      b.add('root', 'plastic', Co.body, K.cyl(R - 0.004, 0.004, 28), [0, yc, zc + sz * (DW / 2 + 0.002)]);                     // the face plates
+      b.add('root', 'plastic', Co.body, ring(R - 0.004, R - 0.011, 0.004, 28), [0, yc, zc + sz * (DW / 2 + 0.005)]);            // their raised rims
+      b.add('root', 'steel', trim, K.cyl(R + 0.0012, 0.004, 28), [0, yc, zc + sz * DW / 4], null, { noWear: true });            // the seam bands
+    });
+    // the winding knob on the front face: a hub, a ridged knob, a cap
+    b.add('root', 'plastic', Co.body, K.cyl(0.02, 0.006, 20), [0, yc, fz - 0.007]);
+    knurl(b, knob, 0, yc, fz - 0.014, 0.012, 0.01, 'z', 16);
+    b.add('root', 'steel', trim, K.cyl(0.0065, 0.004, 12), [0, yc, fz - 0.021]);
+    // the stepped block over the drum's top, joining the tower, running along the gun
+    b.add('root', 'plastic', Co.body, K.box(0.066, 0.026, DW * 0.86, 0.004), [0, yc + R - 0.006, zc]);
+    b.add('root', 'plastic', Co.body, K.box(0.046, 0.012, DW * 0.62, 0.003), [0, yc + R + 0.012, zc]);
+    [-1, 1].forEach(function (sx) { b.add('root', 'steel', trim, K.box(0.0012, 0.01, DW * 0.64, 0.0004), [sx * 0.0332, yc + R - 0.006, zc], null, { noWear: true }); }); // its side grooves
+    // the latch under the front face
+    b.add('root', 'steel', trim, K.box(0.03, 0.012, 0.014, 0.002), [0, yc - R + 0.01, fz - 0.002]);
+    b.add('root', 'steel', knob, K.cyl(0.0035, 0.034, 8), [0, yc - R + 0.01, fz - 0.01], SX);
+    var g = b.build('drumMag');
+    var glowM = new THREE.MeshBasicMaterial({ color: Co.glow || 0x3fd0dc });
+    var LL = 0.064, lineG = new THREE.BoxGeometry(0.0012, 0.004, LL); lineG.translate(0, 0, -LL / 2);
+    var line = new THREE.Mesh(lineG, glowM); line.name = 'drumLight'; line.position.set(-(R + 0.0026), yc - 0.012, zc + LL / 2); g.add(line);
+    g.userData.gauge = line;
+    g.userData.len = -(yc - R); return g;
+  }
+  // Ergo Grip: a big fixed stock with an open triangle. A straight comb from the joint to the butt, a tall butt with a rubber pad, a lower leg
+  // that runs from the heel forward and down to a foot just behind the gun's grip, a large window between them; a QD socket, a sling slot near
+  // the butt, a dark inset on the butt's side, the steel hinge block at the joint.
+  function stockErgoOpen(d, o) {
+    var b = K.builder(), Co = C(d), L = (o && o.len) || 0.24, i, SIDE = [0, PI / 2, 0], panel = Co.panel || 'sciDark';
+    b.add('root', 'plastic', Co.body, holeProfile(
+      [[0.016, 0.018], [L - 0.012, 0.024], [L - 0.012, -0.1], [L - 0.03, -0.106], [0.07, -0.15], [0.05, -0.158], [0.03, -0.152], [0.026, -0.13], [0.03, -0.04], [0.016, -0.028]],
+      [[0.05, 0.0], [L - 0.04, 0.004], [L - 0.04, -0.075], [0.07, -0.126], [0.05, -0.122]], 0.032, 0.004));
+    b.add('root', 'steel', Co.trim, K.box(0.036, 0.046, 0.02, 0.003), [0, -0.005, 0.008]);                                      // the hinge block
+    [[0.008, 0.004], [-0.018, 0.004], [0.008, 0.013], [-0.018, 0.013]].forEach(function (p) { [1, -1].forEach(function (s) { b.add('root', 'steel', Co.trim, K.cyl(0.0022, 0.0012, 6), [s * 0.0186, p[0], p[1]], SIDE); }); });
+    [1, -1].forEach(function (s) {
+      b.add('root', 'polymer', panel, K.profile([[L - 0.046, 0.016], [L - 0.018, 0.018], [L - 0.018, -0.03], [L - 0.04, -0.014]], 0.0012, 0.0002), [s * 0.0162, 0, 0], null, { noWear: true }); // the dark inset on the butt
+      b.add('root', 'steel', Co.trim, K.cyl(0.0055, 0.003, 10), [s * 0.0165, -0.012, 0.03], SIDE);                             // QD sockets by the joint
+      b.add('root', 'polymer', 'polymer', K.cyl(0.003, 0.0034, 8), [s * 0.0165, -0.012, 0.03], SIDE, { noWear: true });
+      b.add('root', 'polymer', 'polymer', K.box(0.0006, 0.0008, L - 0.09), [s * 0.0162, 0.016, L * 0.5], [-0.02, 0, 0], { noWear: true }); // a panel line along the comb
+      b.add('root', 'polymer', 'polymer', K.box(0.0006, 0.0008, L - 0.12), [s * 0.0162, -0.126, (L + 0.06) / 2], [-Math.atan2(0.044, L - 0.1), 0, 0], { noWear: true }); // and along the diagonal leg
+    });
+    b.add('root', 'polymer', 'polymer', K.box(0.034, 0.005, 0.014, 0.002), [0, -0.05, L - 0.026], null, { noWear: true });   // the sling slot through the butt
+    b.add('root', 'polymer', Co.pad, K.box(0.034, 0.008, 0.03, 0.003), [0, -0.153, 0.049], [0.1, 0, 0]);                       // a rubber foot under the pillar
+    for (i = 0; i < 4; i++) b.add('root', 'polymer', 'polymer', K.box(0.033, 0.0015, 0.016, 0.0003), [0, -0.08 - i * 0.014, 0.0285], [0, 0, 0], { noWear: true }); // grip ribs on the pillar's front
+    // the butt: a steel spacer, a ribbed rubber pad, two screws
+    b.add('root', 'steel', Co.trim, K.box(0.034, 0.132, 0.003, 0.0008), [0, -0.044, L - 0.0105]);
+    b.add('root', 'polymer', Co.pad, K.box(0.037, 0.134, 0.01, 0.003), [0, -0.044, L - 0.004]);
+    for (i = 0; i < 6; i++) b.add('root', 'polymer', Co.pad, K.box(0.038, 0.0025, 0.011, 0.0006), [0, 0.012 - i * 0.022, L - 0.004], null, { noWear: true });
+    [0.004, -0.09].forEach(function (y) { b.add('root', 'steel', Co.trim, K.cyl(0.0025, 0.0015, 6), [0, y, L + 0.0015]); });
     var g = b.build('ergoGrip'); g.userData.len = L; return g;
   }
   // Predator Stock (2026-11-21 polish): an angular wedge frame. Hinge block, a top bar with a dark inset panel, grip texture and an amber
@@ -862,8 +1044,77 @@ var AttachModels = (function () {
   }
 
 
+  // ---- 2026-11-29 (Laurent picked them from Claude's proposals): Booster, Twin Clip, Stub Grip, Bracer Stock. Shapes [CLAUDE] ----
+  // 2026-11-29 (Laurent's picture): the Booster is a white can: a black base with a flange on the barrel, a thin red line, a white body with two
+  // staggered rows of round holes, a domed front cap with a seam, a dark bore in the dome, a small warning triangle and two dark lines where the
+  // stencil text would be (no lettering). Origin at the rear face on the barrel axis, toward -z [CLAUDE: sizes]
+  function radial(geo, a) { geo.rotateY(PI / 2); geo.rotateZ(a); return geo; } // a part along z turned to stand out from the can at angle a
+  function booster(d) {
+    var b = K.builder(), Co = C(d), L = LEN.Booster, R = 0.0165, i, k;
+    var zb = -0.022, zw = -0.061;                                                                                          // the base's front, the white body's front
+    b.add('root', 'steel', Co.trim, K.cyl(R + 0.0018, 0.004, 18), [0, 0, -0.002]);                                         // the flange
+    b.add('root', 'steel', Co.trim, K.cyl(R, -zb - 0.004, 18), [0, 0, (zb - 0.004) / 2]);                                  // the black base
+    b.add('root', 'steel', Co.knob, K.cyl(R + 0.0002, 0.0012, 18), [0, 0, -0.012], null, { noWear: true });                // a groove round it
+    b.add('root', 'paint', Co.accent, K.cyl(R + 0.0003, 0.0022, 18), [0, 0, zb - 0.0011], null, { noWear: true });        // the red line
+    b.add('root', 'plastic', Co.body, K.cyl(R, zb - zw - 0.0022, 18), [0, 0, (zb - 0.0022 + zw) / 2], null, { noWear: true });                       // the white body
+    b.add('root', 'paint', Co.knob, K.cyl(R + 0.0002, 0.0008, 18), [0, 0, zw + 0.0004], null, { noWear: true });           // the dome's seam
+    var dome = new THREE.SphereGeometry(R, 18, 6, 0, PI * 2, 0, PI / 2); dome.rotateX(-PI / 2); dome.scale(1, 1, 0.62); dome = dome.toNonIndexed(); dome.userData.round = true;
+    b.add('root', 'plastic', Co.body, dome, [0, 0, zw], null, { noWear: true });                                                                     // the domed front cap
+    b.add('root', 'steel', Co.knob, K.cyl(0.0052, 0.003, 12), [0, 0, zw - R * 0.62 + 0.0008]);                              // the bore in the dome
+    for (k = 0; k < 2; k++) for (i = 0; i < 6; i++) {                                                                     // two staggered rows of holes
+      var a = (i + k * 0.5) / 6 * PI * 2, rr = R - 0.0004;
+      b.add('root', 'paint', Co.knob, radial(K.cyl(k ? 0.0031 : 0.0026, 0.0012, 10), a), [Math.cos(a) * rr, Math.sin(a) * rr, zw + 0.011 + k * 0.011], null, { noWear: true });
+    }
+    var tri = new THREE.CylinderGeometry(0.0028, 0.0028, 0.0006, 3).toNonIndexed(); tri.rotateY(PI / 6); tri.rotateZ(-PI / 2); tri.rotateX(0); // a flat triangle facing +x
+    b.add('root', 'paint', Co.warn, tri, [R + 0.0001, -0.004, zb - 0.0065], [0, 0, 0], { noWear: true });                 // the warning triangle
+    [0, 0.0024].forEach(function (dy) { b.add('root', 'paint', Co.knob, K.box(0.0003, 0.0007, 0.009, 0.0001), [R + 0.0001, 0.0035 + dy, zb - 0.0075], null, { noWear: true }); }); // the stencil lines
+    var g = b.build('booster'); g.userData.len = L; return g;
+  }
+  function magTwin(d, o) { // origin at the bottom face of the magazine: a steel coupler round the gun's clip and a second clip beside it, to the right (+x)
+    var b = K.builder(), Co = C(d), w = (o && o.w) || 0.028, dd = (o && o.d) || 0.04, H = 0.068, gap = 0.004, x2 = w + gap, i;
+    b.add('root', 'polymer', Co.body, K.box(w, H, dd, 0.0015), [x2, H / 2 - 0.006, 0]);                                   // the second clip, its feed lips level with the first one's body
+    for (i = 0; i < 3; i++) b.add('root', 'polymer', Co.body, K.box(w + 0.0012, 0.003, dd - 0.006, 0.0005), [x2, 0.008 + i * 0.016, 0], null, { noWear: true }); // its ribs
+    b.add('root', 'steel', 'brass', K.box(w * 0.5, 0.004, dd * 0.7, 0.001), [x2, H - 0.004, 0.002]);                        // the top round
+    b.add('root', 'steel', Co.trim, K.box(w + 0.003, 0.005, dd + 0.003, 0.0012), [x2, -0.0085, 0]);                         // its floor plate
+    b.add('root', 'steel', Co.trim, K.box(w + 0.003, 0.005, dd + 0.003, 0.0012), [0, -0.0025, 0]);                          // the gun's clip's floor plate
+    [0.012, 0.042].forEach(function (y) { b.add('root', 'steel', Co.trim, K.box(w * 2 + gap + 0.006, 0.008, dd * 0.5, 0.0015), [x2 / 2, y, 0]); }); // the two coupler clamps
+    [0.012, 0.042].forEach(function (y) { b.add('root', 'steel', Co.knob || Co.trim, K.cyl(0.0028, 0.004, 8), [x2 + w / 2 + 0.004, y, 0], [0, PI / 2, 0]); }); // their screws
+    if (Co.accent) b.add('root', 'polymer', Co.accent, K.box(w + 0.0014, 0.005, dd + 0.0014, 0.0005), [x2, 0.027, 0], null, { noWear: true }); // a band on the spare
+    var g = b.build('twinClip'); g.userData.len = 0.011; return g;
+  }
+  function stubGrip(d) { // origin on the rail; a short fat stub, hangs 0.05 m
+    var b = K.builder(), Co = C(d), i;
+    b.add('root', 'paint', Co.body, K.box(0.024, 0.008, 0.032, 0.0012), [0, -0.004, 0]);                                   // the rail clamp
+    b.add('root', 'steel', Co.trim, K.cyl(0.003, 0.028, 8), [0, -0.004, 0.0], [0, PI / 2, 0]);                             // its bolt
+    b.add('root', 'polymer', 'polymer', K.box(0.03, 0.038, 0.03, 0.009), [0, -0.027, 0]);                                  // the stub
+    for (i = 0; i < 3; i++) b.add('root', 'polymer', Co.body, K.box(0.031, 0.0025, 0.031, 0.0008), [0, -0.017 - i * 0.009, 0], null, { noWear: true }); // grip bands
+    b.add('root', 'steel', Co.trim, K.cyl(0.0125, 0.006, 10), [0, -0.047, 0], [PI / 2, 0, 0]);                              // the round end cap
+    if (Co.accent) b.add('root', 'paint', Co.accent, K.cyl(0.0127, 0.0016, 10), [0, -0.0445, 0], [PI / 2, 0, 0], { noWear: true }); // a band on it
+    var g = b.build('stubGrip'); g.userData.len = 0.05; return g;
+  }
+  // The Bracer Stock: a skeleton frame (top and bottom bars), a tall cheek rest on two posts with a knurled lock, a wide butt pad with
+  // brace plates on its sides that wrap the shoulder, a sling loop
+  function stockBracer(d, o) {
+    var b = K.builder(), Co = C(d), L = (o && o.len) || 0.24;
+    sHinge(b, Co, -0.012, 0.04);
+    b.add('root', 'polymer', Co.body, K.box(0.026, 0.014, L - 0.03, 0.004), [0, 0.004, 0.015 + (L - 0.03) / 2]);          // the top bar
+    b.add('root', 'polymer', Co.body, K.box(0.024, 0.012, L - 0.05, 0.004), [0, -0.05, 0.03 + (L - 0.05) / 2], [0.08, 0, 0]); // the bottom bar, sloping down to the pad
+    b.add('root', 'polymer', Co.body, K.box(0.024, 0.06, 0.014, 0.003), [0, -0.022, 0.03]);                                // the front upright
+    sLine(b, 0.0132, 0.004, L * 0.5, L - 0.08);
+    if (Co.accent) [1, -1].forEach(function (s) { b.add('root', 'paint', Co.accent, K.box(0.0008, 0.0016, L * 0.35, 0.0003), [s * 0.0133, 0.0, L * 0.5], null, { noWear: true }); });
+    [-0.02, 0.02].forEach(function (dz) { b.add('root', 'steel', Co.trim, K.cyl(0.003, 0.026, 8), [0, 0.022, L * 0.5 + dz], [PI / 2, 0, 0]); }); // the cheek rest's posts
+    b.add('root', 'polymer', Co.pad, K.box(0.03, 0.012, 0.085, 0.005), [0, 0.04, L * 0.5]);                                 // the cheek rest
+    knurl(b, Co.trim, 0.016, 0.022, L * 0.5, 0.005, 0.008, 'x', 8);                                                          // its lock knob
+    b.add('root', 'steel', Co.trim, K.box(0.03, 0.08, 0.012, 0.002), [0, -0.022, L - 0.036]);                                // the rear frame
+    sButt(b, Co, L - 0.03, -0.026, 0.04, 0.11, 0.028);
+    [1, -1].forEach(function (s) { b.add('root', 'polymer', Co.pad, K.box(0.006, 0.07, 0.03, 0.002), [s * 0.022, -0.026, L - 0.006], [0, s * 0.35, 0]); }); // the brace plates
+    sLoop(b, Co, -0.056, L * 0.6);
+    var g = b.build('bracer'); g.userData.len = L; return g;
+  }
+
   var MAKERS = { Reflex: reflex, Tube: tube, Scope: scope, Holo: holo, Suppressor: suppressor, Silencer: silencer, Muffle: muffle, Compensator: compensator, FlashHider: flashHider, Choke: choke,
-    MagExt: magExt, MagDrum: magDrum, MagFast: magFast, Foregrip: foregrip, AngledGrip: angledGrip, WeightedGrip: weightedGrip, SideGrip: sideGrip, Laser: laser, Light: light, StockElbow: stockElbow, StockErgo: stockErgo, StockPredator: stockPredator, StockLight: stockLight };
+    MagExt: magExt, MagDrum: magDrum, MagFast: magFast, Foregrip: foregrip, AngledGrip: angledGrip, WeightedGrip: weightedGrip, SideGrip: sideGrip, Laser: laser, Light: light, StockElbow: stockElbow, StockErgo: stockErgo, StockPredator: stockPredator, StockLight: stockLight,
+    Booster: booster, MagTwin: magTwin, StubGrip: stubGrip, StockBracer: stockBracer }; // 2026-11-29
   var SIGHTS = { Reflex: 1, Tube: 1, Scope: 1, Holo: 1 };
   function make(attId, o) {
     var d = def(attId); if (!d || !MAKERS[d.model]) return null;
@@ -1016,6 +1267,7 @@ var AttachModels = (function () {
     var d = def(attId), out = new THREE.Group(), inner = new THREE.Group();
     inner.add(g);
     if (d.mount === 'magwell') g.rotation.x = PI;                                          // a magazine piece stands on its plate
+    if (d.shelfRot) g.rotation.set(d.shelfRot[0] * PI / 180, d.shelfRot[1] * PI / 180, d.shelfRot[2] * PI / 180); // 2026-11-29: an item turned to show its face on its own (the Drum Mag)
     out.add(inner); out.updateMatrixWorld(true);
     var box = new THREE.Box3().setFromObject(inner), c = box.getCenter(new THREE.Vector3());
     inner.position.set(-c.x, -box.min.y, -c.z);

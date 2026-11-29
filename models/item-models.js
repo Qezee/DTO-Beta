@@ -973,7 +973,7 @@ var ItemModels = (function () {
   };
   SHELL0 = SHELL;
   var shellMatC = {}, pitTexC = null;
-  // 2026-11-25: the Dark Chitin Piece's palette (CONFIG.centipedes.game.loot.chitinLook), the Centipede's colours on the same shard
+  // 2026-11-25: the Dark Chitin Piece's palette (the Dark Chitin Chunk's since 2026-11-29) (CONFIG.centipedes.game.loot.chitinLook), the Centipede's colours on the same shard
   function darkShell() { return (CONFIG.centipedes && CONFIG.centipedes.game && CONFIG.centipedes.game.loot && CONFIG.centipedes.game.loot.chitinLook) || SHELL; }
   function shellMat(P) {
     P = P || SHELL; var key = P === SHELL ? 'pod' : 'dark';
@@ -1213,14 +1213,14 @@ var ItemModels = (function () {
       if (!clean) mesh(L, blob(0.03, 0.022, 0.028, 1, 0.5, 2), podMat('flesh', 1.0), [-0.2, 0, 0.004]);
       return [0.42, 0.06, 0.1];
     }
-    if (it === 'chitinPiece' || it === 'darkChitin') { // one shard of three plates, tipped up on one broken edge so the rim and the hollow show
-      // darkChitin (2026-11-25, Laurent): exactly the Chitin Piece, in the Centipede's colours
-      shardMesh(L, { pal: it === 'darkChitin' ? darkShell() : null, w: 0.13, d: 0.12, h: 0.022, t: 0.006, segs: 3, ridge: 0.007, keel: 0.006, jag: 0.22, bite: 0.25, biteAt: 2.2, seed: 3, spike: 0.013,
+    if (it === 'chitinPiece') { // one shard of three plates, tipped up on one broken edge so the rim and the hollow show
+      shardMesh(L, { w: 0.13, d: 0.12, h: 0.022, t: 0.006, segs: 3, ridge: 0.007, keel: 0.006, jag: 0.22, bite: 0.25, biteAt: 2.2, seed: 3, spike: 0.013,
         cols: [-1, -0.62, -0.28, 0, 0.28, 0.62, 1] }, !clean, [0, 0, 0], [0, 0.5, -0.32]);
       var bp = bounds(L); return [bp.max.x - bp.min.x, bp.max.y, bp.max.z - bp.min.z];
     }
-    if (it === 'chitinChunk') { // a big piece of back shell: four plates, spikes on the keel
-      shardMesh(L, { w: 0.3, d: 0.27, h: 0.06, t: 0.011, segs: 4, ridge: 0.014, keel: 0.012, jag: 0.22, bite: 0.38, biteAt: -0.7, seed: 4, spike: 0.022, noMid: true, // its hollow faces the floor
+    if (it === 'chitinChunk' || it === 'darkChitin') { // a big piece of back shell: four plates, spikes on the keel
+      // darkChitin (2026-11-29, Laurent): the Dark Chitin Chunk, exactly the Chitin Chunk, in black (was the Chitin Piece shard)
+      shardMesh(L, { pal: it === 'darkChitin' ? darkShell() : null, w: 0.3, d: 0.27, h: 0.06, t: 0.011, segs: 4, ridge: 0.014, keel: 0.012, jag: 0.22, bite: 0.38, biteAt: -0.7, seed: 4, spike: 0.022, noMid: true, // its hollow faces the floor
         cols: [-1, -0.62, -0.28, 0, 0.28, 0.62, 1], rows: [0, 0.88] }, !clean, [0, 0, 0], [0, 0.25, 0]);
       var bc = bounds(L); return [bc.max.x - bc.min.x, bc.max.y, bc.max.z - bc.min.z];
     }
@@ -1271,7 +1271,7 @@ var ItemModels = (function () {
   function bioB(b, L, sp) { // field-dressed: cleaned (no torn flesh), plates tied with cord, soft parts in a rag wrap tied round
     var it = sp.item, sz = bioPart(L, it, true); mergeBio(L); var hard = it === 'mandible' || it === 'chitinPiece' || it === 'darkChitin' || it === 'chitinChunk';
     if (!hard) b.add('root', 'cloth', 'medCream', blob(sz[0] * 0.3, sz[1] * 0.62, sz[2] * 0.58, 1, 0.18, 21), [-sz[0] * 0.17, -sz[1] * 0.05, 0], null, { noWear: true }); // the rag wrapped round half of it
-    var xs = it === 'chitinPiece' || it === 'darkChitin' ? [0] : it === 'broodGland' ? [sz[0] * 0.02] : [-sz[0] * 0.22, sz[0] * 0.22]; // one cord on the Gland keeps it under budget
+    var xs = it === 'chitinPiece' ? [0] : it === 'broodGland' ? [sz[0] * 0.02] : [-sz[0] * 0.22, sz[0] * 0.22]; // one cord on the Gland keeps it under budget
     xs.forEach(function (x) { b.add('root', 'cloth', 'shivRag', new THREE.TorusGeometry(1, 0.07, 3, 8).toNonIndexed(), [x, sz[1] * 0.5, 0], [0, PI / 2, 0], { noWear: true, scale: [sz[2] * 0.54, sz[1] * 0.56, 0.12] }); }); // a cord about 1.7 cm wide
   }
   function bioC(b, L, sp) { // specimen: a clear sealed bag round the part, a white seal strip, a BIO tag
@@ -2520,7 +2520,7 @@ var ItemModels = (function () {
   var MODELLED = { quest: ['importantDocument', 'doctorsNote', 'doctorsApple', 'recipeBookRig', 'recipeBookAsclepius', 'captainsJournal'], // 2026-11-26: the Recipe Books; 2026-11-27: the Captain's Journal
     // 2026-11-23: the Supply Document; 2026-11-26: the Doctor's Note, The Apple
     upgrade: ['bolts', 'metalPlates', 'batteries', 'wires', 'pipe', 'electricPanel', 'toolbox', 'holoScreen', 'holoChip', 'motherboard', 'multitool', 'sealingGel', 'emc', 'fiberOptic', 'brokenHolo', 'lightstick', 'fuelCanister'], // 2026-11-25: Small Fuel Canister // 2026-11-23: BPHS and Light Stick moved here from Valuables (Hardware) // 2026-11-17: four more (NEWITEMS, three looks) // batch 3 added the high tier
-    bio: ['mandible', 'chitinPiece', 'chitinChunk', 'podFlesh', 'podOrgan', 'broodGland', 'roachHead', 'darkChitin', 'hybridChitin'], // batch 4; Roach Head 2026-11-17; Dark Chitin Piece 2026-11-25
+    bio: ['mandible', 'chitinPiece', 'chitinChunk', 'podFlesh', 'podOrgan', 'broodGland', 'roachHead', 'darkChitin', 'hybridChitin'], // batch 4; Roach Head 2026-11-17; Dark Chitin Piece 2026-11-25 (Chunk 2026-11-29)
     valuable: ['mre', 'waterBottle', 'ledPicture', 'bookDawn', 'bookBirds', 'bookTree', 'bookStar', 'bookArmoury', 'bookTides', 'bookEngine', 'bookNight', 'bookRings', 'bookAstropod', 'sunAmulet', 'cigarette', 'contraband', 'springStick', 'per4m',
       'rationCrackers', 'flask', 'drinkingGlass', 'liquor', 'coffee', 'soilJar', 'plushie', 'redEpsis', 'blueEpsis', 'dietEpsis', 'superEpsis', 'liteEpsis', 'foodPaste', 'pillBottle', 'rags', 'utensil', 'feralTomato'], // 2026-11-25: five more (NEWITEMS); 2026-11-17: seven more (NEWITEMS); 2026-11-21 Epsis Cola
     med: ['testTubes', 'bloodSample', 'surgeryTools', 'antibiotics'], // 2026-11-17: unusable Medical items (NEWITEMS; viewer group 'medical') // batch 5; cigarette 2026-11-16 (R422); Contraband, Spring Stick 2026-11-16
