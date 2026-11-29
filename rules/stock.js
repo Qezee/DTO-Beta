@@ -5,7 +5,7 @@
 // Shape (CONFIG.hub.stock once it is put in the game; STOCKroom's draft until then):
 //   { restockMin: 8,                         // a raid restocks the traders only if its timer reached this many minutes
 //     traders: { <traderId>: {
-//       sells: { <item key>: { chance: 0..100, rolls: 1, always: false, price: 0 } },
+//       sells: { <item key>: { chance: 0..100, rolls: 1, always: false, price: 0, lock: '<flag>' | 'quest:<id>' (optional) } },
 //       buysAll: true, buyPrice: 0,          // buys any item at buyPrice (items in `buys` override it)
 //       buys: { <item key>: { price: 0, no: false } },         // no: true = refuses this item; an item it sells and has no
 //                                                              // entry here is bought at half its sell price (R1010)
@@ -34,8 +34,13 @@ var StockRules = (function () {
     if (f.indexOf('quest:') === 0) { var q = gate.quests && gate.quests[f.slice(6)]; return !!(q && q.state === 'done'); }
     return false;
   }
+  // 2026-11-28 (Laurent): one item may carry its own lock (sells entry lock: '<flag>' | 'quest:<id>'); it wins over its rarity's lock
+  // (the 400-Bolt Storage items a trader sells once its quest gave one).
   function locked(t, key, gate) {
-    if (!gate || !t || !t.locks) return false;
+    if (!gate || !t) return false;
+    var e = entryOf(t, key);
+    if (e && e.lock) return !opened(String(e.lock), gate);
+    if (!t.locks) return false;
     var f = lockOf(t, gate.rarityOf ? gate.rarityOf(key) : null);
     return !!f && !opened(f, gate);
   }

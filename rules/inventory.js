@@ -167,7 +167,11 @@ var InvRules = (function () {
   // 2026-11-28 (Laurent: "Accessories should be able to be put in weapon boxes"): a weapon attachment (loot category 'attachment':
   // sights, mags, grips, lasers, muzzles, stocks) goes in a Weapon Box too
   function isAccessory(it) { return !!it && it.kind === 'loot' && it.cat === 'attachment'; }
-  function onlyLabel(box) { return !box || !box.only ? '' : ({ weapon: 'WEAPONS AND ATTACHMENTS ONLY', keycard: 'KEYCARDS ONLY', bolts: 'BOLTS ONLY', med: 'MEDS ONLY', gear: 'HELMETS, FLASHLIGHTS, ARMOURS ONLY' })[box.only] || ''; }
+  // 2026-11-28 (the Trash Case, the Ammo Case): 'trash' = Hardware (loot category 'upgrade', Bolts included) and Valuables (the
+  // Rations are Valuables); 'ammo' = any ammo
+  function isTrash(it) { return !!it && it.kind === 'loot' && (it.cat === 'upgrade' || it.cat === 'valuable'); }
+  function isAmmo(it) { return !!it && it.kind === 'ammo'; }
+  function onlyLabel(box) { return !box || !box.only ? '' : ({ weapon: 'WEAPONS AND ATTACHMENTS ONLY', keycard: 'KEYCARDS ONLY', bolts: 'BOLTS ONLY', med: 'MEDS ONLY', gear: 'HELMETS, FLASHLIGHTS, ARMOURS ONLY', trash: 'HARDWARE, VALUABLES, RATIONS ONLY', ammo: 'AMMO ONLY' })[box.only] || ''; }
   function innerCells(it) { return it && it.inner ? it.inner.cols * it.inner.rows : 0; }
   function canHold(box, it) {
     if (!box || !box.inner || !it || it === box) return false;
@@ -176,6 +180,8 @@ var InvRules = (function () {
     if (box.only === 'bolts' && !isBolts(it)) return false; // 2026-11-26: the Craftsman
     if (box.only === 'med' && !isMed(it)) return false; // 2026-11-28: the Med Case
     if (box.only === 'gear' && !isGear(it)) return false; // 2026-11-28: the Portable Wardrobe
+    if (box.only === 'trash' && !isTrash(it)) return false; // 2026-11-28: the Trash Case
+    if (box.only === 'ammo' && !isAmmo(it)) return false; // 2026-11-28: the Ammo Case
     if (it.inner && innerCells(it) >= innerCells(box)) return false;
     return true;
   }

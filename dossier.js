@@ -92,6 +92,8 @@ var Dossier = (function () {
       if (it.only === 'bolts') s.push(['Takes', 'Bolts only', null]);
       if (it.only === 'med') s.push(['Takes', 'meds only', null]); // 2026-11-28 Med Case
       if (it.only === 'gear') s.push(['Takes', 'helmets, flashlights, armours', null]); // 2026-11-28 Portable Wardrobe
+      if (it.only === 'trash') s.push(['Takes', 'Hardware, Valuables, Rations', null]); // 2026-11-28 Trash Case
+      if (it.only === 'ammo') s.push(['Takes', 'ammo only', null]); // 2026-11-28 Ammo Case
       s.push(['Wearable', it.noWear ? 'no' : 'on BAG', null]);
     } else if (it.cat === 'armour' && CONFIG.armour.stats[it.item]) {
       var as = CONFIG.armour.stats[it.item], ah = it.armour === undefined ? CONFIG.armour.foundHealth : it.armour;

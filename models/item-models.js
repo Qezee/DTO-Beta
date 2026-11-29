@@ -1951,6 +1951,34 @@ var ItemModels = (function () {
       [-1, 1].forEach(function (sd) { b.add('root', lys ? 'paint' : 'polymer', lys ? 'lysSafety' : 'black', K.box(0.02, 0.022, 0.14, 0.006), [sd * (W8 / 2 + 0.014), H8 * 0.6, 0]); }); // side handles
       brandTop(-W8 * 0.12, H8, -0.11, 0.2);
       tagRarity(b, sp, 0.08, [-W8 * 0.12, H8 + 0.003, 0.11]);
+    } else if (it === 'trashCase') {
+      // 2026-11-28 [CLAUDE look, until Laurent gives one]: a square polymer scrap bin, ribbed sides, a rim, a flip lid in two
+      // halves, grab slots at the ends, the brand on the front
+      var W9 = 0.56, H9 = 0.44, D9 = 0.56;
+      b.add('root', 'polymer', body, K.box(W9, H9 * 0.9, D9, 0.02), [0, H9 * 0.45, 0]);
+      b.add('root', 'polymer', trimC, K.box(W9 + 0.02, 0.03, D9 + 0.02, 0.008), [0, H9 * 0.9, 0]);       // the rim
+      [-1, 1].forEach(function (sd) {
+        [-0.15, 0, 0.15].forEach(function (t) {                                                           // ribs, front and back
+          b.add('root', 'polymer', body, K.box(0.022, H9 * 0.72, 0.012), [t, H9 * 0.44, sd * (D9 / 2 + 0.005)]);
+        });
+        b.add('root', 'polymer', 'black', K.box(0.006, 0.03, 0.12), [sd * (W9 / 2 + 0.001), H9 * 0.78, 0]); // grab slots at the ends
+        b.add('lid', 'polymer', body, K.box(W9 / 2 - 0.006, 0.026, D9 + 0.01, 0.008), [sd * (W9 / 4), H9 * 0.9 + 0.028, 0]); // lid halves
+      });
+      b.add('lid', 'polymer', trimC, K.box(0.016, 0.03, D9 + 0.012), [0, H9 * 0.9 + 0.03, 0]);            // the hinge bar
+      brandFront(0, H9 * 0.5, D9 / 2 + 0.012, 0.26);
+      tagRarity(b, sp, 0.08, [W9 * 0.25, H9 * 0.9 + 0.0425, -D9 * 0.3]);
+    } else if (it === 'ammoCase') {
+      // 2026-11-28 [CLAUDE look, until Laurent gives one]: a steel ammo can, a lid with a lip and a cam lever on one end, a
+      // folding top handle, pressed ribs on the sides
+      var WA = 0.3, HA = 0.2, DA = 0.16;
+      b.add('root', 'paint', body, K.box(WA, HA * 0.82, DA, 0.006), [0, HA * 0.41, 0]);
+      b.add('lid', 'paint', body, K.box(WA + 0.012, HA * 0.18, DA + 0.012, 0.006), [0, HA * 0.91, 0]);
+      [-1, 1].forEach(function (sd) { b.add('root', 'paint', body, K.box(WA - 0.06, 0.012, 0.006), [0, HA * 0.45, sd * (DA / 2 + 0.002)]); }); // pressed ribs
+      b.add('lid', 'steel', 'steel', K.box(0.014, HA * 0.5, 0.05, 0.004), [WA / 2 + 0.01, HA * 0.72, 0]);      // the cam lever
+      b.add('lid', hwK, hwC, K.box(0.016, 0.016, 0.054), [WA / 2 + 0.012, HA * 0.98, 0], null, { noWear: lys });
+      handle(-0.01, HA, 0, 0.12);
+      brandFront(-0.02, HA * 0.42, DA / 2 + 0.003, 0.18);
+      tagRarity(b, sp, 0.04, [WA * 0.3, HA + 0.002, DA * 0.25]);
     }
   }
   // ---- 2026-11-17 Grenades (R446 to R454): three looks to pick from in the item viewer (Grenades tab). Every look tells the three
@@ -2499,7 +2527,7 @@ var ItemModels = (function () {
     light: ['scavLight', 'xls5Narrow', 'blueTint', 'xls5Wide', 'hdWorklite', 'dssSpot', 'darksights'],
     armour: ['armourCommon', 'armourUncommon', 'armourRare', 'armourEpic', 'armourPrime', 'scrapArmour', 'scorchedIron', 'pirateArmour1', 'pirateArmour2'],
     helmet: ['workerHelmet', 'securityHelmet', 'weldingMask', 'evaHelmet', 'militaryHelmet', 'raiderHelmet', 'marineHelmet', 'rogueHelmet'], // 2026-11-21 (models/helmets.js); marineHelmet 2026-11-22
-    storage: ['leatherPouch', 'metalCase', 'rookBag', 'weaponBox', 'largeCase', 'blackBag', 'keyWallet', 'giftBox', 'craftsman', 'medCase', 'portableWardrobe'], // medCase, portableWardrobe 2026-11-28 // craftsman 2026-11-26 // keyWallet 2026-11-22 (models/keycards.js)
+    storage: ['leatherPouch', 'metalCase', 'rookBag', 'weaponBox', 'largeCase', 'blackBag', 'keyWallet', 'giftBox', 'craftsman', 'medCase', 'portableWardrobe', 'trashCase', 'ammoCase'], // trashCase, ammoCase 2026-11-28 // medCase, portableWardrobe 2026-11-28 // craftsman 2026-11-26 // keyWallet 2026-11-22 (models/keycards.js)
     grenade: ['nailGrenade', 'flameGrenade', 'noiseGrenade'] }; // 2026-11-17 (three looks, R446 to R454) // Storage items // R415 // R370c flashlights
   function has(sp) { return !!(sp && sp.kind === 'loot' && MODELLED[sp.cat] && MODELLED[sp.cat].indexOf(sp.item) >= 0); }
   function group(sp) { return sp.kind === 'loot' ? (sp.cat === 'med' ? 'medical' : sp.cat) : sp.kind === 'ammo' && sp.variant ? 'ammoKind' : sp.kind; } // R401: special ammo kinds // Round 54: named loot items group by category

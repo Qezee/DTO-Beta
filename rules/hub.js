@@ -209,7 +209,11 @@ var HubRules = (function () {
     // 2026-11-26 (Laurent): a rolled row of a rarity that is locked now leaves the shelf at once (shelves rolled before the lock was
     // set, old saves); an unlock still shows at the next restock (R1027). Items you sold to the trader stay (R1027).
     var tl = tstock(H, id);
-    if (tl && tl.locks) { var g = gate(save); sh[id] = sh[id].filter(function (r) { return r.sold || r.given || !StockRules.locked(tl, r.key, g); }); }
+    if (tl) { var g = gate(save), rows = sh[id]; for (var ri = rows.length - 1; ri >= 0; ri--) if (!rows[ri].sold && !rows[ri].given && StockRules.locked(tl, rows[ri].key, g)) rows.splice(ri, 1); // in place: callers keep the shelf array
+      // 2026-11-28 (Laurent): an always item with its own lock (the 400-Bolt Storage items) is on the shelf as soon as its quest is
+      // done, not at the next restock [CLAUDE]
+      Object.keys(tl.sells || {}).forEach(function (k) { var e = tl.sells[k];
+        if (e.always && e.lock && !StockRules.locked(tl, k, g) && !sh[id].some(function (r) { return r.key === k && !r.sold && !r.given; })) sh[id].push({ key: k, count: Infinity, always: true }); }); }
     return sh[id];
   }
   function shelfRow(H, save, id, rid) { return shelf(H, save, id).filter(function (r) { return rowId(r) === rid; })[0] || null; }
