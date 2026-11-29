@@ -217757,6 +217757,216 @@
    "d": 0.72,
    "facing": "e",
    "h": 2
+  },
+  {
+   "id": "exitsign-b-1",
+   "type": "sign",
+   "x": 19.914,
+   "z": -64.416,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-2",
+   "type": "sign",
+   "x": 22.114,
+   "z": -60.916,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-3",
+   "type": "sign",
+   "x": 65.015,
+   "z": -62.656,
+   "floor": 1,
+   "w": 0.02,
+   "d": 0.6,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "w",
+   "sign": "right",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-4",
+   "type": "sign",
+   "x": 56.926,
+   "z": -32.656,
+   "floor": 1,
+   "w": 0.02,
+   "d": 0.6,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "e",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-5",
+   "type": "sign",
+   "x": 56.926,
+   "z": -2.656,
+   "floor": 1,
+   "w": 0.02,
+   "d": 0.6,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "e",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-6",
+   "type": "sign",
+   "x": 58.666,
+   "z": 31.185,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "right",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-7",
+   "type": "sign",
+   "x": 28.666,
+   "z": 21.205,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "s",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-8",
+   "type": "sign",
+   "x": -1.334,
+   "z": 21.205,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "s",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-9",
+   "type": "sign",
+   "x": -31.912,
+   "z": 31.185,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "right",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-b-10",
+   "type": "sign",
+   "x": -29.262,
+   "z": 65.379,
+   "floor": 1,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "name",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-g-11",
+   "type": "sign",
+   "x": 11.164,
+   "z": -64.416,
+   "floor": 3,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-g-12",
+   "type": "sign",
+   "x": 13.314,
+   "z": -42.8,
+   "floor": 3,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "n",
+   "sign": "right",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-g-13",
+   "type": "sign",
+   "x": -33.352,
+   "z": -44.54,
+   "floor": 3,
+   "w": 0.02,
+   "d": 0.6,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "e",
+   "sign": "right",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-g-14",
+   "type": "sign",
+   "x": -27.112,
+   "z": -67.896,
+   "floor": 3,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "s",
+   "sign": "left",
+   "text": "EXIT"
+  },
+  {
+   "id": "exitsign-g-15",
+   "type": "sign",
+   "x": -36.262,
+   "z": -67.896,
+   "floor": 3,
+   "w": 0.6,
+   "d": 0.02,
+   "h": 0.225,
+   "y": 1.9,
+   "facing": "s",
+   "sign": "name",
+   "text": "EXIT"
   }
  ],
  "containers": [
@@ -238575,7 +238785,7 @@
  "guideRoutes": [
   {
    "id": "gr1",
-   "label": "Red: Arrivals to East Lift",
+   "label": "East Elevator",
    "colour": "#d0312d",
    "floor": 2,
    "pts": [
@@ -238627,7 +238837,7 @@
   },
   {
    "id": "gr2",
-   "label": "Blue: Arrivals to West Lift",
+   "label": "West Elevator",
    "colour": "#2a62d6",
    "floor": 2,
    "pts": [
@@ -238707,7 +238917,7 @@
   },
   {
    "id": "gr3",
-   "label": "Green: Arrivals to Admissions",
+   "label": "Admission",
    "colour": "#1f9a3e",
    "floor": 2,
    "pts": [
@@ -238780,7 +238990,7 @@
   },
   {
    "id": "gr4",
-   "label": "Purple: East Lift to Visitors Lounge",
+   "label": "Visitor Lounge",
    "colour": "#8a3fc4",
    "floor": 3,
    "pts": [
@@ -238809,6 +239019,118 @@
     "g-lobe",
     "g-me",
     "g-ms"
+   ]
+  },
+  {
+   "id": "gr5",
+   "label": "East Elevator - Exit",
+   "colour": "#d0312d",
+   "floor": 1,
+   "pts": [
+    {
+     "x": 6.638,
+     "z": -66.156
+    },
+    {
+     "x": 22.114,
+     "z": -66.156
+    },
+    {
+     "x": 22.114,
+     "z": -62.656
+    },
+    {
+     "x": 58.666,
+     "z": -62.656
+    },
+    {
+     "x": 58.666,
+     "z": 26.195
+    },
+    {
+     "x": -34.112,
+     "z": 26.195
+    },
+    {
+     "x": -34.112,
+     "z": 53.551
+    },
+    {
+     "x": -30.862,
+     "z": 53.551
+    },
+    {
+     "x": -30.862,
+     "z": 65.389
+    }
+   ],
+   "via": [
+    "b-lobe",
+    "b-ncor",
+    "b-ecor",
+    "b-south",
+    "b-cp0",
+    "b-cargo"
+   ]
+  },
+  {
+   "id": "gr6",
+   "label": "East Elevator - Exit",
+   "colour": "#d0312d",
+   "floor": 3,
+   "pts": [
+    {
+     "x": 6.638,
+     "z": -66.156
+    },
+    {
+     "x": 13.364,
+     "z": -66.156
+    },
+    {
+     "x": 13.364,
+     "z": -46.29
+    },
+    {
+     "x": 13.314,
+     "z": -46.29
+    },
+    {
+     "x": 13.314,
+     "z": -44.54
+    },
+    {
+     "x": -27.162,
+     "z": -44.54
+    },
+    {
+     "x": -27.162,
+     "z": -46.29
+    },
+    {
+     "x": -27.112,
+     "z": -46.29
+    },
+    {
+     "x": -27.112,
+     "z": -66.156
+    },
+    {
+     "x": -37.862,
+     "z": -66.156
+    },
+    {
+     "x": -37.862,
+     "z": -67.906
+    }
+   ],
+   "via": [
+    "g-lobe",
+    "g-nc-2-h1",
+    "g-nc-2",
+    "g-nc",
+    "g-nc-h1",
+    "g-lobw"
    ]
   }
  ],

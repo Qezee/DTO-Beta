@@ -8,6 +8,7 @@
 //   once per floor and shared by that floor's signs; the ring is its own mesh, at the prop's map position (found by id).
 //   Hidden-wing spaces (and their doors, walls, stairs, lifts) are left off the plan (CONFIG.propModels.mapSign.showHidden).
 //   Airlocks are always shown and named (2026-11-27): airlock rooms outlined, an exit door from an ordinary room gets a box outside.
+//   Per map (CONFIG.propModels.mapSign.maps[map name], 2026-11-28 Asclepius): a floor title on top, text lines under it, the legend's size.
 //   MapSignPlan.base(map, floor) -> { canvas, tex, X, Z, sc } (cached).
 var MapSignPlan = (function () {
   function S() { return (typeof CONFIG !== 'undefined' && CONFIG.propModels && CONFIG.propModels.mapSign) || {}; }
@@ -41,7 +42,8 @@ var MapSignPlan = (function () {
     var ext = sp.concat(locks);
     var x0 = Math.min.apply(null, ext.map(function (s) { return s.x0; })), x1 = Math.max.apply(null, ext.map(function (s) { return s.x1; }));
     var z0 = Math.min.apply(null, ext.map(function (s) { return s.z0; })), z1 = Math.max.apply(null, ext.map(function (s) { return s.z1; }));
-    var PAD = cfg.pad || 40, HEAD = cfg.head || 64;
+    var mc = (cfg.maps || {})[M.name] || {}; // 2026-11-28 (Laurent, Asclepius): per-map floor titles, text lines and legend size
+    var PAD = cfg.pad || 40, HEAD = mc.head || cfg.head || 64;
     var sc = Math.min(cfg.pxPerM || 16, (cfg.maxPx || 2048) / Math.max(x1 - x0, z1 - z0));
     var W = Math.round((x1 - x0) * sc + PAD * 2), H = Math.round((z1 - z0) * sc + PAD * 2 + HEAD);
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -56,9 +58,19 @@ var MapSignPlan = (function () {
     // title: the map's name, and the floor's when the map has more than one
     var floors = (M.floors || []).filter(function (f) { return (M.spaces || []).some(function (s) { return fl(s) == f.id; }); });
     var F = (M.floors || []).filter(function (f) { return f.id == floor; })[0];
-    g.fillStyle = col.text; g.font = 'bold 30px Verdana, sans-serif'; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
-    g.fillText((M.name || '') + (floors.length > 1 && F ? '  -  ' + F.label : ''), PAD, PAD + 26);
-    g.strokeStyle = col.line; g.globalAlpha = 0.35; g.lineWidth = 2; g.beginPath(); g.moveTo(PAD, PAD + 40); g.lineTo(W - PAD, PAD + 40); g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = col.text; g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+    var rule = PAD + 40;
+    if (mc.titles && mc.titles[floor]) { // 2026-11-28 (Laurent): the floor's title on top ("Top Floor"), then his text lines
+      var TS = mc.titlePx || 56, LS = mc.linePx || 28, ty = PAD + TS * 0.8;
+      g.font = 'bold ' + TS + 'px Verdana, sans-serif'; g.fillText(mc.titles[floor], PAD, ty);
+      g.font = LS + 'px Verdana, sans-serif';
+      (mc.lines || []).forEach(function (t, i) { g.fillText(t, PAD, ty + 14 + LS * (i + 1.05)); });
+      rule = HEAD + PAD - 16;
+    } else {
+      g.font = 'bold 30px Verdana, sans-serif';
+      g.fillText((M.name || '') + (floors.length > 1 && F ? '  -  ' + F.label : ''), PAD, PAD + 26);
+    }
+    g.strokeStyle = col.line; g.globalAlpha = 0.35; g.lineWidth = 2; g.beginPath(); g.moveTo(PAD, rule); g.lineTo(W - PAD, rule); g.stroke(); g.globalAlpha = 1;
     // fills, big first
     var ord = sp.slice().sort(function (a, b) { return (b.x1 - b.x0) * (b.z1 - b.z0) - (a.x1 - a.x0) * (a.z1 - a.z0); });
     ord.forEach(function (s) { polys(s).forEach(function (pg) { path(pg); g.fillStyle = fillOf(s); g.fill(); }); });
@@ -105,7 +117,7 @@ var MapSignPlan = (function () {
     // floor guide routes, in their colours, side by side in lanes (as sketches/floor-plans/floor-plan.js), and their key
     var routes = cfg.routes === false ? [] : (M.guideRoutes || []).filter(function (r) { return r.floor == floor && r.pts && r.pts.length > 1; });
     var RW = Math.max(cfg.routeMinPx || 3, sc * (cfg.routeW || 0.45)), LANE = Math.max(RW * 1.1, sc * 0.6) / sc;
-    routes.forEach(function (r, i) {
+    var lanes = routes.map(function (r, i) {
       var off = (i - (routes.length - 1) / 2) * LANE, P = r.pts.map(function (p) { return [p.x, p.z]; }), q = [];
       function nrm(k) { var dx = P[k + 1][0] - P[k][0], dz = P[k + 1][1] - P[k][1], L = Math.hypot(dx, dz) || 1; return [-dz / L, dx / L]; }
       for (var k = 0; k < P.length; k++) {
@@ -113,6 +125,16 @@ var MapSignPlan = (function () {
         if (!a) n = b; else if (!b) n = a; else { var dt = a[0] * b[0] + a[1] * b[1]; n = dt > 0.999 ? a : [(a[0] + b[0]) / (1 + dt), (a[1] + b[1]) / (1 + dt)]; }
         q.push([P[k][0] + n[0] * off, P[k][1] + n[1] * off]);
       }
+      return q;
+    });
+    // 2026-11-28: a dark edge under every route first (the white Exit line would otherwise read as a wall line)
+    var CASE = cfg.routeEdgePx == null ? 3 : cfg.routeEdgePx;
+    if (CASE > 0) lanes.forEach(function (q) {
+      g.strokeStyle = col.bg; g.lineWidth = RW + CASE * 2; g.lineJoin = 'miter'; g.lineCap = 'butt';
+      g.beginPath(); q.forEach(function (p, j) { if (j) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); }); g.stroke();
+    });
+    routes.forEach(function (r, i) {
+      var q = lanes[i];
       g.strokeStyle = r.colour; g.lineWidth = RW; g.lineJoin = 'miter'; g.lineCap = 'butt';
       g.beginPath(); q.forEach(function (p, j) { if (j) g.lineTo(X(p[0]), Z(p[1])); else g.moveTo(X(p[0]), Z(p[1])); }); g.stroke();
       var s0 = q[0], e1 = q[q.length - 1], e0 = q[q.length - 2], dx = e1[0] - e0[0], dz = e1[1] - e0[1], L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
@@ -144,13 +166,14 @@ var MapSignPlan = (function () {
       g.restore();
     });
     // route key, top right
-    if (routes.length) {
-      g.font = '16px Verdana, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
-      var kw = Math.max.apply(null, routes.map(function (r) { return g.measureText(r.label || '').width; })) + 50, ky = PAD + 8;
-      g.fillStyle = col.bg; g.fillRect(W - PAD - kw - 10, ky - 14, kw + 16, routes.length * 24 + 8);
+    if (routes.length) { // the legend: a swatch of each line and what it leads to (sizes per map, mc.keyPx)
+      var KP = mc.keyPx || 16, KR = Math.round(KP * 1.5), SW = KP * 2;
+      g.font = KP + 'px Verdana, sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+      var kw = Math.max.apply(null, routes.map(function (r) { return g.measureText(r.label || '').width; })) + SW + KP * 1.1, ky = PAD + KP * 0.5;
+      g.fillStyle = col.bg; g.fillRect(W - PAD - kw - 10, ky - KR / 2 - 2, kw + 16, routes.length * KR + 8);
       routes.forEach(function (r, i) {
-        var y = ky + i * 24; g.strokeStyle = r.colour; g.lineWidth = 5; g.beginPath(); g.moveTo(W - PAD - kw, y); g.lineTo(W - PAD - kw + 32, y); g.stroke();
-        g.fillStyle = col.text; g.fillText(r.label || '', W - PAD - kw + 42, y);
+        var y = ky + i * KR; g.strokeStyle = r.colour; g.lineWidth = Math.max(5, KP * 0.32); g.beginPath(); g.moveTo(W - PAD - kw, y); g.lineTo(W - PAD - kw + SW, y); g.stroke();
+        g.fillStyle = col.text; g.fillText(r.label || '', W - PAD - kw + SW + KP * 0.6, y);
       });
     }
     if (cfg.wear !== false) wear(g, W, H, W * 7 + H);

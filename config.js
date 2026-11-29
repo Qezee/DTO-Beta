@@ -3414,7 +3414,8 @@ var CONFIG = {
     lootCorpses: false,      // false: Pirates leave dead Pirates alone (the player finds the loot); true: they strip corpses too (placeholder)
 
     // Stats (copied from the player's, R262)
-    maxHp: 50,               // HP (player 50)
+    maxHp: 50,               // HP (player 50): the fallback for a type with no hpByType entry
+    hpByType: { rat: 60, seeker: 60, bandit: 60, hunter: 80, raider: 100, mercenary: 80, exMarine: 100, rogue: 150 }, // 2026-11-28 [FIXED: Laurent] (Marine = exMarine; Raider leaders are Raiders)
     armourLevel: 0,          // Armour Level of body and head (player 0): ballistic pellets are not halved
     radius: 0.35,            // m, collision size
     eyeHeight: 1.6,          // m
@@ -7531,9 +7532,16 @@ var CONFIG = {
       ringPx: 6,           // px of the plan: the ring's line (a dark halo 1.9 x wider under it)
       ringMinShare: 0.03, ringLineShare: 0.004, // on a big map (Asclepius) the ring is at least this share of the plan's width across, its line this share thick [CLAUDE]
       routes: true, routeW: 0.45, routeMinPx: 4.5, // the map's floor guide routes in their colours (m wide on the plan, at least 3 px), with a key top right (2026-11-26, Laurent)
+      routeEdgePx: 3,      // px: a dark edge each side of every route line, so the white Exit line reads apart from the wall lines (2026-11-28) [CLAUDE]
       airlockBox: [5, 3],  // m: the box drawn outside an exit door from an ordinary room (along the wall, out from it), named Airlock + its set (2026-11-27, Laurent: signage includes airlocks) [CLAUDE]
       airlockLabel: 13,    // px: an airlock's name is never smaller than this, and is drawn even when it runs past its walls [CLAUDE]
       showHidden: false,   // hidden-wing spaces (and their doors, walls, stairs, lifts) are left off the plan [CLAUDE: a public sign does not show the secret wing]
+      // 2026-11-28 (Laurent): per map, by map name. titles: the floor's title on top of the sign (by floor id); lines: text under it;
+      // head: px above the plan; titlePx, linePx, keyPx: text sizes (title, lines, legend) [CLAUDE: sizes]. Legend words = the map's guideRoutes labels.
+      maps: {
+        Asclepius: { titles: { 1: 'Bottom Floor', 2: 'Middle Floor', 3: 'Top Floor' }, lines: ['Exit Airlocks located on Top and Bottom Floor'],
+                     head: 150, titlePx: 56, linePx: 28, keyPx: 26 }
+      },
       postBottom: 0.7,     // m: mapSignPost, the screen's bottom above the floor
       lineW: 2.6, labelMax: 17, labelMin: 7,      // px: wall lines, name sizes (a name that does not fit is left off)
       wear: true,          // scratches and grime on the glass
@@ -7550,6 +7558,7 @@ var CONFIG = {
         { id: 'hazard', label: 'Hazard', text: 'TEXT' }, { id: 'notice', label: 'Notice', text: 'TEXT' }, { id: 'deck', label: 'Deck number', text: 'DECK 00' },
         { id: 'asclepius', label: 'Asclepius logo', text: '', logo: 'asclepius' }], // 2026-11-22: Laurent's logo (models/office-look.js LOGOS); size the plate about 6:1
       logoPlate: { plate: '#d6d4cc', ink: '#141414' }, // 2026-11-22: a logo sign's pale plate and black ink (Laurent's black logo) [CLAUDE]
+      glowText: ['EXIT'], glowLevel: 1, // 2026-11-28 (Laurent: "Make the EXIT plates glow"): sign plates with this text are unlit (glow in the dark), at this brightness [CLAUDE: level]
     },
     // 2026-11-17 (Laurent): the weapon rack (a loot container, CONFIG.loot.containers.weaponRack). Every number is a CLAUDE placeholder.
     weaponRack: {

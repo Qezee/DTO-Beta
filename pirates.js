@@ -73,7 +73,7 @@ var Pirates = (function () {
   // ---------------------------------------------------------------- spawning
   function newPirate(type, x, z, yaw, loadout) {
     var C = P(), T = C.types[type], p = PirateBrain.create(type, nextId++, x, z, yaw);
-    p.kind = 'pirate'; p.y = 0; p.radius = C.radius; p.height = C.height; p.hp = p.maxHp = C.maxHp;
+    p.kind = 'pirate'; p.y = 0; p.radius = C.radius; p.height = C.height; p.hp = p.maxHp = (C.hpByType && C.hpByType[type]) || C.maxHp; // 2026-11-28: HP per type
     p.bleed = typeof BleedRules !== 'undefined' ? BleedRules.create() : null; // 2026-11-28: Bleeds (bleedStep)
     p.space = (spaceAt(x, z) || {}).id; p.flashlight = !!T.flashlight; p.slowT = 0; p.hurtT = 0; p.flashT = 0; p.fireAnimT = 0; p.stepT = 0.3; p.moving = 0;
     p.act = ''; p.actProgress = 0; p.lootRef = null; p.lootSkip = {}; p.lootT = 0; p.lootOpened = false; p.cutT = 0; p.cutNoiseT = 0; p.sparkT = 0; p.cutDoor = null;

@@ -339,7 +339,9 @@
     var z0 = -D / 2;
     b.add('root', 'steel', C('camDark'), bx(W, H, 0.012, 0.003), [0, H / 2, z0 + 0.006]);
     [-1, 1].forEach(function (s) { b.add('root', 'steel', C('steel'), bx(0.012, 0.012, 0.004), [s * (W / 2 - 0.02), H / 2, z0 + 0.014]); }); // screws
-    return { noShadow: true, after: function (model) { K.face(model, signTex(def.sign || 'name', W - 0.06, H - 0.02, def.text), null, W - 0.06, H - 0.02, [0, H / 2, z0 + 0.0125], null, true); } };
+    // 2026-11-28 (Laurent: "Make the EXIT plates glow"): a plate whose text is in office.glowText (EXIT) is unlit, so it glows in the dark
+    var glow = (O().glowText || []).indexOf(def.text) >= 0, gv = O().glowLevel == null ? 1 : O().glowLevel;
+    return { noShadow: true, after: function (model) { K.face(model, signTex(def.sign || 'name', W - 0.06, H - 0.02, def.text), glow ? new THREE.Color(gv, gv, gv) : null, W - 0.06, H - 0.02, [0, H / 2, z0 + 0.0125], null, !glow); } };
   }, { name: 'B12 Sign plate', note: 'A plate on the wall. Design picked per piece in BluuPrints (R690): room name, arrow left, arrow right, hazard, notice, deck number, Asclepius logo (2026-11-22); placeholder text (ROOM NAME, TEXT, DECK 00) until the words exist.' });
 
   // ---------- Open shelf (2026-11-18, Laurent: "Make shelves not full so I can place free loot inside") ----------
