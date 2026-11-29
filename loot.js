@@ -242,7 +242,8 @@ var Loot = (function () {
     if (typeof ContainerBatch !== 'undefined') ContainerBatch.update(boxes);
     if (!open || searched(open)) return false;
     open.t += dt;
-    if (open.t >= CONFIG.loot.revealInterval) { open.t -= CONFIG.loot.revealInterval; open.revealed++; return true; }
+    var ri = CONFIG.loot.revealInterval / (CONFIG.stats && CONFIG.stats.fx ? CONFIG.stats.fx.lootMul : 1); // 2026-11-29: Dexterity (looting speed)
+    if (open.t >= ri) { open.t -= ri; open.revealed++; return true; }
     return false;
   }
 
@@ -281,7 +282,11 @@ var Loot = (function () {
       var box = new THREE.Mesh(new THREE.BoxGeometry(w, hgt, d), new THREE.MeshLambertMaterial({ color: col, emissive: col.clone().multiplyScalar(0.3) }));
       box.position.y = hgt / 2; g.add(box);
     }
-    var gy = o && typeof o.y === 'number' ? o.y : typeof LevelGraph !== 'undefined' && typeof LEVEL !== 'undefined' ? LevelGraph.standAt(LEVEL, x, z) : 0;
+    // 2026-11-29 (Laurent: "things set on the ground sometimes become invisible when put on top of props"): with a rest function
+    // (game.js setRest) an item lies on the top of a low prop or container under it, and on the raised floor at the height it was
+    // dropped from (o.near), not one higher up; it lay at the floor height inside the piece before (pickable, unseen)
+    var rs = !(o && typeof o.y === 'number') && restFn ? restFn(x, z, o && typeof o.near === 'number' ? o.near : null) : null;
+    var gy = o && typeof o.y === 'number' ? o.y : typeof rs === 'number' ? rs : typeof LevelGraph !== 'undefined' && typeof LEVEL !== 'undefined' ? LevelGraph.standAt(LEVEL, x, z) : 0;
     // 2026-11-23 (Laurent: keys could not be seen, only their prompt): a raised floor is drawn with a 2 cm floor skin over its top (world.js),
     // which buried a flat keycard lying at the top; an item on a raised floor lies on the skin
     if (!(o && typeof o.y === 'number') && typeof LEVEL !== 'undefined' && (LEVEL.platforms || []).some(function (b) { return Math.abs(b.top - gy) < 0.005 && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1; })) gy += 0.02; // o.y: a shelf board (2026-11-18) // 2026-11-18: a sunk room's floor, or a raised floor
@@ -317,9 +322,13 @@ var Loot = (function () {
     var sp = b.spot || b.at || { x: b.def.x, z: b.def.z, y: 0 };
     drop(it, sp.x, sp.z, sp.y ? { y: sp.y } : null);
   }
+  // restFn(x, z, near) -> the height an item set down at (x, z) rests at (a prop top, a raised floor, the floor), or null
+  var restFn = null;
+  function setRest(fn) { restFn = typeof fn === 'function' ? fn : null; }
+  function rest(x, z, near) { return restFn ? restFn(x, z, near) : null; }
   function pick(d) { var i = drops.indexOf(d); if (i < 0) return false; drops.splice(i, 1); scene.remove(d.mesh); return true; }
 
-  return { setSure: function (l) { sure = l || []; }, setKeyOff: function (l) { keyOff = l || []; }, setBoosts: function (l) { boosts = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
+  return { setSure: function (l) { sure = l || []; }, setKeyOff: function (l) { keyOff = l || []; }, setBoosts: function (l) { boosts = l || []; }, drop: drop, setRest: setRest, rest: rest, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
     init: init, reset: reset, addCorpse: addCorpse, glowObj: glowObj, removeBox: removeBox, removeItem: removeItem, markOpened: markOpened, target: target, update: update, take: take, put: put, info: info, searched: searched,
     all: function () { return boxes; }, byId: function (id) { return boxes.filter(function (b) { return b.def.id === id; })[0]; } };
 })();

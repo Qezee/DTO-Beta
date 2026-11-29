@@ -55,8 +55,9 @@ var HeldView = (function () {
     hide: function () { if (rig) { camera.remove(rig); rig.traverse(function (o) { if (o.isMesh) o.geometry.dispose(); }); } rig = null; item = null; },
     // use: 0..1 through a med (the item comes up to the chest and turns in), -1 otherwise; turn: 0..1 through a keycard unlocking a door (the swipe), -1 otherwise
     // work (2026-11-28, R1875): seconds into a Multitool repair (the tool reaches forward and works), -1 otherwise
-    update: function (dt, use, turn, work) {
+    update: function (dt, use, turn, work, hidden) {
       if (!rig) return;
+      rig.visible = !hidden; if (hidden) { raise = 0; return; } // hidden (2026-11-29): a pull-up, both hands on the ledge (no third arm); it comes back up after
       t += dt; raise = Math.min(1, raise + dt / H().raiseTime);
       var e = 1 - Math.pow(1 - raise, 3), from = pose('hip');
       var base = { pos: from.pos.map(function (v, i) { return i === 1 ? v - (1 - e) * 0.14 : v; }), rot: from.rot };

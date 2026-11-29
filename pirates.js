@@ -1694,7 +1694,7 @@ var Pirates = (function () {
     var mb = Astropods.manglerBitersOf ? Astropods.manglerBitersOf(p) : 0, MB = CONFIG.astropods.mangler.rules.bite; // M3: Manglers' flat bite, as a drain
     if (mb) { dmg += mb * CombatRules.armoured(MB.damage, MB.penetration, p.armourHp > 0 ? p.armourLvl : C.armourLevel, CONFIG.penetration.belowFactor) / MB.period * dt; bites = bites.concat([1]); }
     var best = 0;
-    (ctx.fires || []).forEach(function (f) { if (f.surf !== 'wall' && f.dps > best && dist2(p.x, p.z, f.x, f.z) < f.r + CONFIG.fire.playerMargin) best = f.dps; });
+    (ctx.fires || []).forEach(function (f) { if (f.surf !== 'wall' && f.dps > best && dist2(p.x, p.z, f.x, f.z) < f.r + CONFIG.fire.playerMargin && Math.abs((p.y || 0) - (f.y || 0)) < 1) best = f.dps; }); // 2026-11-29: on the patch's floor, not a walkway over or under it
     dmg += best * CONFIG.fire.playerShare * dt; // R353: fire patches burn Pirates as they burn the player (no Armour loss: Pirates are never ignited)
     if ((ctx.powerAt ? ctx.powerAt(p.x) : ctx.powerOn) && LEVEL.hazards && LEVEL.hazards.length && HazardRules.liveAt(LEVEL.hazards, CONFIG.hazards, p.x, p.z, p.radius, p.y || 0)) dmg += CONFIG.hazards.cable.dps * dt;
     if (dmg > 0) hit(p, dmg, 'body', 'burn', { family: 'melee' }, null, bites.length ? Astropods.all().filter(function (q) { return q.touching && q.hp > 0 && q.victim === p; })[0] : null);

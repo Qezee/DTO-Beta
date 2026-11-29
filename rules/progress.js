@@ -18,9 +18,13 @@ var ProgressRules = (function () {
       throwMul: bonus(P.strength, s.strength, st),    // maximum throw distance
       reloadMul: bonus(P.dexterity, s.dexterity, st), // reload speed (animation and sound follow)
       lootMul: bonus(P.dexterity, s.dexterity, st),   // looting speed
-      spreadMul: 1 / bonus(P.precision, s.precision, st)
+      spreadMul: 1 / bonus(P.precision, s.precision, st),
+      recoilMul: precisionRecoil(H.precisionRecoil, s.precision) // 2026-11-29: every gun's recoil x this
     };
   }
+
+  // 2026-11-29 (Laurent): Precision takes R.perPoint off the recoil a point, never under R.min (reached at 10 points)
+  function precisionRecoil(R, n) { if (!R) return 1; return Math.max(R.min, 1 - R.perPoint * (n || 0)); }
 
   function toNext(H, level) { return H.xp.levelCost * level; }
 

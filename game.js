@@ -25,6 +25,27 @@
     Loot.drop(it, x === undefined ? player.x : x, z === undefined ? player.z : z);
   }
 
+  // 2026-11-29 (Laurent: "things set on the ground sometimes become invisible when put on top of props", and on raised floors):
+  // where an item set down at (x, z) rests. near: the height it comes down from (your feet, where a throw landed); a raised floor
+  // above it does not count (LevelGraph.standBelow), else the highest one (standAt). On that floor, the top of the highest prop or
+  // container over the point up to CONFIG.loot.dropOnTopMax m tall. null: the point is inside a taller
+  // piece (no place to set it); Loot.drop then keeps the floor as before
+  function restAt(x, z, near) {
+    if (!LEVEL) return null;
+    var g = near == null ? LevelGraph.standAt(LEVEL, x, z) : LevelGraph.standBelow(LEVEL, x, z, near), top = g;
+    var lim = g + (CONFIG.loot.dropOnTopMax || 1.3);
+    for (var i = 0; i < solids.length; i++) {
+      var s = solids[i];
+      if (s.active === false || s.hole || s.raised || s.edge || s.rail || s.bars || s.lintel || s.mat === 'wall' || typeof s.top !== 'number') continue;
+      if (x < s.minX || x > s.maxX || z < s.minZ || z > s.maxZ) continue;
+      if (typeof s.base === 'number' && s.base < g - 0.05) continue; // a piece on a lower floor (under a walkway)
+      if (s.top <= g + 0.01) continue;
+      if (s.top > lim) return null;
+      if (s.top > top) top = s.top;
+    }
+    return top;
+  }
+
   // 2026-11-13: the Cutting Torch, or a weapon that copies it (the Pirate Cutting Torch), cuts Disabled doors
   function isTorch(id) { return id === 'torch' || CONFIG.weaponLike[id] === 'torch'; }
   // 2026-11-20: the Torch in hand has `cost` Fuel loaded and isn't reloading (as a lock cut needs, R21)
@@ -151,7 +172,7 @@
     BulletFX.init(scene); // R371 Weapon Overhaul: tracers, impacts, whiz, Pirate muzzle flashes
     var chEl = document.getElementById('crosshair'); if (chEl && !CONFIG.gunFeel.crosshair) chEl.style.display = 'none'; // R371: no crosshair
     Pickups.init(scene);
-    Loot.init(scene);
+    Loot.init(scene); Loot.setRest(restAt); // 2026-11-29: dropped items rest on low props and on the floor they were dropped from
     Centipedes.init(scene); // 2026-11-17 Centipede C3 (src/centipedes.js)
     Leeches.init(scene); // 2026-11-17 Leech L3 (src/leeches.js)
     Whipfins.init(scene); // 2026-11-27 Whipfins (src/whipfins.js)
@@ -292,7 +313,7 @@
 
     // Menu backdrop: look down the first corridor. 2026-11-27: not when a raid already started above (goNow), which undid the
     // first RIG raid's turn to the map sign (CONFIG.firstRaidSign: the raid from the HUB always starts on this page load)
-    if (state !== 'playing') Player.reset(player, LEVEL.playerStart);
+    if (state !== 'playing') statFx(), Player.reset(player, LEVEL.playerStart);
     if (typeof MapLoader !== 'undefined' && MapLoader.error()) showError(new Error(MapLoader.error()));
     // 2026-11-18 (Laurent: frame dips entering the Ring Station's bottom-floor corridors): build every shader and upload every
     // texture now, at load, instead of on the frame each part of the map first comes in reach (Look.warmUp)
@@ -355,6 +376,7 @@
   // raid false (the HUB stash view): the light is not filled, or every visit to the stash would hand out a free one. The P-9 is
   // (the hands need a weapon, and the last one can't be stashed); so are the test items (only an empty loadout gets them).
   function applyLoadout(lo, raid) {
+    statFx(); // 2026-11-29: the stats in place before the guns are built (Dexterity reload times)
     var c = JSON.parse(JSON.stringify(lo || SaveRules.emptyLoadout(invShape())));
     SaveRules.relabel({ stash: { items: [] }, loadout: c }, LootRules.newUid);
     var q = c.inv.quick || [], empty = !c.weapons.length && !c.inv.items.length && !c.armour && !c.light && !c.helmet && !c.face && !c.inv.worn && !c.inv.wallet && !q.some(Boolean);
@@ -501,7 +523,7 @@
     var sd = AirlockRules.roll(LEVEL, Math.random, (fr && fr.airlock) || (opts && opts.airlock) || (qa && decodeURIComponent(qa[1])));
     LEVEL.airRoles = AirlockRules.roles(LEVEL, sd); LEVEL.airCalled = null;
     if (sd) LEVEL.playerStart = AirlockRules.spawnSpot(LEVEL, sd, CONFIG.airlocks.spawnInset);
-    Player.reset(player, LEVEL.playerStart);
+    statFx(), Player.reset(player, LEVEL.playerStart);
     if (fr) { // turn to the sign (a wall sign is a fixture; the loader moved it onto the wall face)
       var sg = (LEVEL.fixtures || []).concat(LEVEL.props || []).filter(function (p) { return p.id === fr.sign; })[0];
       if (sg) { player.yaw = Math.atan2(-(sg.x - player.x), -(sg.z - player.z)); player.pitch = 0; }
@@ -673,8 +695,8 @@
     if (state === 'hub' || state === 'walk') { dropAt(it); return; } // HUB H3: no floor in the HUB (walkable HUB too, for now)
     var fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), dd = CONFIG.loot.dropDistance;
     var x = player.x + fx * dd + (Math.random() - 0.5) * 0.3, z = player.z + fz * dd + (Math.random() - 0.5) * 0.3;
-    if (!LevelGraph.spaceAt(LEVEL, x, z)) { x = player.x; z = player.z; }
-    Loot.drop(it, x, z);
+    if (!LevelGraph.spaceAt(LEVEL, x, z) || restAt(x, z, player.y || 0) === null) { x = player.x; z = player.z; } // 2026-11-29: not into a tall piece
+    Loot.drop(it, x, z, { near: player.y || 0 });
     UI.toast('DROPPED'); Sfx.thunk();
   }
   // Round 53: the key in your hand, if you hold one; and its name ("Level 1 key", or a unique key's name)
@@ -1469,6 +1491,15 @@
     blame('cough'); if (HealthRules.damage(player, n, false, true) > 0) { run.damageTaken += n; hurtFlash = Math.min(1, hurtFlash + 0.3); }
   }
   // 2026-11-24 (Laurent): the lighter comes from the Old Man's An Important Document quest; a Test Run (no save) always has it
+  // 2026-11-29 (Laurent: "make sure you can't have three arms", opening containers, mantling): during a pull-up both hands are on the
+  // ledge, so the cigarette, candy bar and lighter hands are not drawn ('all'); while the watch is up on the left arm (version B keeps
+  // it up while the inventory or a container is open) the lighter hand is not drawn ('left'). Both come back as they were after
+  // (the light stick hand uses it too: hidden in both cases)
+  function smokeHide() {
+    if (player.pull || player.climbing) return 'all';
+    if ((invOpen && CONFIG.watch && CONFIG.watch.inventory === 'B') || (window.Watch && Watch.share() > 0)) return 'left';
+    return '';
+  }
   function hasLighter() { return QuestRules.hasLighter(CONFIG.hub.quests.list, Save.current()); }
   function lighterLook() { return LighterRules.look(CONFIG.smoking.colours, Save.current()); } // 2026-11-24: the colour picked in UPGRADES (Gray in a Test Run)
   function smokeStep(dt, a) {
@@ -1550,7 +1581,7 @@
     if (colaNow()) { a.fire = a.fireHeld = a.aim = a.reload = false; Weapons.clearBuffer(); }
   }
   function colaUpdate(dt) {
-    Cola.update(dt, { floorY: player.y || 0, cast: function (o, d, dist) { return CombatRules.cast(o, d, dist, shotBoxes.concat(Doors.shotBoxes()), [], 0).dist; } }).forEach(function (h) {
+    Cola.update(dt, { hide: smokeHide() === 'all', floorY: player.y || 0, cast: function (o, d, dist) { return CombatRules.cast(o, d, dist, shotBoxes.concat(Doors.shotBoxes()), [], 0).dist; } }).forEach(function (h) {
       Sfx.from({ x: h.x, z: h.z }, CONFIG.cola.can.clatterRange).canClatter(h.v);
       var sp = LevelGraph.spaceAt(LEVEL, h.x, h.z);
       if (sp && h.v >= 1) onNoise('canClatter', CONFIG.noise.canClatter, { x: h.x, z: h.z, spaces: [sp.id] });
@@ -1594,7 +1625,7 @@
     if (foodNow()) { a.fire = a.fireHeld = a.aim = a.reload = false; Weapons.clearBuffer(); }
   }
   function foodUpdate(dt) {
-    Food.update(dt, { floorY: player.y || 0, cast: function (o, d, dist) { return CombatRules.cast(o, d, dist, shotBoxes.concat(Doors.shotBoxes()), [], 0).dist; } }).forEach(function (h) {
+    Food.update(dt, { hide: smokeHide() === 'all', floorY: player.y || 0, cast: function (o, d, dist) { return CombatRules.cast(o, d, dist, shotBoxes.concat(Doors.shotBoxes()), [], 0).dist; } }).forEach(function (h) {
       Sfx.from({ x: h.x, z: h.z }, CONFIG.cola.can.clatterRange).canClatter(h.v); // the steel bottle: the can's clatter
       var sp = LevelGraph.spaceAt(LEVEL, h.x, h.z);
       if (sp && h.v >= 1) onNoise('canClatter', CONFIG.noise.canClatter, { x: h.x, z: h.z, spaces: [sp.id] });
@@ -1732,7 +1763,7 @@
   function handOrigin(o) { var r = CONFIG.throwing.handRight; return { x: o.x + Math.cos(player.yaw) * r, y: o.y, z: o.z - Math.sin(player.yaw) * r }; }
   function canThrow() { return state === 'playing' && !invOpen && !player.using && !smokingNow() && !lighterOut && !colaLocked() && (!!held || Weapons.canThrow()); }
   function showArc(o, d) {
-    var T = CONFIG.throwing, p = ThrowRules.path(T, o, d, throwHit(false), ThrowRules.speed(T, held ? held.item : { kind: "weapon", weapon: "shiv" })), pos = arc.geometry.attributes.position;
+    var T = CONFIG.throwing, p = ThrowRules.path(T, o, d, throwHit(false), ThrowRules.speed(T, held ? held.item : { kind: "weapon", weapon: "shiv" }, statFx().throwMul)), pos = arc.geometry.attributes.position;
     var n = Math.min(p.points.length, pos.count);
     for (var i = 0; i < pos.count; i++) { var q = p.points[Math.min(i, n - 1)]; pos.setXYZ(i, q[0], q[1], q[2]); }
     pos.needsUpdate = true; arc.geometry.setDrawRange(0, n); arc.visible = true;
@@ -1764,7 +1795,7 @@
       var c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.sub(c); mesh.add(m);
     } else mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.1), new THREE.MeshLambertMaterial({ color: CONFIG.loot.rarityColour[it.rarity] || '#9a9a9a' })));
     scene.add(mesh);
-    var p = ThrowRules.launch(CONFIG.throwing, o, d, ThrowRules.speed(CONFIG.throwing, it));
+    var p = ThrowRules.launch(CONFIG.throwing, o, d, ThrowRules.speed(CONFIG.throwing, it, statFx().throwMul)); // 2026-11-29: Strength (throw distance)
     mesh.position.set(p.x, p.y, p.z);
     flights.push({ item: it, p: p, mesh: mesh, shiv: !!it.thrownShiv, axis: right.negate(), spin: it.thrownShiv ? CONFIG.throwing.shivSpin : CONFIG.throwing.spin });
     Sfx.whoosh(it.thrownShiv ? 'shiv' : 'bare');
@@ -1838,8 +1869,9 @@
       var splat = broke && (T.splat || []).indexOf(f.item.item) >= 0; // 2026-11-25 (R1488): the Feral Tomato splats
       if (broke) { if (splat) Sfx.from(land, 12).splat(0.6); else Sfx.from(land, 25).shatter('item'); shatterBits(land, f.item, splat); } // R280: where it lands, fading over 25 m (CLAUDE)
       else {
-        Loot.drop(f.item, land.x, land.z);
-        var dr = Loot.drops(); if (dr.length && land.y > 0) dr[dr.length - 1].mesh.position.y = land.y;
+        // 2026-11-29: it rests on what it landed on: a prop top, the raised floor under the wall it hit (h.y: the hit's height; the
+        // floor under a raised floor before, inside it), never under it (the mesh was lifted before but its pickup height was not)
+        Loot.drop(f.item, land.x, land.z, { near: h.kind === 'wall' && typeof h.y === 'number' ? h.y : land.y });
         // 2026-11-18 (Laurent): a Shiv off a Pirate's plate (f.quiet) makes no landing clang
         if (f.quiet) Loot.drops(); // nothing to play
         else if (f.shiv && h.kind !== 'target' && h.box && h.box.mat === 'crate') Sfx.from(land, 25).shivCrate(); // 2026-11-18 (Laurent): the Shiv striking a crate
@@ -1854,9 +1886,11 @@
   // HP per second the player loses to floor fire right now: the strongest floor patch under the feet x CONFIG.fire.playerShare
   function playerBurnDps() {
     var F = CONFIG.fire, best = 0;
-    if (player.y > F.maxFeetY) return 0;
     Weapons.fireZones().forEach(function (f) {
       if (f.surf === 'wall' || f.dps <= best) return;
+      // 2026-11-29 (Laurent: "fire doesn't work when on an elevated floor"): feet measured from the patch's own floor (it was 0 m,
+      // so no fire on a raised floor burned you); feet more than half a metre under it are on a lower floor
+      var fy = f.y || 0; if (player.y > fy + F.maxFeetY || player.y < fy - 0.5) return;
       var dx = player.x - f.x, dz = player.z - f.z, r = f.r + F.playerMargin;
       if (dx * dx + dz * dz < r * r) best = f.dps;
     });
@@ -1954,7 +1988,7 @@
     sv.loadout = stripMarks(snapshotLoadout()); Save.write();
     Weapons.holster(true); // no weapons in the HUB (R966)
     if (Look.flashOn()) Look.toggleFlash();
-    if (!keepSpot) Player.reset(player, LEVEL.playerStart); // R1186: you stand in your own quarters
+    if (!keepSpot) statFx(), Player.reset(player, LEVEL.playerStart); // R1186: you stand in your own quarters
     rangeLeave(); HubWalk.refresh(sv); // 2026-11-28: before the doors, so the Shooting Range's door knows whether it is open
     var rgW = HubWalk.range && HubWalk.range(), rgDoor = rgW && rgW.open ? rgW.door.id : null;
     Doors.reset(LEVEL.doors.filter(function (d) { return d.lock && !d.exit && !d.seam && d.id !== rgDoor; }).map(function (d) { return { id: d.id, type: d.lock.type, level: d.lock.level || 1, unique: d.lock.unique || null }; }));
@@ -2105,6 +2139,7 @@
       origin: origin, dir: dir, aiming: a.aim && !meleeHeld, feetY: player.y, forceLow: out,
       autoReload: !!(CONFIG.hub.easyAutoReload && Save.current() && Save.current().mode === 'easy'),
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, move: weaponMove(), pitch: player.pitch, // move, pitch: 2026-11-28 recoil review
+      recoilMul: statFx().recoilMul, spreadMul: statFx().spreadMul, // 2026-11-29: the Precision stat on the Shooting Range too
       climb: player.pull, // 2026-11-28: the pull-up seen from your eyes (hands on the ledge, anim/climb-hands.js)
       boxes: boxes, near: null, targets: [], onNoise: none,
       feed: function (type, n, prefer) { return RangeRules.feed(CONFIG.ammoKinds, type, n, prefer); },
@@ -2146,9 +2181,9 @@
       a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; a.slot = -1; a.cycle = 0; a.throwHeld = false; a.useMed = false; a.quick = -1; a.quickStep = 0; a.leftStab = false;
       Weapons.clearBuffer();
     }
-    Smoking.update(dt);
+    Smoking.setHide(smokeHide()); Smoking.update(dt); // 2026-11-29: never three arms (smokeHide)
     colaUpdate(dt); foodUpdate(dt);
-    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, -1);
+    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, -1, -1, smokeHide() === 'all');
     HealthRules.step(player, dt, CONFIG.player.maxHp);
     if (window.Watch) {
       var cstW = Smoking.state();
@@ -2246,7 +2281,7 @@
     Roaches.clear();
     GoreBurst.clear(); BleedFx.clear();
     Larvae.clear();
-    Player.reset(player, LEVEL.playerStart);
+    statFx(), Player.reset(player, LEVEL.playerStart);
     if (document.pointerLockElement) document.exitPointerLock();
     if (Save.live()) { if (CONFIG.hubWalk && CONFIG.hubWalk.on) goWalk(true); else Hub.open(); } // HUB H2: a HUB raid goes back to the HUB; 2026-11-22: to your quarters in the ship (R1186)
   }
@@ -2900,6 +2935,20 @@
   // read before has there (thru: a through-glass round, Glass.shotClear: no glass but tinted panes)
   // 2026-11-24 performance part 5: the player's weapons (ctx.near: the low-ready check, the Torch's floor fire): the boxes of the list above
   // (shotBoxes + door boxes + panes) over the square, in list order; thru: cleared of glass as Glass.shotClear does
+  // 2026-11-29: the save's stat effects (ProgressRules.effects); no save (a test raid) = no points
+  var statFxCache = { stats: null, key: '', fx: null };
+  // 2026-11-29 (Laurent: "wire them in"): the six stats act in the raid and the HUB. The effects go into CONFIG.stats (endurance:
+  // the points, which stamina.js reads; fx: the multipliers player.js, weapons.js, loot.js, grenades.js read) and the health max
+  // into CONFIG.player.maxHp (still 10 bars: each bar holds a tenth of the bigger max). Called before every Player.reset.
+  function statFx() {
+    var sv = Save.current(), st = sv && sv.stats || null, key = st ? JSON.stringify(st) : '';
+    if (!statFxCache.fx || key !== statFxCache.key) {
+      statFxCache.key = key; statFxCache.fx = ProgressRules.effects(CONFIG.hub, st || {});
+      CONFIG.stats = CONFIG.stats || {}; CONFIG.stats.endurance = st ? st.endurance || 0 : 0; CONFIG.stats.fx = statFxCache.fx;
+      CONFIG.player.maxHp = statFxCache.fx.hpMax;
+    }
+    return statFxCache.fx;
+  }
   function weaponNear(x0, z0, x1, z1, thru) { return pirateShotNear(x0, z0, x1, z1, !!thru); }
   var pirateShotBuf = [];
   function pirateShotNear(ax, az, bx, bz, thru) {
@@ -3106,10 +3155,10 @@
     grenadeAim = false; grenadeFire = false;
     if (held && held.grenade && !player.using) grenadeHand(dt, a); // 2026-11-17 (R446): Aim pulls the pin; the fuse waits while Aim is held
     if (held) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; Weapons.clearBuffer(); a.leftOnly = true; a.melee = !!a.leftStab; } // a.leftOnly: the right hand is busy
-    Smoking.update(dt);
+    Smoking.setHide(smokeHide()); Smoking.update(dt); // 2026-11-29: never three arms (smokeHide)
     colaUpdate(dt); foodUpdate(dt);
     if (run.toolShown) run.toolT = (run.toolT || 0) + dt;
-    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, run.keyDoor || run.keyElev ? run.keyT / CONFIG.doors.keyTime : -1, run.toolShown ? run.toolT : -1);
+    HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, run.keyDoor || run.keyElev ? run.keyT / CONFIG.doors.keyTime : -1, run.toolShown ? run.toolT : -1, smokeHide() === 'all');
     HealthRules.step(player, dt, CONFIG.player.maxHp);
     bleedStep(dt); // 2026-11-28: Bleeds
     // With a melee weapon in hand, right click is its secondary attack (no aim zoom); no sprinting while the Hammer charges
@@ -3210,7 +3259,7 @@
       var stickCan = state === 'playing' && !invOpen && !player.using && !player.climbing && !player.pull && !smokingNow() && !lighterOut && !colaLocked() && !Weapons.leftBusy() &&
         !(window.Watch && Watch.share() > 0.05) && !(a.throwHeld || throwAim.t > 0) && !(held && held.grenade);
       var stickHas = InvRules.allItems(inv).some(function (o) { return o.kind === 'loot' && o.item === 'lightstick' && o.count > 0; });
-      LightSticks.step(dt, !!a.stickDown, { can: stickCan, has: stickHas, x: player.x, y: player.y, z: player.z, yaw: player.yaw, dir: dir, eye: camera.position.y - player.y, time: run.time }).forEach(function (e) {
+      LightSticks.step(dt, !!a.stickDown, { can: stickCan, has: stickHas, hide: smokeHide() !== '', x: player.x, y: player.y, z: player.z, yaw: player.yaw, dir: dir, eye: camera.position.y - player.y, time: run.time }).forEach(function (e) {
         if (e.type === 'noStick') { UI.toast('NO LIGHT STICKS'); Sfx.deny(); }
         else if (e.type === 'placed') {
           var ls = InvRules.allItems(inv).filter(function (o) { return o.kind === 'loot' && o.item === 'lightstick' && o.count > 0; })[0];
@@ -3226,6 +3275,7 @@
       sprinting: !!(player.sprinting || player.climbing), runPhase: player.bobPhase || 0, // sprint pose, sprint cancels a reload; v1.67: lowered during a pull-up too
       climb: player.pull, // 2026-11-28: the pull-up seen from your eyes (hands on the ledge, anim/climb-hands.js)
       move: weaponMove(), pitch: player.pitch, // 2026-11-28 (recoil review): moving and jumping widen the cone, crouching cuts recoil; a pull-down counts
+      recoilMul: statFx().recoilMul, spreadMul: statFx().spreadMul, // 2026-11-29: the Precision stat (less recoil, tighter spread)
       boxes: shotBoxes.concat(Doors.shotBoxes(), Glass.shotBoxes()), near: CONFIG.player.weaponNear === false ? null : weaponNear, targets: Astropods.targets().concat(Hazards.targets(), Pirates.targets(), Grenades.targets(), Centipedes.targets(), Leeches.targets(), Whipfins.targets(), Roaches.targets(), EggClusters.targets(), Larvae.targets()), // + Larvae (V3), + Egg Clusters (E3), + Roaches (R3), + Leeches (L3), + Centipedes (C3), + motion sensor boxes (R237), + Pirates, + grenades and Fuel Cells (2026-11-17)
       onNoise: onNoise,
       // R396: a reload of a weapon with ammo kinds takes its rounds straight from the grid: the favoured kind first
@@ -3262,6 +3312,7 @@
       },
       // src: the weapon (or bare melee) config that caused the hit
       onHit: function (t, part, dmg, kind, src) {
+        if (kind === 'melee' || kind === 'smash') dmg *= statFx().meleeMul; // 2026-11-29: Strength (melee damage)
         if (t.sensor) { Hazards.breakSensor(t.sensor); hit = { head: false, kill: false }; return false; } // R237: shooting a sensor box turns it off
         if (t.grenade) { if (kind !== 'melee' && kind !== 'smash') Grenades.detonate(t.grenade); return false; }
         if (t.larva) { Larvae.hit(t.larva); hit = { head: false, kill: true }; return true; } // V3 (R1209): any hit kills; no drop, no kill count
@@ -3597,7 +3648,7 @@
     if (ct) {
       d = null; run.hold = 0; run.cut = 0; run.cutDoor = null;
       var cinfo = Loot.info(ct.box), cb = ct.box, nk = cinfo.needsKey; // 2026-11-23 (R1360): the Stash Key works from the inventory too
-      var keyOk = !nk || cb.opened || !!findKey(function (k) { return k.unique === nk; }), ot = cb.opened ? 0 : (cinfo.openTime || 0);
+      var keyOk = !nk || cb.opened || !!findKey(function (k) { return k.unique === nk; }), ot = cb.opened ? 0 : (cinfo.openTime || 0) / statFx().lootMul; // 2026-11-29: Dexterity (looting speed)
       var prevHold = run.boxHoldBox === cb ? run.boxHold : 0; run.boxHold = 0; run.boxHoldBox = cb;
       if (!keyOk) { // the Pirate Stash: a Stash Key must be in the inventory (R1360; it had to be held before)
         prompt = cinfo.name + ': needs a ' + nk;
@@ -3934,7 +3985,7 @@
   // v1.67 (R627): fall damage on landing. CONFIG.fall: none up to 3 m, 6 of 10 bars for 8 m; armour skipped [CLAUDE]
   function fallHurt(drop) {
     player.fallDrop = 0;
-    var n = ClimbRules.fallDamage(drop, CONFIG.fall, CONFIG.player.maxHp, CONFIG.player.hpBars);
+    var n = ClimbRules.fallDamage(drop, CONFIG.fall, CONFIG.hub.statsBase.hpMax, CONFIG.player.hpBars); // 2026-11-29: by the base health, so Health points make falls cost fewer bars
     if (fallDebug) UI.toast('FALL ' + drop.toFixed(1) + ' M: ' + (n * CONFIG.player.hpBars / CONFIG.player.maxHp).toFixed(1) + ' BARS' + (god ? ' (GOD MODE)' : ''));
     var F = CONFIG.fall, HB = CONFIG.audio.sampleBody; Sfx.fallImpact(0.6 + 0.4 * Math.min(1, (drop - F.safe) / (F.ref - F.safe)), !!HB && drop >= HB.heavyFrom); // F5: louder the higher the drop; the deep boom from 5 m
     if (n <= 0 || god) return;

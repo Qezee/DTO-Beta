@@ -23,7 +23,7 @@ var AttachModels = (function () {
   function C(d) { var L = AC().looks; return L[d.look] || L[d.slot] || L.gds; }
   // The window's middle above the bottom of the base (no riser), per sight model; must match the geometry below
   var CENTRE = { Reflex: 0.02, Tube: 0.026, Scope: 0.03, Holo: 0.03 };
-  var LEN = { Suppressor: 0.2, Silencer: 0.21, Compensator: 0.045, FlashHider: 0.05, Choke: 0.05 }; // muzzle devices, m
+  var LEN = { Suppressor: 0.2, Muffle: 0.17, Silencer: 0.21, Compensator: 0.045, FlashHider: 0.05, Choke: 0.05 }; // muzzle devices, m
 
   function lensMat(tint, opacity) {
     var L = AC().redDot.lens;
@@ -413,11 +413,58 @@ var AttachModels = (function () {
     b.add('root', 'steel', 'black', K.box(W, H, L, 0.002), [0, 0, -L / 2]);
     var g = b.build('suppressor'); g.userData.len = L; return g;
   }
+  // 2026-11-29 (Laurent's picture): the Muffle: a plain matte black can, a narrow threaded neck at the rear, a flat front cap with a shallow
+  // recessed disk and a small bore. 0.17 m long, 18 mm radius [CLAUDE: sizes]
+  function muffle(d) {
+    var b = K.builder(), L = LEN.Muffle, R = 0.018, NL = 0.02, NR = 0.0095;
+    b.add('root', 'paint', 'black', K.cyl(NR, NL, 12), [0, 0, -NL / 2]);                                   // the neck onto the barrel
+    b.add('root', 'paint', 'black', K.cyl(R, L - NL, 16), [0, 0, -NL - (L - NL) / 2]);                     // the can
+    b.add('root', 'paint', 0x2a2b2d, K.cyl(R * 0.62, 0.0016, 16), [0, 0, -L - 0.0002], null, { noWear: true }); // the recessed disk on the front face, a shade lighter
+    b.add('root', 'steel', 0x0a0a0b, K.cyl(0.0032, 0.003, 10), [0, 0, -L - 0.0006], null, { noWear: true }); // the bore
+    var g = b.build('muffle'); g.userData.len = L; return g;
+  }
   // 2026-11-21 (Laurent): the Silencer: round instead of rectangular, a hardcore cyberpunk look. A matte black can in three segments split by
   // gunmetal seam rings with hot magenta light bands, a knurled gunmetal mount collar, a finned heat-sink spine on top, a dampener module on the
   // right side with a cyan readout (dashes and a status light), an amber warning plate on the left, and a gunmetal crown cap with six notches and
   // a magenta ring lit round the bore. Lights are unlit materials so they read in the dark. Colours: CONFIG.attachments.looks.silencerCyber [CLAUDE: the design].
-  function silencer(d) {
+  // 2026-11-29 (Laurent's picture of a triangular silencer: "lets make the Silencer's look based off of this"): look 'tri' in game
+  // (CONFIG.attachments.silencerOption; the cyberpunk can above stays as 'cyber'). A matte black can with a rounded-triangle section, flat face
+  // on top and a corner underneath, the bore at its middle; a round collar on the barrel and a short taper into the triangle at the rear; three
+  // cross grooves on the top face and three slanted grooves on each lower face; a flat front with the bore in a ring and six small holes round it
+  // [CLAUDE: sizes, groove count].
+  function roundTri(Rc, rc, len) { // a rounded triangle along z, corner circles at Rc from the middle with radius rc, one corner down
+    var s = new THREE.Shape(), i, k, first = true;
+    for (i = 0; i < 3; i++) {
+      var a = -PI / 2 + i * PI * 2 / 3, cx = Math.cos(a) * Rc, cy = Math.sin(a) * Rc;
+      for (k = 0; k <= 4; k++) { var t = a - PI / 3 + k / 4 * (PI * 2 / 3), x = cx + Math.cos(t) * rc, y = cy + Math.sin(t) * rc; if (first) { s.moveTo(x, y); first = false; } else s.lineTo(x, y); }
+    }
+    var g = new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false, curveSegments: 1 });
+    g.translate(0, 0, -len / 2);
+    return g.index ? g.toNonIndexed() : g;
+  }
+  function silencerTri(d) {
+    var b = K.builder(), Co = C(d), L = LEN.Silencer, i, j;
+    var Rc = 0.0135, rc = 0.0075, inR = Rc / 2 + rc;          // corner circles; inR: the flat faces' distance from the bore
+    var CL = 0.016, TL = 0.026, z0 = -CL - TL, z1 = -L;        // collar, taper, then the can from z0 to the front
+    b.add('root', 'plastic', Co.body, K.cyl(0.0125, CL, 16), [0, 0, -CL / 2]);                                   // the round collar on the barrel
+    b.add('root', 'plastic', Co.body, K.cyl(0.0135, TL, 3, Rc + rc * 1.15), [0, 0, -CL - TL / 2], [0, 0, PI / 2]); // the taper, one corner down
+    b.add('root', 'plastic', Co.body, roundTri(Rc, rc, z0 - z1), [0, 0, (z0 + z1) / 2]);                          // the can
+    var dark = Co.groove || 0x0b0b0c, mid = z0 - (z0 - z1) * 0.28;
+    for (i = 0; i < 3; i++) b.add('root', 'plastic', dark, K.box(0.018, 0.0008, 0.0016, 0.0002), [0, inR + 0.0002, mid + 0.012 - i * 0.012], null, { noWear: true }); // top cross grooves
+    [-1, 1].forEach(function (sd) { // each lower face: three grooves slanted along it
+      var fa = sd > 0 ? -PI / 6 : -5 * PI / 6, nx = Math.cos(fa), ny = Math.sin(fa);
+      for (j = 0; j < 3; j++) {
+        var geo = K.box(0.0008, 0.014, 0.0016, 0.0002); geo.rotateX(sd * 0.7); geo.rotateZ(fa);
+        b.add('root', 'plastic', dark, geo, [nx * (inR + 0.0002), ny * (inR + 0.0002), z0 - (z0 - z1) * 0.55 - j * 0.014], null, { noWear: true });
+      }
+    });
+    b.add('root', 'steel', Co.trim || 'steel', K.cyl(0.0046, 0.0012, 14), [0, 0, z1 - 0.0004], null, { noWear: true });  // the bore's ring
+    b.add('root', 'plastic', dark, K.cyl(0.0028, 0.0014, 12), [0, 0, z1 - 0.0006], null, { noWear: true });                // the bore
+    for (i = 0; i < 6; i++) { var a2 = i / 6 * PI * 2 + PI / 6; b.add('root', 'plastic', dark, K.cyl(0.0011, 0.0012, 8), [Math.cos(a2) * 0.0095, Math.sin(a2) * 0.0095, z1 - 0.0004], null, { noWear: true }); } // six small holes
+    var g = b.build('silencer'); g.userData.len = L; return g;
+  }
+  function silencer(d) { return (AC().silencerOption || 'tri') === 'tri' ? silencerTri(d) : silencerCyber(d); }
+  function silencerCyber(d) {
     var b = K.builder(), Co = C(d), L = LEN.Silencer, R = 0.0165, i;
     var trim = Co.trim || 'steel', knob = Co.knob || trim, CL = 0.024, CAP = 0.018, z0 = -CL, z1 = -(L - CAP); // can from z0 to z1
     // Mount collar: twelve-sided gunmetal, knurled ribs, a rear lip
@@ -554,6 +601,39 @@ var AttachModels = (function () {
     for (i = 0; i < 3; i++) b.add('root', 'polymer', Co.body, K.box(0.0275, 0.004, 0.0275, 0.001), [0, -0.025 - i * 0.017, 0], null, { noWear: true }); // finger grooves
     b.add('root', 'steel', Co.trim, K.box(0.028, 0.006, 0.028, 0.0015), [0, -0.0825, 0]);                         // the end cap
     var g = b.build('foregrip'); g.userData.len = 0.085; return g;
+  }
+  // 2026-11-29 (Laurent): three more Grip items, all on the Foregrip's rail point (mount 'foregrip'; the left hand moves to them the same way).
+  // Shapes [CLAUDE]; the Side Grip from his reference (a polymer grip with a thumb shelf, on a short rail block under the handguard).
+  function angledGrip(d) { // origin on the rail; a long wedge under the rail, sloping down toward the muzzle (-z), a lip at its front
+    var b = K.builder(), Co = C(d), i, T = -0.32;
+    b.add('root', 'paint', Co.body, K.box(0.024, 0.008, 0.07, 0.0012), [0, -0.004, 0]);                            // the rail clamp, long
+    b.add('root', 'steel', Co.trim, K.cyl(0.003, 0.028, 8), [0, -0.004, 0.024], [0, PI / 2, 0]);                     // its bolt
+    b.add('root', 'polymer', 'polymer', K.box(0.024, 0.024, 0.072, 0.005), [0, -0.019, 0.002], [T, 0, 0]);          // the sloped body
+    for (i = 0; i < 4; i++) b.add('root', 'polymer', Co.body, K.box(0.0255, 0.003, 0.008, 0.0008), [0, -0.024 - i * 0.0052, 0.016 - i * 0.016], [T, 0, 0], { noWear: true }); // grip ribs on the underside
+    b.add('root', 'polymer', 'polymer', K.box(0.024, 0.02, 0.012, 0.004), [0, -0.04, -0.03]);                       // the lip at the front
+    b.add('root', 'steel', Co.trim, K.box(0.0255, 0.004, 0.012, 0.001), [0, -0.0505, -0.03]);                       // its steel toe plate
+    var g = b.build('angledGrip'); g.userData.len = 0.052; return g;
+  }
+  function weightedGrip(d) { // origin on the rail; a thick steel grip with weight rings, hangs 0.09 m
+    var b = K.builder(), Co = C(d), i;
+    b.add('root', 'steel', Co.trim, K.box(0.028, 0.01, 0.04, 0.0015), [0, -0.005, 0]);                              // the steel clamp
+    [0.014, -0.014].forEach(function (z) { b.add('root', 'steel', Co.body, K.cyl(0.0035, 0.032, 8), [0, -0.005, z], [0, PI / 2, 0]); }); // two bolts
+    b.add('root', 'steel', Co.body, K.cyl(0.0145, 0.074, 12), [0, -0.047, 0], [PI / 2, 0, 0]);                                       // the round steel body
+    for (i = 0; i < 4; i++) b.add('root', 'steel', Co.trim, K.cyl(0.0158, 0.005, 12), [0, -0.022 - i * 0.016, 0], [PI / 2, 0, 0]);   // the weight rings
+    b.add('root', 'steel', Co.trim, K.cyl(0.0175, 0.012, 12), [0, -0.086, 0], [PI / 2, 0, 0]);                                        // the heavy end cap
+    b.add('root', 'paint', Co.accent, K.cyl(0.0177, 0.002, 12), [0, -0.0805, 0], [PI / 2, 0, 0], { noWear: true });            // a band on the cap
+    var g = b.build('weightedGrip'); g.userData.len = 0.092; return g;
+  }
+  function sideGrip(d) { // origin on the rail; a short rail block, then a polymer grip with a thumb shelf at the front, its foot leaning back
+    var b = K.builder(), Co = C(d), i;
+    b.add('root', 'paint', Co.body, K.box(0.026, 0.012, 0.07, 0.0015), [0, -0.006, 0]);                             // the rail block under the handguard
+    for (i = 0; i < 5; i++) b.add('root', 'paint', Co.trim, K.box(0.027, 0.003, 0.004, 0.0005), [0, -0.0125, -0.026 + i * 0.013], null, { noWear: true }); // its rail slots
+    b.add('root', 'polymer', Co.panel, K.box(0.03, 0.007, 0.05, 0.003), [0, -0.016, -0.006]);                        // the thumb shelf, flaring to the front
+    b.add('root', 'polymer', Co.panel, K.box(0.024, 0.066, 0.028, 0.006), [0, -0.052, 0.002], [0.12, 0, 0]);         // the grip
+    b.add('root', 'polymer', Co.panel, K.box(0.0245, 0.012, 0.01, 0.003), [0, -0.03, -0.014], [0.12, 0, 0]);         // the index ridge at the front
+    for (i = 0; i < 4; i++) b.add('root', 'polymer', Co.body, K.box(0.0248, 0.0025, 0.0285, 0.0006), [0, -0.04 - i * 0.012, 0.004 + i * 0.0015], [0.12, 0, 0], { noWear: true }); // the grip texture bands
+    b.add('root', 'polymer', Co.body, K.box(0.028, 0.006, 0.032, 0.002), [0, -0.086, 0.007], [0.12, 0, 0]);          // the flared foot
+    var g = b.build('sideGrip'); g.userData.len = 0.09; return g;
   }
   function laser(d) { // origin on the rail; the module hangs 0.024 m and points forward (-z)
     var b = K.builder(), Co = C(d);
@@ -782,8 +862,8 @@ var AttachModels = (function () {
   }
 
 
-  var MAKERS = { Reflex: reflex, Tube: tube, Scope: scope, Holo: holo, Suppressor: suppressor, Silencer: silencer, Compensator: compensator, FlashHider: flashHider, Choke: choke,
-    MagExt: magExt, MagDrum: magDrum, MagFast: magFast, Foregrip: foregrip, Laser: laser, Light: light, StockElbow: stockElbow, StockErgo: stockErgo, StockPredator: stockPredator, StockLight: stockLight };
+  var MAKERS = { Reflex: reflex, Tube: tube, Scope: scope, Holo: holo, Suppressor: suppressor, Silencer: silencer, Muffle: muffle, Compensator: compensator, FlashHider: flashHider, Choke: choke,
+    MagExt: magExt, MagDrum: magDrum, MagFast: magFast, Foregrip: foregrip, AngledGrip: angledGrip, WeightedGrip: weightedGrip, SideGrip: sideGrip, Laser: laser, Light: light, StockElbow: stockElbow, StockErgo: stockErgo, StockPredator: stockPredator, StockLight: stockLight };
   var SIGHTS = { Reflex: 1, Tube: 1, Scope: 1, Holo: 1 };
   function make(attId, o) {
     var d = def(attId); if (!d || !MAKERS[d.model]) return null;
@@ -833,6 +913,7 @@ var AttachModels = (function () {
           cur.position.set(sd * Math.abs(m.at[0]) - off.x, m.at[1] - off.y, m.at[2] - off.z);
         } else {
           cur = make(want, opts); if (!cur) return;
+          if (d.cant) cur.rotation.z = -d.cant; // 2026-11-29: a canted grip (the Side Grip): its foot leans toward the gun's left
           cur.position.set(m.at[0] - off.x, m.at[1] - off.y, m.at[2] - off.z);
         }
         cur.userData.token = token;
@@ -885,12 +966,19 @@ var AttachModels = (function () {
   }
   // The left hand on a Foregrip: the pistol's left-hand spec moved to the grip (a vertical grip below the rail), the elbow as the gun's own
   function leftGrip(id, attach) {
-    var A = AC(), V = CONFIG.weaponModels.views, aid = attach && attach.mag, d = aid ? def(aid) : null;
+    var A = AC(), V = CONFIG.weaponModels.views, aid = attach && attach.grip, d = aid ? def(aid) : null; // the Grip slot (its own since 2026-11-29)
     if (!d || d.mount !== 'foregrip' || !AttachRules.fits(A, V, id, aid)) return null;
-    var m = AttachRules.mount(A, V, id, 'mag', aid), view = V[id], M = window[view.model], own = M.grip(view.option).left, base = P9Model.grip().left;
+    var m = AttachRules.mount(A, V, id, 'grip', aid), view = V[id], M = window[view.model], own = M.grip(view.option).left, base = P9Model.grip().left;
     var top = [m.at[0], m.at[1] - 0.01, m.at[2]], ref = base.grip.top, dl = [top[0] - ref[0], top[1] - ref[1], top[2] - ref[2]];
     function sh(p) { return [p[0] + dl[0], p[1] + dl[1], p[2] + dl[2]]; }
     var y = top[1], hx = 0.0135, hf = 0.0135;
+    if (d.cant) { // 2026-11-29: a canted grip (the Side Grip): the same hold turned with it about the grip's top (rows measured along the tilted axis)
+      var c = Math.cos(d.cant), s = Math.sin(d.cant);
+      function rz(p) { var dx = p[0] - top[0], dy = p[1] - top[1]; return [top[0] + dx * c + dy * s, top[1] - dx * s + dy * c, p[2]]; }
+      function rv(v) { return [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]]; }
+      return { grip: { top: top, down: [-s, -c, 0], hx: hx, hf: hf, r: 0.006, along: true }, rows: [0.012, 0.029, 0.046, 0.062], side: 'left', off: 0, knuckleBack: 0.02,
+        palm: rv([0.97, 0, -0.05]), thumb: base.thumb.map(sh).map(rz), thumbUp: rv([-0.7, 1, 0]), elbow: own.elbow };
+    }
     return { grip: { top: top, down: [0, -1, 0], hx: hx, hf: hf, r: 0.006 }, rows: [y - 0.012, y - 0.029, y - 0.046, y - 0.062], side: 'left', off: 0, knuckleBack: 0.02,
       palm: [0.97, 0, -0.05], thumb: base.thumb.map(sh), thumbUp: [-0.7, 1, 0], elbow: own.elbow };
   }

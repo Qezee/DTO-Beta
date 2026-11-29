@@ -2,10 +2,12 @@
 // CONFIG.lightsticks; the model: models/lightstick.js. The LEFT hand only: the gun stays up in the right.
 //   LightSticks.init(camera, scene, ctx)   ctx: { hit() -> the throw segment test (game.js throwHit(false)), inSpace(x, z) -> bool,
 //                                          floorY(x, z) -> the floor height there }
-//   LightSticks.step(dt, down, st)         the key state and what the game allows. st: { can, has, x, y, z, yaw, dir:{x,y,z}, time }
+//   LightSticks.step(dt, down, st)         the key state and what the game allows. st: { can, has, x, y, z, yaw, dir:{x,y,z}, time, hide }
+//                                          (hide: the hand is not drawn this frame: a pull-up, the watch up)
 //                                          returns events: { type: 'noStick' } (pressed with none), { type: 'placed', how: 'drop'|'toss' }
 //                                          (the game takes one stick from the pack), { type: 'landed', x, y, z } (a toss came to rest)
 //   LightSticks.busy()                     the left hand is in use (the watch stays down)
+//   LightSticks.share()                    0..1 how far the left hand is up (the gun's left hand lets go by that much)
 //   LightSticks.list()                     the placed sticks (oldest first): { x, y, z, colour, t }
 //   LightSticks.points()                   the sticks as light points for enemy sight (rules/lightsticks.js)
 //   LightSticks.update(dt, px, pz)         flights, glow dimming, the real-light pool (the nearest few)
@@ -131,7 +133,7 @@ var LightSticks = (function () {
       pt += dt; if (pt >= A.back) { phase = 'idle'; rig.g.visible = false; showStick(false); }
     }
     relDown = down;
-    if (phase !== 'idle') drawHand(dt);
+    if (phase !== 'idle') { drawHand(dt); rig.g.visible = !(st && st.hide); } // st.hide (2026-11-29): a pull-up or the watch up, no third arm
     return ev;
   }
   var relDown = false;
@@ -182,6 +184,8 @@ var LightSticks = (function () {
   return {
     init: init, step: step, update: update, reset: reset, takeLanded: takeLanded,
     busy: function () { return phase !== 'idle'; },
+    // 2026-11-29 (no third arm): how far the left hand is up, 0 down .. 1 up; the gun's left hand lets go by this much (weapons.js)
+    share: function () { var A = C().animTime; return phase === 'idle' ? 0 : phase === 'raise' ? ease(pt / A.raise) : phase === 'back' ? 1 - ease(pt / A.back) : 1; },
     list: function () { return placed; },
     points: function () { return LightStickRules.points(C(), placed); },
     place: function (x, y, z, colour, time) { return place(x, y, z, colour || LightStick.colour(), time); }, // test hook and the debug panel

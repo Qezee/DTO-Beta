@@ -274,6 +274,7 @@ var Food = (function () {
     shape(s, Tm, dt);
     follow(rate * dt, false, s.state !== 'toss', dt);
     if (s.state === 'open') orientLeft();
+    R.rig.visible = s.state !== 'done' && !(ctx && ctx.hide); // ctx.hide (2026-11-29): a pull-up, both hands on the ledge (no third arm)
     R.armBox.visible = R.rig.visible; R.left.userData.hand.visible = R.left.visible;
     if (R.rig.visible) { R.rig.updateMatrixWorld(true); Hands.updateArms(R.arms, camera, 1); }
     tilt += (wantTilt - tilt) * Math.min(1, dt * 5);

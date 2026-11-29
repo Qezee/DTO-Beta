@@ -383,6 +383,7 @@ var CONFIG = {
     autoClose: false,        // R18: doors stay open until the player closes them [FIXED]. true = old M1 behaviour
     autoCloseDelay: 1.0,     // s after the player is through before it closes (only if autoClose is true)
     passableAt: 0.85,        // panels must be this open (0–1) before you can walk through
+    shootThroughGap: true,   // 2026-11-29 (Laurent): shots and sight pass through the gap of panels part way open (a door pried half way with the Crowbar); false = a part-open door stops shots until passable
     // 2026-11-22 (Laurent): no door is rolled Disabled any more. A door is Disabled only by the Cutting Torch or the
     // Plasma Welder (CONFIG.doors.disable) or by the map (BluuPrints door "Disabled" box, map-loader.js lockOf) [FIXED]
     lockedChance: 0,         // was 0.10 (2026-11-11): each door rolled 10% to be Disabled, every run
@@ -571,6 +572,9 @@ var CONFIG = {
     // 2026-11-28 (Laurent, recoil review item 5): crouched, the aim climb, screen kick and gun motion are x recoilMul; stacks with the
     // attachments and stays above CONFIG.attachments.recoilFloor [CLAUDE number]
     crouch: { recoilMul: 0.75 },
+    // 2026-11-29 (Laurent): every gun's recoil (aim climb, side kick, screen kick, gun motion) x recoilScale, before Precision
+    // takes its share off (CONFIG.hub.precisionRecoil) [CLAUDE number]
+    recoilScale: 1.5,
     // 2026-11-28 (Laurent, recoil review item 4): recovery gives back only the climb the player has not pulled down themself
     pullDownCounts: true,
     // Tracers (R371 "a tail to each bullet"): a glowing streak running from the muzzle to where the round lands. speed m/s
@@ -1286,6 +1290,11 @@ var CONFIG = {
     statCap: 0,              // R995: 0 = no cap
     statsBase: { hpMax: 50, stamina: 100 },
     statsPer: { hp: 3, speed: 1.1, endurance: 5, strength: 1.2, dexterity: 1.1, precision: 1.1 },
+    // 2026-11-29 (Laurent: "make the recoil on all guns higher, and make the precision skill reduce the recoil by a percentage, at
+    // level 10 the worst recoil should be minimal"): each Precision point takes perPoint off every gun's recoil (aim climb, side kick,
+    // screen kick, gun motion), down to min at 10 points (no further). Applied after the attachments' floor. Spread still x1.1 a point.
+    // [CLAUDE numbers: at 10 points the Bulkhead, the hardest kick, climbs about what the P-9 does today]
+    precisionRecoil: { perPoint: 0.09, min: 0.1 },
     // Traders (R963, R964, R982, names Laurent 2026-11-20). credit: the colour of that trader's own credit.
     traders: [
       // sym (Laurent 2026-11-21): the letter in a small box beside each trader's CR, in the credit colour, so credits read without colour
@@ -1636,6 +1645,9 @@ var CONFIG = {
           buysAll: true, buyPrice: 0, buysTypes: ['*'], scrap: true, noHot: true, // fixed rules (2026-11-23), from config.js
           sells: {
             'attachment:foregrip': { chance: 100, rolls: 1, always: false, price: 3 }, // Foregrip
+            'attachment:angledGrip': { chance: 100, rolls: 1, always: false, price: 5 }, // Angled Grip (2026-11-29, as the Foregrip) [CLAUDE: prices]
+            'attachment:weightedGrip': { chance: 100, rolls: 1, always: false, price: 9 }, // Weighted Grip
+            'attachment:sideGrip': { chance: 100, rolls: 1, always: false, price: 20 }, // Side Grip
             'attachment:flashHider': { chance: 100, rolls: 1, always: false, price: 2 }, // Flash Hider
             'attachment:ergoGrip': { chance: 100, rolls: 1, always: false, price: 3 }, // Ergo Grip
             'attachment:redDot': { chance: 100, rolls: 1, always: false, price: 4 }, // GDS
@@ -1650,9 +1662,10 @@ var CONFIG = {
             'attachment:elbowLock': { chance: 100, rolls: 1, always: false, price: 7 }, // Elbow Lock
             'attachment:lightStock': { chance: 100, rolls: 1, always: false, price: 6 }, // Light Stock
             'attachment:longsight': { chance: 100, rolls: 1, always: false, price: 15 }, // Longsight
-            'attachment:apex': { chance: 100, rolls: 1, always: false, price: 12 }, // Apex Sight
+            'attachment:apex': { chance: 100, rolls: 1, always: false, price: 30 }, // Apex Sight
             'attachment:drumMag': { chance: 100, rolls: 1, always: false, price: 16 }, // Drum Mag
             'attachment:suppressor': { chance: 100, rolls: 1, always: false, price: 12 }, // Suppressor
+            'attachment:muffle': { chance: 100, rolls: 1, always: false, price: 7 }, // Muffle (2026-11-29) [CLAUDE: price, where the Suppressor is]
             'attachment:predator': { chance: 100, rolls: 1, always: false, price: 17 }, // Predator Stock
             'attachment:xls6RedLaser': { chance: 100, rolls: 1, always: false, price: 26 }, // XLS-6 Red Laser
             'attachment:silencer': { chance: 100, rolls: 1, always: false, price: 30 }, // Silencer
@@ -2082,7 +2095,7 @@ var CONFIG = {
   // An action always goes ahead; if the bar can't cover the cost it drops to 0. Rules: rules/stamina.js.
   stamina: {
     max: 100,                // bar size at Endurance 0
-    perEndurance: 10,        // max stamina added per Endurance level (placeholder until the HUB exists)
+    perEndurance: 5,         // max stamina added per Endurance point (R987, Laurent: +5 a point; was a 10 placeholder before the HUB)
     sprintPerSec: 12,        // drained per second while sprinting and actually moving
     // Cost per action. Melee keys are weapon ids ('bare' = F with a gun in hand). A weapon def can override with
     // staminaCost: a number (every attack) or { primary, secondary } (per attack; a missing key falls back to primary).
@@ -2554,7 +2567,6 @@ var CONFIG = {
     }
   },
 
-  // ---- Lingering fire (Torch, Furnace patches) [Laurent, 2026-11-11]: fire on walls too, a fire model and animation
   // ---- Napalm spray (2026-11-28, Laurent: "see the fire coming out of its muzzle when the trigger is pulled, like a spray of
   // napalm"): the Furnace's flame drawn as burning blobs flying out of the nozzle (src/anim/napalm-fx.js). Weapons with
   // napalm: true in CONFIG.weapons draw it instead of the see-through cone; the damage is still the cone. [CLAUDE: every number]
@@ -2580,6 +2592,7 @@ var CONFIG = {
     lightIntensity: 1.3, lightColour: 0xff7a28, lightDistance: 14 // the flame light at full
   },
 
+  // ---- Lingering fire (Torch, Furnace patches) [Laurent, 2026-11-11]: fire on walls too, a fire model and animation
   // (src/models/fire.js), must not hide too much, and every enemy is afraid of it. Numbers are Claude defaults (D-log).
   fire: {
     flareFloorY: 0.04,       // m: a flare shot at the floor sticks this high (2026-11-12, Laurent: flares stick to the floor; height CLAUDE)
@@ -2600,7 +2613,10 @@ var CONFIG = {
     // the floor (not on a prop top above it). The strongest patch counts (they don't add up), like for Astropods.
     // playerShare: the player takes this share of the patch's patchDps (Torch 20 -> 10 HP/s, Furnace 25 -> 12.5) [CLAUDE]
     // playerMargin: m added to the patch radius for the player's feet [CLAUDE]; maxFeetY: m, feet higher than this don't burn
-    playerShare: 0.5, playerMargin: 0.1, maxFeetY: 0.3
+    playerShare: 0.5, playerMargin: 0.1, maxFeetY: 0.3,
+    // 2026-11-29: a floor patch reaches bodies whose height (an Astropod's middle, a grenade) is from this far under to this far
+    // over the patch's floor (m), so it burns on raised floors and never through a walkway above or below it [CLAUDE]
+    floorBand: [-0.5, 1.2]
   },
   // Fuel Can spills (2026-11-23, Laurent R1361: "Fuel Can spills gas when shot, gas ignites when fire or a thrown cigarette touches it.
   // The spilled gas looks like a black water puddle"). rules/fuel-spill.js, fuel-spill.js. Every number [CLAUDE] until tried.
@@ -2787,6 +2803,10 @@ var CONFIG = {
   loot: {
     revealInterval: 1.0,     // s between revealed items while a container is open [FIXED: "about a second"]
     dropDistance: 1.1,       // m in front of the player where a discarded item lands (R39)
+    // 2026-11-29 (Laurent: items set on props went invisible): a dropped item rests on the top of a prop or container under it up to
+    // this many m over the floor there; a taller piece (a locker, a shelf unit) is not a place to put it: a discarded item then falls
+    // at your feet instead [CLAUDE]
+    dropOnTopMax: 1.3,
     // 2026-11-19 (Laurent: "Reduce the range that a player can interact with free loot and containers, make it so a player
     // needs to be very close and loot right at whatever they want to loot"): floor items and containers need you close AND
     // aiming at them. Doors, the fusebox and elevators keep CONFIG.player.interactRange. Numbers [CLAUDE].
@@ -2919,6 +2939,9 @@ var CONFIG = {
     // container rolls; they are kept below so going back is easy. Bio drops (Astropods, Centipedes) still use them.
     // 2026-11-27 (Laurent: "Reduce chances of finding Rare, Epic, and Prime loot all around"): Rare, Epic, Prime halved [CLAUDE amount] (were 4 / 2 / 0.5)
     tickets: { common: 10, uncommon: 7, rare: 2, epic: 1, prime: 0.25 },
+    // 2026-11-28 (Laurent: "make Keycard wallets a lot harder to find"): tickets for one entry in place of its rarity's, the rarity kept.
+    // The Keycard Wallet stays Uncommon in every pool it is in but draws 0.5 tickets, not 7 (14 times rarer, under an Epic) [CLAUDE amount]
+    entryTickets: { 'storage:keyWallet': 0.5 },
     // 2026-11-27 (Laurent: "Make it so that the only Rare item that can spawn on the RIG are multitools"; Epic and Prime none either,
     // creature drops Uncommon at most). A map rule (CONFIG.mapRules sets it per map): null = any item; a list = the only Rare, Epic
     // and Prime entries a pool can draw (containers, shelves, desks, tables, piles, counters, free loot, a Free loot spot's category
@@ -2948,7 +2971,7 @@ var CONFIG = {
     // 2026-11-28 (Laurent): the Weapon Box, Craftsman, Med Case, Ammo Case and Portable Wardrobe are in no pool (shop items at 400 Bolts, quest rewards).
     pools: {
       lockers: {'master': ['valuable:flask', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:crowbar', 'storage:leatherPouch', 'valuable:rationCrackers', 'weapon:shiv', 'helmet:workerHelmet', 'light:scavLight', 'light:xls5Narrow', 'light:blueTint', 'light:xls5Wide', 'light:hdWorklite', 'storage:keyWallet', 'helmet:weldingMask', 'storage:blackBag', 'valuable:foodPaste', 'valuable:rags'], 'add': {'residential': ['valuable:plushie', 'valuable:coffee', 'valuable:dietEpsis', 'valuable:waterBottle', 'valuable:liquor', 'valuable:ledPicture', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:redEpsis', 'valuable:utensil', 'valuable:liteEpsis', 'valuable:foodPaste'], 'engineering': ['helmet:evaHelmet']}},
-      locker: {'master': ['ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:flashHider', 'ammo:light:ap', 'ammo:heavy:ap']}},
+      locker: {'master': ['ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'helmet:workerHelmet', 'helmet:securityHelmet', 'armour:armourCommon', 'storage:leatherPouch', 'light:scavLight', 'med:common:overTime', 'med:common:bandage', 'med:common:instant', 'weapon:crowbar', 'weapon:torch', 'upgrade:batteries', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'weapon:pocketShotgun', 'upgrade:fuelCanister'], 'add': {'engineering': ['helmet:evaHelmet'], 'security': ['helmet:militaryHelmet', 'armour:armourUncommon', 'attachment:redDot', 'attachment:foregrip', 'attachment:angledGrip', 'attachment:weightedGrip', 'attachment:sideGrip', 'attachment:flashHider', 'ammo:light:ap', 'ammo:heavy:ap']}},
       crate: {'add': {'engineering': ['upgrade:lightstick', 'weapon:pipe', 'upgrade:wires', 'upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'common': ['weapon:pipe', 'upgrade:wires'], 'storage': ['storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'grenade:nailGrenade']}, 'master': ['upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'upgrade:metalPlates', 'upgrade:fuelCanister'], 'remove': {'common': ['upgrade:metalPlates']}},
       drawer: {'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:testTubes', 'med:antibiotics'], 'residential': ['valuable:blueEpsis', 'valuable:drinkingGlass']}, 'master': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:flask', 'storage:keyWallet', 'valuable:cigarette', 'valuable:rags', 'valuable:utensil', 'valuable:foodPaste', 'valuable:mre', 'valuable:liquor', 'valuable:pillBottle']},
       trash: {'master': ['valuable:flask', 'ammo:light', 'ammo:heavy', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'valuable:liteEpsis', 'valuable:rationCrackers', 'ammo:shells', 'weapon:shiv', 'ammo:fuel', 'valuable:foodPaste', 'valuable:pillBottle', 'valuable:rags', 'valuable:utensil'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
@@ -2957,11 +2980,11 @@ var CONFIG = {
       wallCab: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'upgrade:batteries', 'storage:leatherPouch', 'light:scavLight', 'valuable:drinkingGlass', 'storage:keyWallet', 'valuable:pillBottle'], 'add': {'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:instant', 'med:testTubes']}},
       drum: {'master': ['upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'upgrade:metalPlates', 'weapon:pipe', 'upgrade:wires', 'armour:scrapArmour', 'grenade:nailGrenade', 'weapon:crowbar', 'ammo:fuel', 'weapon:torch', 'weapon:shiv', 'valuable:rags', 'upgrade:fuelCanister']},
       safe: {'master': ['valuable:coffee', 'valuable:liquor', 'valuable:ledPicture', 'valuable:waterBottle', 'storage:keyWallet', 'upgrade:holoScreen', 'valuable:drinkingGlass'], 'add': {'residential': ['valuable:sunAmulet', 'valuable:plushie', 'valuable:superEpsis', 'valuable:dietEpsis', 'valuable:per4m'], 'medical': ['med:prime:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:epic:instant', 'med:antibiotics', 'med:bloodSample', 'med:surgeryTools', 'med:prime:overTime']}},
-      stash: {'master': ['valuable:contraband', 'weapon:torchPirate', 'grenade:flameGrenade', 'ammo:fuel', 'ammo:shells', 'weapon:muncher', 'weapon:flare', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow', 'ammo:shells:slug', 'storage:metalCase', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock']},
+      stash: {'master': ['valuable:contraband', 'weapon:torchPirate', 'grenade:flameGrenade', 'ammo:fuel', 'ammo:shells', 'weapon:muncher', 'weapon:flare', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow', 'ammo:shells:slug', 'storage:metalCase', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:angledGrip', 'attachment:weightedGrip', 'attachment:sideGrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock']},
       fridge: {'master': ['valuable:flask', 'valuable:rationCrackers', 'valuable:blueEpsis', 'valuable:liteEpsis', 'valuable:mre', 'valuable:redEpsis', 'valuable:waterBottle', 'valuable:foodPaste', 'valuable:utensil'], 'add': {'medical': ['med:bloodSample']}},
       weaponRack: {'master': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:bellow', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:smg', 'weapon:rifle', 'weapon:bullpup']}, // 2026-11-28 (Laurent): the Marine Carbine left the Security rack pool; it comes only from the Ex-Marine's drop
       floorLoot: {'master': ['valuable:flask', 'ammo:light', 'ammo:heavy', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet']}},
-      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:light', 'ammo:heavy', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'weapon:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
+      shelfLoot: {'master': ['valuable:ledPicture', 'ammo:light', 'ammo:heavy', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'weapon:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:angledGrip', 'attachment:weightedGrip', 'attachment:sideGrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:muffle', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
       deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
       tableLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:utensil'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
       pileLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo', 'valuable:rags'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
@@ -2969,7 +2992,7 @@ var CONFIG = {
       panel: {'master': ['upgrade:fiberOptic', 'upgrade:holoChip', 'upgrade:holoScreen', 'upgrade:electricPanel', 'upgrade:wires', 'upgrade:bolts', 'upgrade:metalPlates'], 'add': {'engineering': ['upgrade:motherboard']}},
       desk: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo']},
       firstAid: {'master': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:antibiotics'], 'add': {'medical': ['med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools']}},
-      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'weapon:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:heavy:frag', 'ammo:shells:slug', 'ammo:light:ap', 'ammo:heavy:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:light:shock']},
+      vaultbox: {'add': {'engineering': ['upgrade:multitool', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox', 'upgrade:emc', 'upgrade:fiberOptic', 'upgrade:holoScreen', 'upgrade:holoChip', 'upgrade:motherboard', 'weapon:pipe', 'upgrade:wires', 'light:blueTint', 'light:xls5Narrow', 'light:xls5Wide', 'light:dssSpot', 'light:hdWorklite', 'helmet:weldingMask'], 'medical': ['med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime', 'storage:keyWallet', 'valuable:per4m', 'valuable:bookAstropod'], 'common': ['storage:rookBag', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow'], 'storage': ['storage:rookBag', 'storage:blackBag', 'storage:metalCase', 'upgrade:toolbox', 'upgrade:emc', 'valuable:coffee', 'valuable:book'], 'security': ['armour:armourUncommon', 'armour:armourRare', 'armour:armourEpic', 'armour:armourPrime', 'light:darksights', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:muffle', 'attachment:silencer', 'attachment:xls6RedLaser', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:lightStock', 'weapon:rifle', 'weapon:bullpup', 'weapon:furnace', 'helmet:militaryHelmet'], 'residential': ['valuable:sunAmulet', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:plushie', 'valuable:superEpsis', 'valuable:ledPicture', 'valuable:waterBottle', 'valuable:dietEpsis', 'valuable:drinkingGlass', 'valuable:mre'], 'admin': ['storage:rookBag']}, 'master': ['valuable:liquor', 'storage:largeCase', 'grenade:flameGrenade', 'grenade:nailGrenade', 'grenade:noiseGrenade', 'attachment:laserTip', 'ammo:heavy:frag', 'ammo:shells:slug', 'ammo:light:ap', 'ammo:heavy:ap', 'ammo:shells:dragonspit', 'ammo:shells:razor', 'ammo:light:shock']},
       bigBox: {'master': ['ammo:light', 'ammo:heavy', 'ammo:shells', 'ammo:fuel', 'med:common:instant', 'med:uncommon:instant', 'upgrade:metalPlates', 'upgrade:wires', 'weapon:pipe', 'upgrade:toolbox', 'storage:metalCase', 'storage:blackBag', 'grenade:nailGrenade', 'armour:armourCommon', 'armour:armourUncommon', 'helmet:workerHelmet', 'weapon:pocketShotgun', 'valuable:liquor']}
     },
     // A5 table 3: rarity per item. 'normal' = Medical, Security, Residential, Engineering
@@ -3222,9 +3245,13 @@ var CONFIG = {
         { id: 'extClip',       name: 'Ext. Clip',            rarity: 'uncommon', grid: [2, 1] }, // 2026-11-21 (Laurent): Clips are for the Whisper and other Ballistic pistols, Mags for the Carbine and bigger guns
         { id: 'fastClip',      name: 'Fast Clip',            rarity: 'uncommon', grid: [1, 1] },
         { id: 'foregrip',      name: 'Foregrip',             rarity: 'common',   grid: [1, 1] },
+        { id: 'angledGrip',    name: 'Angled Grip',          rarity: 'uncommon', grid: [1, 1] }, // 2026-11-29 (Laurent): three more Grip items [CLAUDE: Uncommon, Rare; 1x1]
+        { id: 'weightedGrip',  name: 'Weighted Grip',        rarity: 'rare',     grid: [1, 1] },
+        { id: 'sideGrip',      name: 'Side Grip',            rarity: 'epic',     grid: [1, 1] }, // Epic (Laurent)
         { id: 'laserTip',      name: 'Laser Tip',            rarity: 'uncommon', grid: [1, 1] },
         { id: 'xls6RedLaser',  name: 'XLS-6 Red Laser',      rarity: 'epic',     grid: [1, 1] }, // 2026-11-21 (Laurent): gun only; Epic (R1078); 1x1 like every flashlight (Laurent 2026-11-22, R1315)
         { id: 'suppressor',    name: 'Suppressor',           rarity: 'rare',     grid: [2, 1] },
+        { id: 'muffle',        name: 'Muffle',               rarity: 'uncommon', grid: [2, 1] }, // 2026-11-29 (Laurent): Uncommon [FIXED]; 2x1 as the Suppressor [CLAUDE]
         { id: 'silencer',      name: 'Silencer',             rarity: 'epic',     grid: [2, 1] }, // 2026-11-21 (Laurent): round, cyberpunk; shots all but silent; Epic (Laurent, R1125) [CLAUDE placeholder: 1x1]
         { id: 'compensator',   name: 'Compensator',          rarity: 'uncommon', grid: [1, 1] },
         { id: 'flashHider',    name: 'Flash Hider',          rarity: 'common',   grid: [1, 1] },
@@ -5907,8 +5934,10 @@ var CONFIG = {
   // for that slot). A weapon item keeps what is on it in it.attach = { sight: 'redDot' } (in hand, in the grid, on the floor).
   // Inventory: drop an attachment on a weapon (WEAPON slot, its slot strip, or a weapon in the grid); click a filled strip box to take it off.
   attachments: {
-    slots: ['sight', 'muzzle', 'stock', 'mag', 'tactical'],        // [FIXED] Laurent (tactical 2026-11-21)
-    slotNames: { sight: 'SIGHT', muzzle: 'MUZZLE', stock: 'STOCK', mag: 'MAG', tactical: 'TACTICAL' },
+    // 2026-11-29 (Laurent: "Make Attachment slots for mags and for grips separate"): the Grip slot, apart from the Mag slot (an older save's
+    // attach.mag = 'foregrip' comes back as attach.grip, AttachRules.fix)
+    slots: ['sight', 'muzzle', 'stock', 'mag', 'grip', 'tactical'],        // [FIXED] Laurent (tactical 2026-11-21, grip 2026-11-29)
+    slotNames: { sight: 'SIGHT', muzzle: 'MUZZLE', stock: 'STOCK', mag: 'MAG', grip: 'GRIP', tactical: 'TACTICAL' },
     weapons: ['p9', 'whisper', 'carbine', 'bulkhead', 'muncher', 'pulse', 'coil', 'blaster', 'pulseCannon', 'smg', 'rifle', 'bullpup', 'simplePistol', 'pocketShotgun'], // 2026-11-21: the new guns (not the Welder: a Torch) // the guns with slots: Ballistic, Shell (Bulkhead, Mulcher) and Plasma [FIXED]
     // 2026-11-21 (Laurent): sixteen attachments in four categories. Per item: slot, fits ('all' or a list of weapon ids; the gun also needs a
     // mount for it below), model (a maker in models/attachments.js), mods (numbers, read by AttachRules.mods and .effective), text (the
@@ -5924,13 +5953,21 @@ var CONFIG = {
       // 2026-11-28 (Laurent): the Apex Sight needs Batteries (battery: true; its charge on the gun is attach.sightCharge, -1 none). With no charge it is an
       // empty sight: no dot, no zoom, no outline. It drains only while you aim through it, at the flashlight's rate (CONFIG.look.flashlight.battery) [CLAUDE: when and how fast]
       apex:     { slot: 'sight', fits: 'all', model: 'Holo', look: 'apex', dot: 'blue', battery: true, mods: { outline: true, aimZoom: 1.5 }, text: 'Holographic sight, blue dot, x1.5 zoom: enemies get an orange outline while you aim through it. Uses Batteries: with none it is an empty sight.' }, // aimZoom (Laurent 2026-11-21: "zoom in a bit", the whole view) [CLAUDE: x1.5]
-      // Mag / Grip: more ammo, faster reloads, less recoil (the laser and lights moved to the Tactical slot, 2026-11-21). Compatibility differs [CLAUDE: mags only on guns that have one (not the P-9 revolver or the pump Bulkhead); Foregrip on the long guns]
-      extMag:   { slot: 'mag', mount: 'magwell', fits: ['carbine', 'smg', 'bullpup'], model: 'MagExt', mods: { magAdd: 5 }, text: '+5 rounds in the magazine.' },       // Mags: the Carbine and bigger guns (Laurent 2026-11-21)
-      drumMag:  { slot: 'mag', mount: 'drumwell', replacesMag: true, fits: ['carbine'], model: 'MagDrum', look: 'drumSci', mods: { magMul: 2 }, text: 'Double the rounds in the magazine.' }, // 2026-11-21 (Laurent): Rare, double capacity (24 -> 48). Look from Laurent's three drum photos: it replaces the gun's magazine (replacesMag hides it)
-      fastMag:  { slot: 'mag', mount: 'magwell', fits: ['carbine', 'smg', 'bullpup'], model: 'MagFast', look: 'fastMag', mods: { reloadMul: 0.65 }, text: 'Reloads faster.' },
-      extClip:  { slot: 'mag', mount: 'magwell', fits: ['whisper', 'simplePistol'], model: 'MagExt', mods: { magAdd: 5 }, text: '+5 rounds in the clip.' },            // Clips: the Whisper and other Ballistic pistols
-      fastClip: { slot: 'mag', mount: 'magwell', fits: ['whisper', 'simplePistol'], model: 'MagFast', mods: { reloadMul: 0.65 }, text: 'Reloads faster.' },
-      foregrip: { slot: 'mag', mount: 'foregrip', fits: ['carbine', 'bulkhead', 'smg', 'bullpup', 'rifle'], model: 'Foregrip', mods: { recoilMul: 0.85 }, text: 'Less recoil. Your left hand moves to the grip.' }, // [Laurent 2026-11-21: shotguns may take it; on the Bulkhead it rides the pump]
+      // Mag: more ammo, faster reloads. Grip: less recoil (the laser and lights moved to the Tactical slot, 2026-11-21; Grip its own slot 2026-11-29).
+      // 2026-11-29 (Laurent): Clips are the Mag items of the Light Rounds Ballistic guns, Mags those of the Heavy Rounds ones, never on the P-9 or the
+      // Ironwood. caliber: 'light' | 'heavy' sets `fits` from each gun's ammo after every weapon is in (the pass after the Vulcan-4, below)
+      extMag:   { slot: 'mag', mount: 'magwell', caliber: 'heavy', fits: ['carbine'], model: 'MagExt', mods: { magAdd: 5 }, text: '+5 rounds in the magazine.' },       // Mags: the Carbine and bigger guns (Laurent 2026-11-21)
+      drumMag:  { slot: 'mag', mount: 'drumwell', replacesMag: true, caliber: 'heavy', fits: ['carbine'], model: 'MagDrum', look: 'drumSci', mods: { magMul: 2 }, text: 'Double the rounds in the magazine.' }, // 2026-11-21 (Laurent): Rare, double capacity (24 -> 48). Look from Laurent's three drum photos: it replaces the gun's magazine (replacesMag hides it)
+      fastMag:  { slot: 'mag', mount: 'magwell', caliber: 'heavy', fits: ['carbine'], model: 'MagFast', look: 'fastMag', mods: { reloadMul: 0.65 }, text: 'Reloads faster.' },
+      extClip:  { slot: 'mag', mount: 'magwell', caliber: 'light', fits: ['whisper', 'simplePistol', 'smg', 'bullpup'], model: 'MagExt', mods: { magAdd: 5 }, text: '+5 rounds in the clip.' },            // Clips: the Light Rounds guns (2026-11-29; were the Ballistic pistols)
+      fastClip: { slot: 'mag', mount: 'magwell', caliber: 'light', fits: ['whisper', 'simplePistol', 'smg', 'bullpup'], model: 'MagFast', mods: { reloadMul: 0.65 }, text: 'Reloads faster.' },
+      foregrip: { slot: 'grip', mount: 'foregrip', fits: ['carbine', 'bulkhead', 'smg', 'bullpup', 'rifle'], model: 'Foregrip', mods: { recoilMul: 0.85 }, text: 'Less recoil. Your left hand moves to the grip.' }, // [Laurent 2026-11-21: shotguns may take it; on the Bulkhead it rides the pump]
+      // 2026-11-29 (Laurent: "lets make 3 new grip attachments"; picked the Angled Grip, the Weighted Grip and a Side Grip, "like tarkov's Zenit RK-1 tactical
+      // foregrip on B-25U mount. epic"). Every one on the Foregrip's rail point and guns; the left hand moves to it. Numbers [CLAUDE: the Angled and Weighted as
+      // proposed; the Side Grip's]
+      angledGrip:   { slot: 'grip', mount: 'foregrip', fits: ['carbine', 'bulkhead', 'smg', 'bullpup', 'rifle'], model: 'AngledGrip', mods: { adsMul: 0.8, recoilMul: 0.92 }, text: 'Faster aiming, a little less recoil. Your left hand moves to the grip.' },
+      weightedGrip: { slot: 'grip', mount: 'foregrip', fits: ['carbine', 'bulkhead', 'smg', 'bullpup', 'rifle'], model: 'WeightedGrip', mods: { recoilMul: 0.7, adsMul: 1.2, aimWalkMul: 0.85 }, text: 'A lot less recoil, but slower aiming and slower walking while aiming. Your left hand moves to the grip.' },
+      sideGrip:     { slot: 'grip', mount: 'foregrip', fits: ['carbine', 'bulkhead', 'smg', 'bullpup', 'rifle'], model: 'SideGrip', look: 'sideGrip', cant: 0.6 /* 2026-11-29 (Laurent: "Cant it sideways"): rad, the foot toward the gun's left (your side) [CLAUDE: 0.6, about 34 deg] */, mods: { recoilMul: 0.75, adsMul: 0.85 }, text: 'Less recoil and faster aiming. Your left hand moves to the grip.' },
       laserTip: { slot: 'tactical', mount: 'laser', fits: ['whisper', 'muncher', 'carbine', 'bulkhead', 'blaster', 'pulseCannon', 'smg', 'rifle', 'bullpup', 'simplePistol', 'pocketShotgun'], model: 'Laser', mods: { hipRecoilMul: 0.6, laser: true }, text: 'Less recoil from the hip. A red dot shows where the gun points.' },
       // 2026-11-25 (Laurent): no Tactical item on the P-9 (not in these fits lists), so nothing on its side is in the way of the reload.
       // 2026-11-21 (Laurent): three flashlights also go on a gun, in the Laser Tip's slot (Tactical, on the gun's side). They are the same items as the
@@ -5948,7 +5985,10 @@ var CONFIG = {
       // 2026-11-21 (Laurent): the Silencer: round, a hardcore cyberpunk look; the shot plays at shotVol of its volume (0.001 %, "barely above no
       // sound at all") and makes no noise enemies can hear (CONFIG.noise.silenced = 0). The old long black one stays the Suppressor.
       // [CLAUDE: fits, flash and the Whisper's sound as the Suppressor's]
-      silencer:    { slot: 'muzzle', fits: ['p9', 'muncher', 'carbine', 'bulkhead', 'smg', 'rifle', 'bullpup', 'simplePistol'], model: 'Silencer', look: 'silencerCyber', mods: { noise: 'silenced', flash: 'small', sound: 'whisper', shotVol: 0.00001 }, text: 'Shots are all but silent. No enemy hears them.' },
+      silencer:    { slot: 'muzzle', fits: ['p9', 'muncher', 'carbine', 'bulkhead', 'smg', 'rifle', 'bullpup', 'simplePistol'], model: 'Silencer', look: 'silencerTri' /* 2026-11-29 (Laurent's triangular silencer picture); was silencerCyber */, mods: { noise: 'silenced', flash: 'small', sound: 'whisper', shotVol: 0.00001 }, text: 'Shots are all but silent. No enemy hears them.' },
+      // 2026-11-29 (Laurent, a reference picture: "an additional Silencer, uncommon rarity ... the same silencing effect as the Suppressor but increases
+      // recoil and reduces ads speed. It should be called the Muffle"): the Suppressor's noise, flash and sound; recoil x1.2, aim time x1.2 [CLAUDE numbers]
+      muffle:      { slot: 'muzzle', fits: ['p9', 'muncher', 'carbine', 'bulkhead', 'smg', 'rifle', 'bullpup', 'simplePistol'], model: 'Muffle', mods: { noise: 'suppressed', flash: 'small', sound: 'whisper', recoilMul: 1.2, adsMul: 1.2 }, text: 'Shots only as loud as the Whisper, and they sound like it. More recoil and slower aiming.' },
       compensator: { slot: 'muzzle', fits: ['p9', 'muncher', 'carbine', 'bulkhead', 'smg', 'rifle', 'bullpup', 'simplePistol'], model: 'Compensator', mods: { recoilMul: 0.75 }, text: 'Less recoil.' },
       flashHider:  { slot: 'muzzle', fits: ['p9', 'muncher', 'carbine', 'bulkhead', 'smg', 'rifle', 'bullpup', 'simplePistol'], model: 'FlashHider', mods: { flash: 'none' }, text: 'No muzzle flash.' },
       choke:       { slot: 'muzzle', fits: ['muncher', 'bulkhead'], model: 'Choke', mods: { spreadMul: 0.6, slugRangeMul: 1.5 }, text: 'Shell guns: a tighter pellet spread. Slugs fly further.' },
@@ -5972,6 +6012,8 @@ var CONFIG = {
       // labels, an orange-tinted window (lens: [colour, opacity], kept faint so you see through it) [CLAUDE: the shades]
       apex:  { body: 0x2c3034, trim: 0x474d53, mount: 0x2c3034, knob: 0x5a6066, lever: 0xc9ccd0, accent: 0xe0b020, warn: 0xe0b020, lens: [0xff8a2a, 0.12] },
       mag:   { body: 'black', trim: 'steel', accent: 'accent' },
+      grip:  { body: 'black', trim: 'steel', accent: 'accent' }, // 2026-11-29: the Grip slot's items (the Foregrip kept the Mag slot's look)
+      sideGrip: { body: 'black', trim: 0x3a4045, panel: 0x2a2c2e, accent: 'accent' }, // 2026-11-29: the Side Grip: black rail block, gunmetal slots, a dark grey polymer grip [CLAUDE shades]
       fastMag: { body: 'black', trim: 'steel', accent: 'tapeBlue' }, // 2026-11-21 (Laurent): the Fast Mag's tape is blue (the Fast Clip keeps the yellow)
       muzzle: { body: 'black', trim: 'steel' },
       stock: { body: 'black', trim: 'steel', pad: 'polymer', panel: 'sciDark', accent: 'accent' }, // 2026-11-21: panel and accent for the polished stocks (as the Ergo Grip's look) [CLAUDE]
@@ -5979,6 +6021,7 @@ var CONFIG = {
       // 2026-11-21 (Laurent: "a bit more like a sci-fi weapon attachment"): the Drum Mag in the game's sci-fi set (pale ship panel, gunmetal, a cyan light line);
       // glow: the lit light line and indicator (a hex colour, drawn unlit so it reads in the dark) [CLAUDE: the shades]
       drumSci: { body: 'black', trim: 0x3a4045, panel: 0xa9ada5, knob: 'frame', glow: 0x3fd0dc }, // trim and panel: the props' sciTrim and sciShell (gunmetal, pale ship panel)
+      silencerTri: { body: 0x1c1d20, trim: 0x3a4045, groove: 0x0b0b0c }, // 2026-11-29: the triangular Silencer: matte black, gunmetal bore ring, near-black grooves and holes [CLAUDE shades]
       silencerCyber: { body: 'black', trim: 0x3a4045, knob: 'frame', accent: 'accent', glow: 0x8a2048, glow2: 0x256f78 }, // 2026-11-22 (Laurent: tone the lights down): dimmer (were 0xff2a7a, 0x3fd0dc) // 2026-11-21: the Silencer: matte black can, gunmetal, a hot magenta and a cyan light [CLAUDE: the shades]
       // 2026-11-21 (Laurent: "let's try two other versions"): Apex B (the armoured box sight: worn gunmetal, rubber knobs, cyan lights, a blue screen, orange glass)
       // and Apex C (the curved-glass holo sight: dark grey, yellow labels, an orange ribbon, a brass screw, green-tinted glass) [CLAUDE: the shades]
@@ -6024,6 +6067,7 @@ var CONFIG = {
     // Muzzle flash with a Suppressor ('small'): this share of the normal flash and of its light
     smallFlash: { size: 0.4, light: 0.2 },
     gdsOption: 'rect',          // 2026-11-22 (Laurent's pictures): the GDS look: 'rect' (enclosed rectangular window) or 'tube' (the round sealed tube)
+    silencerOption: 'tri',      // 2026-11-29 (Laurent's picture): the Silencer's look: 'tri' (triangular can, in game) or 'cyber' (the round cyberpunk can, 2026-11-21; set look: 'silencerCyber' too)
     apexOption: 'C',            // 2026-11-22 (Laurent, R1126): C in game. 2026-11-21 (Laurent): which Apex Sight version the game builds: 'A' (orange window hood), 'B' (box sight), 'C' (curved glass); see tools/apex-options.html
     startWith: {},              // test runs start with this many in the grid, e.g. { redDot: 1 } [CLAUDE: test only]
     startOn: { sight: 'redDot' }, // the starting weapon (the P-9) comes with these on (Laurent 2026-11-17: test runs); {} = bare
@@ -6347,7 +6391,6 @@ var CONFIG = {
   },
   // ---- Round 43: Astropod animation (src/anim/astropod-anim.js). Phase 4: procedural insect motion (R177, R178) ----
   anim: {
-    // ---- 2026-11-11: first-person gun motion (src/anim/viewmodel-anim.js). Laurent: reloads with working hands
     // ---- 2026-11-28 (Laurent: "polish all of the Furnace's animations so it's worthy of its epic status"): Furnace-only motion
     // on top of the shared sway, walk, sprint and reload (viewmodel-anim.js furnaceMotion; weapons.js animateModel). [CLAUDE: every number]
     furnace: {
@@ -6366,8 +6409,10 @@ var CONFIG = {
       // a puff of vapour where the tank leaves
       ventPuff: 5, ventSize: 0.16, relightPop: 0.5
     },
+    // ---- 2026-11-11: first-person gun motion (src/anim/viewmodel-anim.js). Laurent: reloads with working hands
     // (Ballistic first), lag-behind sway, gun-only Ballistic recoil (camera kick numbers in CONFIG.weapons unchanged) ----
     viewmodel: {
+      dropHandLead: 5,         // 2026-11-29 (no third arm): the gun's left hand drops this many times faster than the watch arm or the light stick hand comes up (it is gone by a fifth of the way), so the two never show together [CLAUDE]
       // Mouse sway (every gun): the gun trails the turn, rolls into it, springs back with a small overshoot.
       // Spring: stiffness (1/s^2) and damping (1/s); damping / (2 * sqrt(stiffness)) under 1 = overshoot.
       sway: {
@@ -8928,8 +8973,8 @@ CONFIG.weaponLike.beluga = 'carbine'; CONFIG.weaponAnim.beluga = 'carbine';
     for (var k in o) if (k !== 'beluga') walk(o[k]);
   })(CONFIG);
   A.weapons.push('beluga');
-  var noFit = ['foregrip']; // its own front grip
-  for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.fits.indexOf('carbine') >= 0 && d.slot !== 'tactical' && noFit.indexOf(it) < 0 && d.fits.indexOf('beluga') < 0) d.fits.push('beluga'); }
+  var noFit = []; // 2026-11-29: no Grip item (d.slot 'grip'): its own front grip
+  for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.fits.indexOf('carbine') >= 0 && d.slot !== 'tactical' && d.slot !== 'grip' && noFit.indexOf(it) < 0 && d.fits.indexOf('beluga') < 0) d.fits.push('beluga'); }
   L.weaponsByRarity.epic.push('beluga');
   L.realWeapons.push('beluga');
   L.handPlacedOnly.push('weapon:beluga');
@@ -8973,7 +9018,7 @@ CONFIG.weaponModels.colours.bellowNavy = 0x1f2a44; // navy blue paint [CLAUDE sh
   m.muzzle = { parent: 'root', at: [0, 0.026, -0.152], r: 0.0078 };
   A.mounts.bellow = { XN: m };
   A.weapons.push('bellow');
-  var muzzles = ['suppressor', 'silencer', 'compensator', 'flashHider'];
+  var muzzles = ['suppressor', 'silencer', 'compensator', 'flashHider', 'muffle']; // the Muffle 2026-11-29
   for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.fits.indexOf('bellow') < 0 && (d.fits.indexOf('whisper') >= 0 || muzzles.indexOf(it) >= 0)) d.fits.push('bellow'); }
   // Common, like the Whisper
   L.weaponsByRarity.common.push('bellow');
@@ -9030,6 +9075,21 @@ CONFIG.weaponLike.vulcan = 'bullpup'; CONFIG.weaponAnim.vulcan = 'bullpup';
   L.pools.weaponRack.master.push('weapon:vulcan');
   CONFIG.weaponTest.loadout.push('vulcan');
 })();
+
+// 2026-11-29 (Laurent: "Make Clips the mag attachment for Light Caliber Ballistic weapons, and Mags, the mag attachment for Heavy Caliber weapons
+// (still not compatible on P-9 and Ironwood)"): every Mag item with a caliber fits the Ballistic guns that load that kind of round (the gun's own
+// ammo, or the one it is made like), in CONFIG.attachments.weapons order, minus noMag. The gun still needs the item's mount (a magazine well, or the
+// drum well for the Drum Mag), so a gun with no such mount takes none. Runs after every weapon pass, so a new gun is in without a list to edit.
+CONFIG.attachments.noMag = ['p9', 'rifle']; // the P-9 (a revolver) and the Ironwood (loaded a round at a time) [FIXED: Laurent 2026-11-29]
+(function () {
+  var A = CONFIG.attachments, W = CONFIG.weapons;
+  function own(id, k) { var w = W[id], n = 0; while (w && w[k] === undefined && w.like && n++ < 5) w = W[w.like]; return w ? w[k] : undefined; }
+  for (var it in A.items) {
+    var d = A.items[it]; if (!d.caliber) continue;
+    d.fits = A.weapons.filter(function (id) { return A.noMag.indexOf(id) < 0 && own(id, 'family') === 'ballistic' && own(id, 'ammo') === d.caliber; });
+  }
+})();
+
 // 2026-11-22 (Laurent): Map Rules, per-map settings for the final maps (Registree: tools/registree.html, rules/map-rules.js). Written by the
 // tool's Config block; only the values changed for a map are listed, by CONFIG path. Applied when the map loads (map-loader.js).
 // ?rules=draft in the game's address plays with the tool's unsaved draft in this browser instead (tests).

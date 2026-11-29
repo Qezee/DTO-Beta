@@ -1354,7 +1354,7 @@ var InvUI = (function () {
   function frame(use) {
     if (!open) return;
     var f = $('invSearchFill');
-    if (f && box) f.style.width = Math.min(1, box.t / CONFIG.loot.revealInterval) * 100 + '%';
+    if (f && box) f.style.width = Math.min(1, box.t / (CONFIG.loot.revealInterval / (CONFIG.stats && CONFIG.stats.fx ? CONFIG.stats.fx.lootMul : 1))) * 100 + '%';
     $('invUse').textContent = use ? 'Using med... ' + Math.ceil(use.left * 10) / 10 + ' s' : '';
   }
 

@@ -80,8 +80,13 @@ var Weapons = (function () {
     Hands.grip(hr, gs.right); Hands.grip(hl, gs.left); // the rig is at the origin, not yet on the camera
     ViewAnim.setup(g, id, gun, hl, gs, hr); // sway, recoil and left-hand reloads (src/anim/viewmodel-anim.js); measures in gun space, so before the scale
     // 2026-11-21: the left hand's own grip and, on guns that take a Foregrip, its grip on that (both measured now, while the rig is at the origin)
-    var gripSets = { own: ViewAnim.snapGrip(g, gs.left.elbow) }, fgSpec = window.AttachModels ? AttachModels.leftGrip(id, { mag: 'foregrip' }) : null;
-    if (fgSpec) { Hands.grip(hl, fgSpec); gripSets.foregrip = ViewAnim.snapGrip(g, fgSpec.elbow); ViewAnim.useGrip(g, gripSets.own); }
+    var gripSets = { own: ViewAnim.snapGrip(g, gs.left.elbow) }, fgSpec = window.AttachModels ? AttachModels.leftGrip(id, { grip: 'foregrip' }) : null;
+    if (fgSpec) { Hands.grip(hl, fgSpec); gripSets.foregrip = ViewAnim.snapGrip(g, fgSpec.elbow); }
+    if (fgSpec) Object.keys(CONFIG.attachments.items).forEach(function (k) { // 2026-11-29: a canted Grip item (the Side Grip) has its own hold
+      var d = CONFIG.attachments.items[k], sp = d.slot === 'grip' && d.cant ? AttachModels.leftGrip(id, { grip: k }) : null;
+      if (sp) { Hands.grip(hl, sp); gripSets[k] = ViewAnim.snapGrip(g, sp.elbow); }
+    });
+    if (fgSpec) ViewAnim.useGrip(g, gripSets.own);
     var flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: 0xffd27a }));
     flash.visible = false; gun.userData.parts.muzzle.add(flash); flash.position.z = -0.02;
     if (MuzzleFX.build(g, id, gun.userData.parts.muzzle)) { flash.parent.remove(flash); flash = new THREE.Object3D(); } // Round 48: the weapon's own flash replaces the yellow block
@@ -331,7 +336,7 @@ var Weapons = (function () {
     if (!views[id]) views[id] = buildView(id);
     var base = CombatRules.weaponDef(CONFIG.weapons, id), s = { id: id, base: base, cfg: base, mods: null, view: views[id], state: null, attach: undefined, tipOn: CONFIG.attachments.gunLight.startOn !== false, bat: FlashRules.create(), sbat: FlashRules.create() }; // sbat: the Apex Sight's battery (2026-11-28)
     if (base.multiAmmo) { s.hydra = HydraRules.create(); s.base = base = HydraRules.cfgFor(CONFIG.weapons, null); attach = undefined; } // 2026-11-21 the Hydra (no attachments, R1124)
-    s.attach = attachCopy(attach); s.mods = AttachRules.mods(CONFIG.attachments, s.attach); s.cfg = AttachRules.effective(CONFIG.attachments, base, s.attach);
+    s.attach = attachCopy(attach); s.mods = AttachRules.mods(CONFIG.attachments, s.attach); s.cfg = statReload(AttachRules.effective(CONFIG.attachments, base, s.attach));
     builtInLaser(s); // 2026-11-28: the Beluga's laser
     if (lightsOff && s.mods && s.mods.light) s.tipOn = false; // 2026-11-27 (Fear Factor): a gun's flashlight starts off this raid
     return s;
@@ -342,7 +347,7 @@ var Weapons = (function () {
   function hydraCfg(type) { return HydraRules.cfgFor(CONFIG.weapons, type); }
   function hydraActivate(s, i) {
     var h = s.hydra, set = h.sets[i]; h.active = i;
-    s.base = s.cfg = hydraCfg(set.type);
+    s.base = hydraCfg(set.type); s.cfg = statReload(s.base);
     if (!set.state) { set.state = CombatRules.createWeapon(s.cfg, 0); set.state.mag = 0; CombatRules.syncRounds(set.state, s.cfg); }
     s.state = set.state;
   }
@@ -424,7 +429,7 @@ var Weapons = (function () {
     if (st.mag < c.magSize) { st.reloading = 1e-9; CombatRules.step(st, c, 1); } // completes at once: loads from the grid
     pools[type] = st.reserve; if (st.cell !== undefined) cells[type] = st.cell;
     if (s.cfg.ammo === type) s.state.reserve = st.reserve;
-    if (i === h.active) { s.state = st; s.base = s.cfg = c; hydraView(s); } // the set in hand may be a new state (type changed)
+    if (i === h.active) { s.state = st; s.base = c; s.cfg = statReload(c); hydraView(s); } // the set in hand may be a new state (type changed)
   }
   // The view follows the type in hand: its muzzle flash
   function hydraView(s) {
@@ -443,7 +448,7 @@ var Weapons = (function () {
   // Taking an Ext. Mag off a full magazine sends the extra rounds back to the grid (state.returned, read with takeReturned).
   function refit(s) {
     var A = CONFIG.attachments;
-    s.attach = attachCopy(s.attach); s.mods = AttachRules.mods(A, s.attach); s.cfg = AttachRules.effective(A, s.base, s.attach);
+    s.attach = attachCopy(s.attach); s.mods = AttachRules.mods(A, s.attach); s.cfg = statReload(AttachRules.effective(A, s.base, s.attach));
     builtInLaser(s);
     var st = s.state; if (!st) return;
     st.reloading = 0;
@@ -460,7 +465,7 @@ var Weapons = (function () {
     if (!ud || !ud.model || !ud.gun || !window.AttachModels) return;
     AttachModels.mountOn(ud.gun, s.id, s.attach);
     ud.aim.fromArray(AttachModels.aimFor(ud.def, s.id, s.attach) || ud.def.aim);
-    var gk = s.attach && s.attach.mag === 'foregrip' && ud.gripSets && ud.gripSets.foregrip ? 'foregrip' : 'own'; // the left hand moves to a Foregrip
+    var gd = s.attach && s.attach.grip && CONFIG.attachments.items[s.attach.grip], gk = gd && gd.mount === 'foregrip' && ud.gripSets ? (ud.gripSets[s.attach.grip] ? s.attach.grip : ud.gripSets.foregrip ? 'foregrip' : 'own') : 'own'; // the left hand moves to a Foregrip (or any Grip item on its rail point, 2026-11-29)
     if (ud.gripSets && ud.gripKey !== gk) { ViewAnim.useGrip(s.view, ud.gripSets[gk]); ud.gripKey = gk; }
   }
   // 2026-11-21 (Laurent): the Laser Tip: a red dot where the gun points. R1079 (Laurent): a real laser sight, out of the lens on the gun (the Laser Tip,
@@ -540,6 +545,15 @@ var Weapons = (function () {
     lensF.set(0, 0, -1).applyQuaternion(lensQ); // the light's forward is -z on the gun
     camera.worldToLocal(lensW); lensF.transformDirection(camera.matrixWorldInverse);
     Look.setGunBeam({ level: level, stats: CONFIG.flashlights.stats[id] || {}, pos: lensW, dir: lensF });
+  }
+  // 2026-11-29: the Dexterity stat (CONFIG.stats.fx.reloadMul, x1.1 faster a point): reload and shell times / reloadMul. The reload's
+  // sound cues and animation follow its progress, so they speed up with it (R987). A new object; cfg itself is never changed.
+  function statReload(cfg) {
+    var k = CONFIG.stats && CONFIG.stats.fx ? CONFIG.stats.fx.reloadMul : 1;
+    if (!(k > 0) || k === 1 || !(cfg.reloadTime || cfg.shellTime)) return cfg;
+    var o = {}; for (var q in cfg) o[q] = cfg[q];
+    if (cfg.reloadTime) o.reloadTime = cfg.reloadTime / k; if (cfg.shellTime) o.shellTime = cfg.shellTime / k;
+    return o;
   }
   function attachCopy(a) { return a && Object.keys(a).length ? AttachRules.copy(a, CONFIG.attachments) : undefined; } // copy(a, A) also moves an older save's laser or light from 'mag' to 'tactical'
 
@@ -848,7 +862,7 @@ var Weapons = (function () {
   // wall patches: 3D distance to the patch centre, any surface
   function inFire(f, x, y, z, extra) {
     var dx = x - f.x, dz = z - f.z, r = f.r + extra;
-    if (f.surf === 'floor') return dx * dx + dz * dz < r * r;
+    if (f.surf === 'floor') { var B = CONFIG.fire.floorBand || [-0.5, 1.2]; return dx * dx + dz * dz < r * r && y >= f.y + B[0] && y <= f.y + B[1] + extra; } // 2026-11-29: at the patch's own floor height, not through a walkway
     var dy = y - f.y; return dx * dx + dy * dy + dz * dz < r * r;
   }
   function updateFires(dt, ctx) {
@@ -871,7 +885,7 @@ var Weapons = (function () {
       var p = t.pod, dps = 0, src = null, wall = false, c = t.spheres[0];
       if (!p) return;
       fires.forEach(function (f) {
-        if (f.cfg.patchDps > dps && inFire(f, p.x, c.y, p.z, F.burnMargin)) { dps = f.cfg.patchDps; src = f.cfg; wall = f.surf === 'wall'; }
+        if (f.cfg.patchDps > dps && inFire(f, p.x, f.surf === 'floor' ? p.y : c.y, p.z, F.burnMargin)) { dps = f.cfg.patchDps; src = f.cfg; wall = f.surf === 'wall'; }
       });
       if (dps > 0) ctx.onHit(t, 'body', dps * dt, wall ? 'burnWall' : 'burn', src);
     });
@@ -1070,6 +1084,7 @@ var Weapons = (function () {
     pc = cfg.tracerColour !== undefined ? cfg.tracerColour : 0x8fe0ff; // 2026-11-21: plasma bolts, chains and marks in the loaded Charge's colour (blue regular)
     var M = s.mods, rm = AttachRules.recoil(CONFIG.attachments, M, !!ctx.aiming); // 2026-11-21: attachments: recoil of every kick, shake and gun motion
     rm = CombatRules.crouchRecoil(rm, ctx.move && ctx.move.crouch, GF().crouch, CONFIG.attachments.recoilFloor); // 2026-11-28 (recoil review 5): crouched, x0.75
+    rm *= (GF().recoilScale || 1) * (ctx.recoilMul == null ? 1 : ctx.recoilMul); // 2026-11-29 (Laurent): all guns kick harder; the Precision stat takes a share off (after the floor)
     if (M.slugRangeMul !== 1 && cfg.ammoKind === 'slug') { // Choke: a Slug flies further (the Slug's range and falloff x the Choke's)
       cfg = Object.assign({}, cfg, { range: cfg.range * M.slugRangeMul, falloffStart: cfg.falloffStart * M.slugRangeMul, falloffEnd: cfg.falloffEnd * M.slugRangeMul });
     }
@@ -2058,7 +2073,11 @@ var Weapons = (function () {
     if (va) ViewAnim.freeHand(view, camera, a.bashU);
     var offW = OffhandShiv.away(offU); // off-hand Shiv: the gun's left hand drops out of view, the Shiv hand comes up
     var wsh = window.Watch ? Watch.share() : 0; wsh = wsh * wsh * (3 - 2 * wsh); // 2026-11-18: and while the watch is up
-    offW = Math.max(offW, wsh, ckG && ckG.hand ? ckK : 0); // and while the ammo check pulls the magazine
+    var lsh = window.LightSticks && LightSticks.share ? LightSticks.share() : 0; // 2026-11-29: and while the left hand holds a light stick (no third arm)
+    // 2026-11-29 (no third arm): the gun's left hand leads, out of view before the watch arm or the light stick hand comes into it
+    var DH = CONFIG.anim.viewmodel.dropHandLead || 1, lead = function (k) { k = Math.min(1, k * DH); return k * k * (3 - 2 * k); };
+    if (DH > 1) { wsh = lead(window.Watch ? Watch.share() : 0); lsh = lead(lsh); }
+    offW = Math.max(offW, wsh, lsh, ckG && ckG.hand ? ckK : 0); // and while the ammo check pulls the magazine
     if (va) ViewAnim.dropHand(view, camera, offW);
     lowOffW = offW; // the raised pistol pose goes one-handed with it
     if (chk.t >= 0) placeCheck(view, cfg, ckK);

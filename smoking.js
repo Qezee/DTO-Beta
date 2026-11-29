@@ -282,6 +282,11 @@ var Smoking = (function () {
     while (stream.left > 0 && stream.t <= 0) { var m = mouth(); puffAt(m.x, m.y, m.z, m.dx, m.dz, 1, stream.speed, stream.op); stream.left--; stream.t += stream.every; }
   }
   function setLighter(on) { lighterOn = !!on; }
+  // 2026-11-29 (Laurent: "make sure you can't have three arms", opening containers, mantling): hide 'all' = the smoking hands are not
+  // drawn (a pull-up: both hands are on the ledge); 'left' = the lighter hand is not drawn (the watch is up on the left arm). Nothing is
+  // put away: the cigarette and the lighter come back where they were once it is lifted. '' = drawn as usual
+  var hide = '';
+  function setHide(h) { hide = h || ''; }
   // 2026-11-24 (Laurent): the lighter's colour (CONFIG.smoking.colours entry, from LighterRules.look): swaps the model in the hand
   var lookId = null;
   function setLook(look) {
@@ -305,6 +310,7 @@ var Smoking = (function () {
     if (sparkT > 0) sparkT -= dt;
     streamStep(dt); buttStep(dt);
     if (window.CandyView) CandyView.update(dt, st && st.candy ? st : null); // 2026-11-25: a candy bar is drawn there, never as a cigarette
+    if (hide === 'all' && window.CandyView && CandyView.rigs) { var cr = CandyView.rigs(); if (cr.rig) cr.rig.visible = false; if (cr.left) cr.left.visible = false; } // 2026-11-29: nor during a pull-up
     // the cigarette
     var want = st && !st.candy && st.state !== 'done' ? 1 : 0;
     cigK += (want - cigK) * Math.min(1, dt / 0.12);
@@ -383,6 +389,7 @@ var Smoking = (function () {
       lu.tq.setFromEuler(lu.te.set(p.rot[0], p.rot[1], p.rot[2]));
       follow(lighterRig, dt, V.smooth.lighter, !lWas || lighterSnap);
     }
+    if (hide) { lighterRig.visible = false; if (hide === 'all') { cigRig.visible = false; freeHand.visible = false; } } // 2026-11-29: never three arms
     flame.visible = flameOn && lighterRig.visible;
     var fl = 1 + (Math.sin(t * 31) * 0.5 + Math.sin(t * 17.3) * 0.5) * L.flame.flicker;
     if (flame.visible) { flame.scale.set(1, fl, 1); lighterRig.userData.outer.material.opacity = 0.75 + 0.15 * fl; }
@@ -391,10 +398,10 @@ var Smoking = (function () {
     var inten = 0, dist = L.tip.distance;
     if (flame.visible) { inten = L.flame.intensity * fl; dist = L.flame.distance; }
     if (sparkM.visible) { inten = Math.max(inten, L.spark.intensity * (sparkT / L.spark.time)); dist = Math.max(dist, L.spark.distance); }
-    if (showCig && st.lit && cig.visible) { var tk = st.state === 'drag' ? L.tip.drag : L.tip.intensity; if (inten < tk) { inten = tk; dist = L.tip.distance; } }
+    if (showCig && st.lit && cig.visible && cigRig.visible) { var tk = st.state === 'drag' ? L.tip.drag : L.tip.intensity; if (inten < tk) { inten = tk; dist = L.tip.distance; } }
     light.intensity = inten; light.distance = dist;
     if (flame.visible || sparkM.visible) { V3 = V3 || new THREE.Vector3(); lighterRig.userData.lighter.userData.top.getWorldPosition(V3); camera.worldToLocal(V3); light.position.copy(V3); }
-    else if (showCig) { V3 = V3 || new THREE.Vector3(); cig.userData.end.getWorldPosition(V3); camera.worldToLocal(V3); light.position.copy(V3); }
+    else if (showCig && cigRig.visible) { V3 = V3 || new THREE.Vector3(); cig.userData.end.getWorldPosition(V3); camera.worldToLocal(V3); light.position.copy(V3); }
     // a thin wisp off the lit tip now and then
     if (showCig && st.lit && cig.visible && st.state !== 'drag') {
       wispT -= dt;
@@ -476,7 +483,7 @@ var Smoking = (function () {
   }
 
   return { makeLighter: makeLighter, setLook: setLook, // 2026-11-24: the same lighter model is the inventory's LIGHTER slot picture (item-look.js)
-    init: init, reset: reset, start: start, stop: stop, discard: discard, step: step, update: update, setLighter: setLighter, lighterOn: function () { return lighterOn; },
+    init: init, reset: reset, start: start, stop: stop, discard: discard, step: step, update: update, setLighter: setLighter, setHide: setHide, lighterOn: function () { return lighterOn; },
     state: function () { return st; }, shake: shake, coughKicks: coughKicks, coughHacks: curKicks,
     setFloor: function (fn) { floorFn = fn; }, floorY: function (p) { return floorFn ? floorFn(p) : 0; }, // 2026-11-25: where a thrown wrapper lands (game.js: the player's floor)
     flameLit: function () { return !!(flame && flame.visible && lighterRig && lighterRig.visible); }, detectLight: detectLight, attach: attach, pirateView: pirateView, pirateExhale: pirateExhale,

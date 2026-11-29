@@ -29,7 +29,9 @@ var ThrowRules = (function () {
     return metal(T, it) ? n * (T.metalNoiseMul || 1) : n;
   }
   // Speed for an item: the Shiv has its own; others lose speedPerCell per extra grid cell, down to minSpeed (Round 52)
-  function speed(T, it) {
+  // distMul (2026-11-29, the Strength stat): x the throw distance; distance goes with speed squared, so the speed is x its root
+  function speed(T, it, distMul) { return baseSpeed(T, it) * Math.sqrt(distMul > 0 ? distMul : 1); }
+  function baseSpeed(T, it) {
     if (!it) return T.speed;
     if (it.thrownShiv || (it.kind === "weapon" && it.weapon === "shiv")) return T.shivSpeed;
     var cells = Math.max(1, (it.w || 1) * (it.h || 1));

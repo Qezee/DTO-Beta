@@ -180,7 +180,9 @@ var LootRules = (function () {
   function highAllowed(L, key, r) { return !L.highOnly || HIGH.indexOf(r) < 0 || L.highOnly.indexOf(key) >= 0; }
   function poolOdds(L, type, sector, M) {
     var T = L.tickets || {}, rows = [];
-    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M); if (r && T[r] > 0 && highAllowed(L, k, r)) rows.push({ key: k, rarity: r, tickets: T[r] }); });
+    // 2026-11-28 (Laurent: "make Keycard wallets a lot harder to find"): L.entryTickets overrides one entry's tickets, its rarity kept
+    var X = L.entryTickets || {};
+    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M), t = r ? (X[k] != null ? X[k] : T[r]) : 0; if (r && t > 0 && highAllowed(L, k, r)) rows.push({ key: k, rarity: r, tickets: t }); });
     var tot = rows.reduce(function (s, e) { return s + e.tickets; }, 0);
     rows.forEach(function (e) { e.chance = e.tickets / tot; });
     return rows;

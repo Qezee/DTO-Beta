@@ -356,7 +356,14 @@ var Astropods = (function () {
   }
   function setMode(p, m) { if (p.mode !== m) { p.mode = m; p.modeT = 0; } }
   // Near floor level: only these block the player, push each other on the floor, burn in floor fires or get smashed
-  function nearFloor(p) { return (p.surf === 'floor' || p.surf === 'air') && p.y < CONFIG.astropods.surfaces.nearFloorY; }
+  // 2026-11-29 (Laurent: "fire doesn't work when on an elevated floor"): measured from the floor under it (a raised floor, stair
+  // step or sunk floor, LevelGraph.standBelow), not from 0 m: on The RIG's 3.2 m floors none burned, blocked you or got smashed
+  function deckUnder(p) {
+    if (p.deckX === p.x && p.deckZ === p.z && p.deckY0 === p.y) return p.deckY;
+    p.deckX = p.x; p.deckZ = p.z; p.deckY0 = p.y;
+    return (p.deckY = typeof LEVEL !== 'undefined' && LEVEL ? LevelGraph.standBelow(LEVEL, p.x, p.z, p.y) : 0);
+  }
+  function nearFloor(p) { return (p.surf === 'floor' || p.surf === 'air') && p.y - deckUnder(p) < CONFIG.astropods.surfaces.nearFloorY; }
   function surfaceName(p) { return p.surf === 'floor' && p.y > 0.05 ? 'prop' : p.surf; }
 
   // ---- Surface geometry ----
@@ -1080,12 +1087,14 @@ var Astropods = (function () {
   // Returns how many Astropods are touching the player.
   // ---- Fear of fire (2026-11-11) ----
   // The fire area this Astropod touches, or null: floor fires reach Astropods near the floor, wall fires any surface
+  // 2026-11-29: a floor fire is on the floor at its own height (f.y): a body on a walkway over it, or on the floor under a burning walkway, is not in it
+  function onLevelOf(y, f) { var B = CONFIG.fire.floorBand || [-0.5, 1.2]; return typeof f.y !== 'number' || (y >= f.y + B[0] && y <= f.y + B[1]); }
   function fearZone(p, fires) {
     if (!fires || !fires.length) return null;
     var m = CONFIG.fire.fear.margin + 0.4 * p.body, c = centre(p), best = null, bestD = Infinity;
     for (var i = 0; i < fires.length; i++) {
       var f = fires[i], dx = p.x - f.x, dz = p.z - f.z, d;
-      if (f.surf === 'floor') { if (!nearFloor(p)) continue; d = Math.sqrt(dx * dx + dz * dz); }
+      if (f.surf === 'floor') { if (!nearFloor(p) || !onLevelOf(p.y, f)) continue; d = Math.sqrt(dx * dx + dz * dz); }
       else { var dy = c.y - f.y; d = Math.sqrt(dx * dx + dy * dy + dz * dz); }
       if (d < f.r + m && d - f.r < bestD) { bestD = d - f.r; best = f; }
     }

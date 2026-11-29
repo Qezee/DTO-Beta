@@ -47,7 +47,7 @@ var Grenades = (function () {
     return g;
   }
   function launch(it, o, d, fuse) {
-    var T = CONFIG.throwing, p = ThrowRules.launch(T, o, d, ThrowRules.speed(T, it));
+    var T = CONFIG.throwing, p = ThrowRules.launch(T, o, d, ThrowRules.speed(T, it, CONFIG.stats && CONFIG.stats.fx ? CONFIG.stats.fx.throwMul : 1)); // 2026-11-29: Strength
     Sfx.whoosh('bare');
     return add(it, p, fuse, false);
   }

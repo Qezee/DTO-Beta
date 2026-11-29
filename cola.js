@@ -196,6 +196,7 @@ var Cola = (function () {
     } else if (s.state === 'done') { rig.visible = false; }
     follow(rate * dt, false, s.state !== 'toss', dt);
     if (s.state === 'open') orientLeft();
+    rig.visible = s.state !== 'done' && !(ctx && ctx.hide); // ctx.hide (2026-11-29): a pull-up, both hands on the ledge (no third arm)
     armBox.visible = rig.visible; left.userData.hand.visible = left.visible;
     if (rig.visible) { rig.updateMatrixWorld(true); Hands.updateArms(arms, camera, 1); }
     tilt += (wantTilt - tilt) * Math.min(1, dt * 5);

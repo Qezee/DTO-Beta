@@ -129,15 +129,19 @@ var Doors = (function () {
       stripe.position.set(0, 0.4, 0); p.add(stripe);
       return p;
     });
-    return { panels: panels, move: function (o) { panels[0].position.x = -(w / 4 + o * w / 2); panels[1].position.x = (w / 4 + o * w / 2); } };
+    return { panels: panels, move: function (o) { panels[0].position.x = -(w / 4 + o * w / 2); panels[1].position.x = (w / 4 + o * w / 2); }, gap: centreGap(w) };
   }
   // One leaf sliding towards dir (1 / -1) by its full width, or (dir 0) two halves parting like 'split'. leaf(lw, lead, cx) builds a
   // leaf of width lw whose leading edge is on side lead, shut at cx across the doorway; returns { panels, move(o) }.
   function leaves(w, dir, leaf) {
-    if (dir) { var p = leaf(w, -dir, 0); return { panels: [p], move: function (o) { p.position.x = dir * o * (w + 0.02); } }; }
+    if (dir) { var p = leaf(w, -dir, 0); return { panels: [p], move: function (o) { p.position.x = dir * o * (w + 0.02); },
+      gap: function (o) { var g = Math.min(w, o * (w + 0.02)); return dir > 0 ? [-w / 2, -w / 2 + g] : [w / 2 - g, w / 2]; } }; } // the leaf uncovers the side it leaves
     var L = leaf(w / 2, 1, -w / 4), R = leaf(w / 2, -1, w / 4);
-    return { panels: [L, R], move: function (o) { L.position.x = -(w / 4 + o * w / 2); R.position.x = (w / 4 + o * w / 2); } };
+    return { panels: [L, R], move: function (o) { L.position.x = -(w / 4 + o * w / 2); R.position.x = (w / 4 + o * w / 2); }, gap: centreGap(w) };
   }
+  // 2026-11-29 (Laurent: shoot through a half-pried door): the open stretch across the doorway (door x, -w/2..w/2) for panels o open;
+  // two halves or stacked leaves part in the middle by o x the width
+  function centreGap(w) { return function (o) { var g = Math.min(w, o * w) / 2; return [-g, g]; }; }
   // Door windows (2026-11-18, R767 B: see-through): a glass pane in a leaf, and its rectangle across the shut doorway (door coords:
   // x across, y up), so a shut door lets sight through there (Doors.shotBoxes marks that piece glass: Pirates see through it,
   // as they do through wall glass; Glass.clearOf). The leaf's shut x is read from built.move(0).
@@ -247,7 +251,7 @@ var Doors = (function () {
           panels.push(p); step.push({ p: p, x0: s * (outer ? 3 * w / 8 : w / 8), dx: s * (outer ? w / 4 : w / 2) });
         });
       });
-      return { panels: panels, lightY: h + 0.08, stacked: true, move: function (o) { for (var i = 0; i < step.length; i++) step[i].p.position.x = step[i].x0 + o * step[i].dx; } };
+      return { panels: panels, lightY: h + 0.08, stacked: true, move: function (o) { for (var i = 0; i < step.length; i++) step[i].p.position.x = step[i].x0 + o * step[i].dx; }, gap: centreGap(w) };
     },
     // Window (2026-11-18, Laurent's first picture): a rounded metal panel with a raised rim, a window in the top corner cut by a
     // diagonal (yellow trim, see-through glass, R767 B), two diagonal grooves, a ribbed triangle low down, a lever handle and small
@@ -374,7 +378,7 @@ var Doors = (function () {
         ? { minX: def.x - th, maxX: def.x + th, minZ: def.z - half, maxZ: def.z + half, top: ctop, noGrab: true, active: true }
         : { minX: def.x - half, maxX: def.x + half, minZ: def.z - th, maxZ: def.z + th, top: ctop, noGrab: true, active: true };
 
-      list.push({ def: def, w: w, h: h, base: base, look: lk.look, move: built.move, windows: built.windows || null, state: withMap(DoorRules.create(def)), group: g, panels: panels, lightMat: lightMat, collider: collider, lastPanel: -1, holo: holo, faces: faces, exitScr: exitScr, marks: style, panel: panel, phase: phaseOf(def.id) });
+      list.push({ def: def, w: w, h: h, base: base, look: lk.look, move: built.move, gap: built.gap || centreGap(w), windows: built.windows || null, state: withMap(DoorRules.create(def)), group: g, panels: panels, lightMat: lightMat, collider: collider, lastPanel: -1, holo: holo, faces: faces, exitScr: exitScr, marks: style, panel: panel, phase: phaseOf(def.id) });
       if (mergeOn()) foldDoor(list[list.length - 1]);
     });
     return list;
@@ -681,7 +685,8 @@ var Doors = (function () {
     c.list = list; c.first = list[0];
     if (!same) c.sig = new Uint8Array(n);
     for (var i = 0; i < n; i++) {
-      var d = list[i], s = (d.collider.active ? 1 : 0) | (d.lastPanel === 0 ? 2 : 0) | (d.lastPanel > 0 ? 4 : 0) | (d.state.state === 'closed' ? 8 : 0);
+      var d = list[i], s = (d.collider.active ? 1 : 0) | (d.lastPanel === 0 ? 2 : 0) | (d.lastPanel > 0 ? 4 : 0) | (d.state.state === 'closed' ? 8 : 0)
+        | (d.lastPanel > 0 ? Math.min(15, Math.round(d.lastPanel * 15)) << 4 : 0); // 2026-11-29: the pried gap's width, in 15 steps
       if (c.sig[i] !== s) { c.sig[i] = s; same = false; }
     }
     if (!same || !c.out) c.out = buildShotBoxes(drawing);
@@ -694,6 +699,17 @@ var Doors = (function () {
       if (drawing && (d.state.state !== 'closed' || d.lastPanel > 0)) return;
       var c = d.collider;
       var b0 = d.base || 0; // R804: from the door's base (the sunk floor between two sunk rooms)
+      // 2026-11-29 (Laurent): panels part way open (a pry stopped half way, or a door still opening): shots and sight go through the
+      // gap between them; the door is two boxes, one each side of it (the wall above stays the wall's)
+      if (d.lastPanel > 0 && CONFIG.doors.shootThroughGap !== false) {
+        var gp = d.gap(d.lastPanel), ax0 = d.def.axis === 'x', pieces = [[-d.w / 2, gp[0]], [gp[1], d.w / 2]];
+        pieces.forEach(function (pc) {
+          if (pc[1] - pc[0] < 1e-3) return;
+          var b = ax0 ? { minX: c.minX, maxX: c.maxX, minZ: d.def.z - pc[1], maxZ: d.def.z - pc[0] } : { minX: d.def.x + pc[0], maxX: d.def.x + pc[1], minZ: c.minZ, maxZ: c.maxZ };
+          b.minY = b0; b.maxY = b0 + d.h; b.mat = 'door'; out.push(b);
+        });
+        return;
+      }
       if (!d.windows || !d.windows.length || d.lastPanel !== 0) { out.push({ minX: c.minX, maxX: c.maxX, minY: b0, maxY: b0 + d.h, minZ: c.minZ, maxZ: c.maxZ, mat: 'door' }); return; }
       // 2026-11-18 (R767 B): a shut door with windows is cut into a grid round them; the window pieces are glass (sight passes)
       var xs = [-d.w / 2, d.w / 2], ys = [0, d.h];

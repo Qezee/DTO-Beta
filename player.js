@@ -335,6 +335,7 @@ var Player = (function () {
     var sprinting = a.sprint && !crouching && a.moveZ > 0.2 && !(p.wading && !CONFIG.hazards.flood.sprint); // 2026-11-17 (Laurent): sprinting in shallow water is allowed again (CONFIG.hazards.flood.sprint; was R575)
     var sprintSpeed = stam ? stam.sprintSpeed(C.walkSpeed, C.sprintSpeed) : C.sprintSpeed;
     var speed = crouching ? C.crouchSpeed : sprinting ? sprintSpeed : gait ? gait.speed : C.walkSpeed;
+    if (CONFIG.stats && CONFIG.stats.fx) speed *= CONFIG.stats.fx.speedMul; // 2026-11-29: the Speed stat (walk, sprint, crouch)
     if (a.aimMul) speed *= a.aimMul; // 2026-11-21: aiming a gun slows you (CONFIG.aim.walkMul; Predator and Light Stocks quicken it)
     if (p.wading) speed *= CONFIG.hazards.flood.speedMul; // R575: 60% of walking (crouch-walking, sprinting) pace
     if (p.slowT > 0) speed *= typeof HealthRules !== 'undefined' ? HealthRules.slowFactor(p, C.hurtSlow.factor) : C.hurtSlow.factor; // hurt: half speed whatever the gait; one factor, never stacked (Injector cuts it)

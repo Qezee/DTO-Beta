@@ -209,9 +209,9 @@ var Hub = (function () {
     var need = ProgressRules.toNext(H, s.level), pct = Math.min(100, 100 * s.xp / need), e = ProgressRules.effects(H, s.stats);
     var can = s.statPoints > 0;
     function val(k, ef) {
-      return k === 'hp' ? ef.hpMax + ' HP' : k === 'endurance' ? ef.staminaMax + ' stamina' : x2({ speed: ef.speedMul, strength: ef.meleeMul, dexterity: ef.reloadMul, precision: ef.spreadMul }[k]);
+      return k === 'hp' ? ef.hpMax + ' HP' : k === 'endurance' ? ef.staminaMax + ' stamina' : k === 'precision' ? Math.round(100 * (1 - ef.recoilMul)) + '% less recoil' : x2({ speed: ef.speedMul, strength: ef.meleeMul, dexterity: ef.reloadMul, precision: ef.spreadMul }[k]);
     }
-    var WHAT = { hp: 'health', endurance: 'stamina bar', speed: 'walk, sprint and crouch speed', strength: 'melee damage and throw distance', dexterity: 'reload and looting speed', precision: 'bullet spread' };
+    var WHAT = { hp: 'health', endurance: 'stamina bar', speed: 'walk, sprint and crouch speed', strength: 'melee damage and throw distance', dexterity: 'reload and looting speed', precision: 'gun recoil (down to a tenth at 10 points) and bullet spread' };
     // Laurent's wireframe (2026-11-20): left, the name and level box over the character figure; middle, STATS (two small boxes,
     // the points and +, then the stat); right, the record. NAME is typed when the save is made (R1012); the figure is a placeholder.
     var rows = ProgressRules.STATS.map(function (k) {
