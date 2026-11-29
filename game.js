@@ -76,6 +76,8 @@
   // The game view's pixels per screen point: the screen's own ratio, at most the PIXEL RATIO CAP (pause screen; 1.5 by default)
   // 2026-11-25 (Laurent, accessibility): FIELD OF VIEW (degrees, pause screen; default = CONFIG.aim.fov) and BRIGHTNESS (a multiplier on the 3D view's pixels)
   function baseFov() { return (typeof Settings !== 'undefined' && Settings.get('fov')) || CONFIG.aim.fov; }
+  // 2026-11-28 (Laurent): ADS FIELD OF VIEW, the aimed view in degrees (pause screen; default = CONFIG.aim.aimFov), never wider than the normal view
+  function adsFov() { return Math.min(baseFov(), (typeof Settings !== 'undefined' && Settings.get('adsFov')) || CONFIG.aim.aimFov); }
   function applyBrightness() {
     if (!renderer) return; var v = (typeof Settings !== 'undefined' && Settings.get('brightness')) || 1;
     renderer.domElement.style.filter = Math.abs(v - 1) < 0.005 ? '' : 'brightness(' + v + ')';
@@ -1177,9 +1179,12 @@
   // 2026-11-21: a Batteries item fills the emptier of the FLASHLIGHT slot light and the light on the gun in hand [CLAUDE: R1075]
   // 2026-11-22 (Laurent): it swaps now: the battery used goes in with its own charge (it.charge, a fresh one is full) and the one that
   // was in the light comes out into your grid (at your feet when there is no room), keeping what was left in it
+  // 2026-11-28: the Apex Sight on the gun in hand is one more light it may fill (the emptiest of them)
   function fillBattery(b) {
     var g = Weapons.gunLight(), head = gear ? lightCharge({ gear: true }) : 2, gi = Weapons.hudInfo().hands.findIndex(function (x) { return x.active; });
     var at = g && gi >= 0 && g.charge < head ? { slot: gi } : gear ? { gear: true } : null;
+    var sc = gi >= 0 ? lightCharge({ slot: gi, part: 'sight' }) : null, low = at ? (at.gear ? head : g.charge) : 2;
+    if (sc != null && sc < 1 && sc < low) at = { slot: gi, part: 'sight' };
     if (!at) return false;
     var old = lightCharge(at);
     setLightCharge(at, b && b.charge !== undefined ? b.charge : 1);
@@ -1193,16 +1198,21 @@
   function lightCharge(at) {
     if (!at) return null;
     if (at.gear) return gear ? (gear.charge < 0 ? -1 : Look.charge().charge) : null;
-    if (at.slot !== undefined) return tacCharge(Weapons.attachAt(at.slot));
-    if (at.weapon) return tacCharge(at.weapon.attach);
+    if (at.slot !== undefined) return at.part === 'sight' ? sightCharge(Weapons.attachAt(at.slot)) : tacCharge(Weapons.attachAt(at.slot));
+    if (at.weapon) return at.part === 'sight' ? sightCharge(at.weapon.attach) : tacCharge(at.weapon.attach);
     if (at.item) return at.item.charge === undefined ? CONFIG.flashlights.foundCharge : at.item.charge;
     return null;
   }
   // 2026-11-22 (Laurent): every Tactical item runs on a battery (lasers too): attach.lightCharge; an older save's laser with none: full
   function tacOn(a) { var id = a && a.tactical; return id && AttachRules.powered(CONFIG.attachments, id) ? id : null; }
   function tacCharge(a) { return tacOn(a) ? (a.lightCharge === undefined ? 1 : a.lightCharge) : null; }
+  // 2026-11-28 (Laurent): the Apex Sight runs on Batteries: { slot: i, part: 'sight' } / { weapon: item, part: 'sight' } is its battery (attach.sightCharge)
+  function sightOn(a) { var id = a && a.sight; return id && AttachRules.powered(CONFIG.attachments, id) ? id : null; }
+  function sightCharge(a) { return sightOn(a) ? (a.sightCharge === undefined ? 1 : a.sightCharge) : null; }
   function setLightCharge(at, c) {
     if (at.gear) { if (!gear) return false; gear.charge = c; Look.charge(Math.max(0, c)); }
+    else if (at.part === 'sight' && at.slot !== undefined) { var sa = Weapons.attachAt(at.slot); if (!sightOn(sa)) return false; sa.sightCharge = c; Weapons.setAttach(at.slot, sa); }
+    else if (at.part === 'sight' && at.weapon) { var sw = AttachRules.copy(at.weapon.attach); if (!sightOn(sw)) return false; sw.sightCharge = c; at.weapon.attach = sw; }
     else if (at.slot !== undefined) { var a = Weapons.attachAt(at.slot); if (!tacOn(a)) return false; a.lightCharge = c; Weapons.setAttach(at.slot, a); }
     else if (at.weapon) { var wa = AttachRules.copy(at.weapon.attach); if (!tacOn(wa)) return false; wa.lightCharge = c; at.weapon.attach = wa; }
     else if (at.item) at.item.charge = c;
@@ -1363,6 +1373,7 @@
   function setLighterOut(on) {
     if (on === lighterOut) return;
     lighterOut = on; Smoking.setLighter(on); Weapons.holster(on || state === 'walk'); // 2026-11-23: no gun in the HUB
+    Weapons.lighterFists(on); // 2026-11-28 (Laurent): the right fist can punch while the lighter is out
     if (on) Sfx.lighterStrike(true); else Sfx.lighterOff();
   }
   // 2026-11-27 (Depot, swim-build-plan.md W2): on deep water (and pulling yourself out of it) both arms swim: the weapon is put
@@ -1469,7 +1480,10 @@
       else setLighterOut(!lighterOut);
     }
     if (lighterOut && ((a.slot !== undefined && a.slot >= 0) || a.cycle || held)) { setLighterOut(false); a.slot = -1; a.cycle = 0; } // switching weapon puts it away
-    if (lighterOut) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; Weapons.clearBuffer(); }
+    // 2026-11-28 (Laurent): "Player can hit with their fist while holding the lighter": F or left click punches with the right fist
+    // (the lighter is in the left hand); no fire, aim or reload
+    a.lighterPunch = lighterOut && !!(a.fire || a.melee);
+    if (lighterOut) { a.fire = a.fireHeld = a.aim = a.reload = a.melee = false; }
     if (!smokingNow()) return;
     var ev = Smoking.step(dt, !!a.fireHeld, smoked(), lighterPress);
     var hr = SmokeRules.healRate(CONFIG.smoking, Smoking.state()); // Spring Sticks: HP back while you drag (2026-11-16)
@@ -2188,7 +2202,7 @@
   // ship (walkTick; outside the range a.aim is always false there, so the view eases back to the normal field of view and the scope stays off)
   function aimView(dt, a, meleeHeld) {
     // 2026-11-21: a Longsight does not zoom the whole view: Look draws a zoomed circle (scopePass); the view itself stays at the normal aim field of view
-    var aimOn = a.aim && !meleeHeld && !Weapons.boltBusy(), fov = aimOn ? baseFov() * CONFIG.aim.aimFov / CONFIG.aim.fov : baseFov(); // 2026-11-25: the FIELD OF VIEW setting; the aimed view keeps its share
+    var aimOn = a.aim && !meleeHeld && !Weapons.boltBusy(), fov = aimOn ? adsFov() : baseFov(); // 2026-11-25: the FIELD OF VIEW setting; 2026-11-28: the aimed view is the ADS FIELD OF VIEW setting
     // 2026-11-21 (Laurent): the Apex Sight magnifies the whole view a little while aimed (mods.aimZoom); the gun is drawn at the unzoomed field of view (gunFov)
     var gfov = fov; if (aimOn && Weapons.aimZoom() > 1) fov = AttachRules.zoomFov(fov, Weapons.aimZoom());
     if (gunFov === null) gunFov = camera.fov;
@@ -3169,6 +3183,7 @@
     var fistsOn = !!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on);
     if (fistsOn && Weapons.thrownCurrent() && !player.waterArmed) { a.punchL = !!a.fire; a.punchR = !!(a.aim && a.aimPress); }
     else if (fistsOn && player.waterArmed && Weapons.waterHands() === 'fists') { a.punchL = !!a.waterPunchL; a.punchR = !!a.waterPunchR; }
+    else if (fistsOn && lighterOut) { a.punchL = false; a.punchR = !!a.lighterPunch; } // 2026-11-28: the lighter in the left hand
     else a.punchL = a.punchR = false;
     a.waterPunchL = a.waterPunchR = false;
     if (Weapons.thrownCurrent()) { a.fire = a.fireHeld = a.aim = a.reload = false; if (!(CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on)) a.melee = false; } // bare hands: the Shiv is on the floor (2026-11-27: F punches, Fists)
@@ -3754,7 +3769,8 @@
       charge: wi.charge, reload: wi.reload, hurt: Math.min(1, hurtFlash + biteFlash), hurtFire: fireFlash, hurtShock: shockFlash, god: god, melee: wi.melee, attack: wi.attack, gauge: wi.gauge,
       extra: player.extra, armour: player.armourHp, shield: player.shieldT, slowResist: player.slowResistT || 0, regen: player.regenEvery > 0, healing: player.heals.length > 0,
       use: player.using ? 1 - player.using.left / player.using.total : -1,
-      stamina: Stamina.value(), staminaMax: Stamina.max(), staminaEmpty: Stamina.empty(), staminaBoost: Stamina.boostLeft() });
+      stamina: Stamina.value(), staminaMax: Stamina.max(), staminaEmpty: Stamina.empty(), staminaBoost: Stamina.boostLeft(),
+      quick: inv.quick, quickHeld: held && held.quick >= 0 ? held.quick : -1 }); // 2026-11-28 (Laurent): the quick slots bottom right (ui.js quickHud)
   }
 
   // A Pirate's shot hits the player (damage already through Penetration vs Armour): hurt flash, the same camera kick as a bite, a hit sound

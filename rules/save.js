@@ -108,6 +108,18 @@ var SaveRules = (function () {
     var MOVED = { 'valuable:brokenHolo': 'upgrade', 'valuable:lightstick': 'upgrade' };
     function recat(it) { if (it && it.kind === 'loot' && MOVED[it.cat + ':' + it.item]) it.cat = MOVED[it.cat + ':' + it.item]; }
     eachList(save, function (list) { list.forEach(recat); });
+    // 2026-11-28 (Laurent): the Pipe is a melee weapon now (CONFIG.weapons.pipe). An old Pipe (Hardware) becomes the weapon, same
+    // place and size; its uid stays
+    function repipe(it) {
+      if (!it || it.kind !== 'loot' || it.item !== 'pipe') return;
+      var g = (typeof CONFIG !== 'undefined' && CONFIG.loot.weaponGrid.pipe) || [3, 1], wr = typeof CONFIG !== 'undefined' && CONFIG.loot.weaponsByRarity, rar = 'uncommon';
+      if (wr) Object.keys(wr).forEach(function (r) { if (wr[r].indexOf('pipe') >= 0) rar = r; });
+      ['item', 'name', 'stack', 'count', 'unusable'].forEach(function (k) { delete it[k]; });
+      it.cat = 'weapon'; it.kind = 'weapon'; it.weapon = 'pipe'; it.rarity = rar; it.mag = 0;
+      it.w = g[0]; it.h = g[1]; // unrotated size (InvRules.size turns it by it.rot)
+    }
+    eachList(save, function (list) { list.forEach(repipe); });
+    Object.keys(save.shelves || {}).forEach(function (id) { var sh = save.shelves[id]; if (Array.isArray(sh)) sh.forEach(function (e) { if (e) repipe(e.item); }); });
     var lo0 = save.loadout; [lo0.armour, lo0.light, lo0.helmet, lo0.face, lo0.inv.worn, lo0.inv.wallet].concat(lo0.inv.quick || []).forEach(recat);
     Object.keys(save.shelves || {}).forEach(function (id) { var sh = save.shelves[id]; if (Array.isArray(sh)) sh.forEach(function (e) { if (e) recat(e.item); }); });
     function keep(it) { if (!it) return true; if (known(it)) return true; warnings.push('dropped an item the game no longer knows: ' + (it.item || it.weapon || it.family || it.med || it.kind)); return false; }

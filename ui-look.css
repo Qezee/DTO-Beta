@@ -1267,3 +1267,15 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #hub .shopCases.many .shopCaseScroll { max-height: 26vh; }
 #inv.shopMode .item.shopMulti, #hub .shopGrid .item.shopMulti { outline: none; box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 2px var(--kHi), inset 0 0 22px rgba(var(--uiR),0.55); }
 #inv.shopMode .item.shopMulti.shopFocus, #hub .shopGrid .item.shopMulti.shopFocus { box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 3px var(--kHi), inset 0 0 26px rgba(var(--uiR),0.75); }
+/* 2026-11-28 (Laurent): the quick slots bottom right with their keys, small (ui.js quickHud). Shown in the minimal HUD too;
+   with the Full HUD they sit above the ammo box. Hidden with the rest of the HUD while the inventory is up. */
+#quickHud { position: absolute; right: 18px; bottom: 18px; display: flex; gap: 4px; pointer-events: none; }
+#hud:not(.minimal) #quickHud { bottom: 150px; right: 24px; }
+#quickHud .qs { position: relative; width: 34px; height: 34px; box-sizing: border-box; background: rgba(10,12,14,0.5); box-shadow: inset 0 0 0 1px rgba(var(--uiR),0.45); clip-path: polygon(0 0, 100% 0, 100% 75%, 75% 100%, 0 100%); }
+#quickHud .qs.empty { opacity: 0.45; }
+#quickHud .qs.on { background: rgba(var(--uiR),0.22); box-shadow: inset 0 0 0 1.5px rgb(var(--uiR)); }
+#quickHud .qs i { position: absolute; inset: 3px; background-size: contain; background-position: center; background-repeat: no-repeat; }
+#quickHud .qs em { position: absolute; left: 2px; right: 2px; top: 11px; font: 700 8px/9px var(--mono); font-style: normal; letter-spacing: 0.5px; text-align: center; color: var(--txt); overflow: hidden; white-space: nowrap; }
+#quickHud .qs b { position: absolute; left: 2px; top: 1px; font: 700 9px/10px var(--mono); color: rgb(var(--uiR)); text-shadow: 0 0 2px #000, 0 0 2px #000; }
+#quickHud .qs.on b { color: var(--txt); }
+#quickHud .qs s { position: absolute; right: 3px; bottom: 1px; font: 700 8px/9px var(--mono); text-decoration: none; color: var(--txt); text-shadow: 0 0 2px #000; }

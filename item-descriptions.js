@@ -17,6 +17,7 @@ var ITEM_DESCRIPTIONS = {
   "weapon:muncher": "When a pistol is too little, but a Bulkhead is too much. The Mulcher mulches through.",
   "weapon:torchPirate": "The Pirates felt that the LysCo branded Torch wasn't their vibe. Weld doors shut or break open welded and disabled doors.",
   "weapon:crowbar": "Perfect, just needs a lil bit of spit in your hand and some good old brute force.",
+  "weapon:pipe": "Rusty, heavy, metal pipe. It was probably an important part of some plumbing system once.", // 2026-11-28: the Pipe item's text, now a weapon
   "weapon:blaster": "What a beauty, a real marvel of weapon technology. Careful not to shoot your leg off.",
   "weapon:welder": "It's just like the Cutting Torch, but Plasma!",
   "weapon:pulseCannon": "Careful with this thing. It'll feel like it breaks your bones, regardless of each end you stand on when the trigger is pulled.",

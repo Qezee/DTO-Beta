@@ -133,7 +133,7 @@ var AttachModels = (function () {
       var lens = new THREE.Mesh(new THREE.CircleGeometry(0.0128, 16), lensMat()); lens.name = 'lens';
       lens.position.set(0, cy, z); if (z > 0) lens.rotation.y = PI; lens.renderOrder = 10; g.add(lens);
     });
-    var dot = dotGroup(AC().redDot.dot.size, colour(d)); dot.position.set(0, cy, -0.0302); g.add(dot); // behind the front glass, seen down the tube
+    var dot = dotGroup(AC().redDot.dot.size * (d.dotScale || 1), colour(d)); dot.position.set(0, cy, -0.0302); g.add(dot); // behind the front glass, seen down the tube
     g.userData.dot = dot; g.userData.centre = cy;
     return g;
   }
@@ -176,7 +176,7 @@ var AttachModels = (function () {
     var tm = new THREE.Mesh(new THREE.ShapeGeometry(tri), new THREE.MeshLambertMaterial({ color: 0x3a3e42, side: THREE.DoubleSide })); tm.rotation.y = PI / 2; tm.position.set(0.0232, cy + 0.0005, -0.0025); tm.name = 'gdsMark'; g.add(tm);
     var sh = new THREE.Shape(); rrPts(0, 0, 0.0148, 0.0110, 0.0045, 4).forEach(function (p, k) { if (k) sh.lineTo(p[0], p[1]); else sh.moveTo(p[0], p[1]); });
     var lens = new THREE.Mesh(new THREE.ShapeGeometry(sh), lensMat()); lens.name = 'lens'; lens.material.side = THREE.DoubleSide; lens.position.set(0, cy, -0.0105); lens.renderOrder = 10; g.add(lens);
-    var dot = dotGroup(AC().redDot.dot.size, colour(d)); dot.position.set(0, cy, -0.0102); g.add(dot);
+    var dot = dotGroup(AC().redDot.dot.size * (d.dotScale || 1), colour(d)); dot.position.set(0, cy, -0.0102); g.add(dot);
     g.userData.dot = dot; g.userData.centre = cy;
     return g;
   }
@@ -873,7 +873,7 @@ var AttachModels = (function () {
   }
   function showDot(gun, k) {
     var s = gun && gun.userData.attachObjs && gun.userData.attachObjs.sight;
-    if (s && s.userData.dot) s.userData.dot.visible = k >= AC().redDot.showFrom;
+    if (s && s.userData.dot) s.userData.dot.visible = k >= AC().redDot.showFrom && !s.userData.dead; // dead: an Apex Sight with no battery (2026-11-28)
     if (s && s.userData.hideAimed) s.visible = k < AC().redDot.showFrom; // the Longsight is drawn as a screen overlay once you aim
     // 2026-11-22 (Laurent: "reduce the shine of the glass when aiming to 0"): the window's highlight fades to lens.aimShine of itself as you aim
     if (s) {

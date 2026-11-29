@@ -11,6 +11,7 @@
 //   AttachRules.slotOpen(A, views, weaponId, slot) -> true when at least one attachment for that slot fits that gun
 //   AttachRules.isLight(A, attId)                  -> true for a flashlight that goes on a gun (2026-11-21)
 //   AttachRules.powered(A, attId)                  -> true for an item that runs on a battery: every Tactical item (lasers too) and every light (2026-11-22, Laurent)
+//   AttachRules.chargeKey(A, attId)                -> where its charge lives on the gun: 'lightCharge' (Tactical), 'sightCharge' (a battery sight, the Apex, 2026-11-28), or null
 //   AttachRules.list(A, attach)                    -> [{ slot, id }] in slot order (empty slots have id null)
 //   AttachRules.mods(A, attach)                    -> every number the attachments on a gun change, merged (neutral values when none)
 //   AttachRules.effective(A, cfg, attach)          -> a copy of the gun's cfg with the numbers that live in it (magazine, reload, aim time, noise, spread)
@@ -56,19 +57,24 @@ var AttachRules = (function () {
   // oldCharge: the charge of a flashlight that came off (else undefined).
   function isLight(A, attId) { var d = def(A, attId); return !!(d && (d.cat === 'light' || (d.mods && d.mods.light))); } // a light item, or a gun-only one (XLS-6 Red Laser)
   // 2026-11-22 (Laurent): "all Tactical Attachments use batteries just like Flashlights": the Laser Tip too. Its battery is attach.lightCharge as well.
-  function powered(A, attId) { var d = def(A, attId); return !!d && (isLight(A, attId) || d.slot === 'tactical'); }
+  // 2026-11-28 (Laurent): a sight with battery: true (the Apex Sight) runs on Batteries too; its charge on the gun is attach.sightCharge
+  function powered(A, attId) { var d = def(A, attId); return !!d && (isLight(A, attId) || d.slot === 'tactical' || !!d.battery); }
+  // Where a powered item keeps its charge on the gun: 'sightCharge' for a sight, 'lightCharge' for the Tactical item; null: no battery
+  function chargeKey(A, attId) { return !powered(A, attId) ? null : slotOf(A, attId) === 'sight' ? 'sightCharge' : 'lightCharge'; }
   function put(A, views, id, attach, attId, charge) {
     if (!fits(A, views, id, attId)) return { ok: false, attach: attach, old: null, slot: slotOf(A, attId) };
-    var slot = slotOf(A, attId), o = copy(attach, A), old = o[slot] || null, oldCharge = old && powered(A, old) ? (o.lightCharge === undefined ? 1 : o.lightCharge) : undefined;
+    var slot = slotOf(A, attId), o = copy(attach, A), old = o[slot] || null, ok = old ? chargeKey(A, old) : null, nk = chargeKey(A, attId);
+    var oldCharge = ok ? (o[ok] === undefined ? 1 : o[ok]) : undefined;
     o[slot] = attId;
-    if (powered(A, attId)) o.lightCharge = charge === undefined || charge === null ? 1 : charge;
-    else if (old && powered(A, old)) delete o.lightCharge;
+    if (ok) delete o[ok];
+    if (nk) o[nk] = charge === undefined || charge === null ? 1 : charge;
     return { ok: true, attach: o, old: old, slot: slot, oldCharge: oldCharge };
   }
   function take(attach, slot, A) {
     var o = copy(attach, A), id = o[slot] || null, ch;
     delete o[slot];
-    if (id && (!A || powered(A, id))) { ch = o.lightCharge === undefined ? (A ? 1 : undefined) : o.lightCharge; delete o.lightCharge; } // an older save's Laser Tip had no battery: a full one
+    var k = id ? (A ? chargeKey(A, id) : slot === 'sight' ? null : 'lightCharge') : null;
+    if (k) { ch = o[k] === undefined ? (A ? 1 : undefined) : o[k]; delete o[k]; } // an older save's Laser Tip (or Apex Sight) had no battery: a full one
     return { attach: o, id: id, charge: ch };
   }
   function list(A, attach) { attach = fix(A, attach); return (A.slots || []).map(function (s) { return { slot: s, id: (attach && attach[s]) || null }; }); }
@@ -126,6 +132,6 @@ var AttachRules = (function () {
     return 2 * Math.atan(Math.tan(aimFov * r / 2) / zoom) / r;
   }
   function summary(A, attId) { var d = def(A, attId); return d && d.text ? d.text : ''; }
-  return { hasSlots: hasSlots, mount: mount, slotOf: slotOf, fits: fits, put: put, take: take, list: list, copy: copy, fix: fix, slotOpen: slotOpen, isLight: isLight, powered: powered,
+  return { hasSlots: hasSlots, mount: mount, slotOf: slotOf, fits: fits, put: put, take: take, list: list, copy: copy, fix: fix, slotOpen: slotOpen, isLight: isLight, powered: powered, chargeKey: chargeKey,
     mods: mods, effective: effective, recoil: recoil, aimWalk: aimWalk, zoomFov: zoomFov, summary: summary };
 })();

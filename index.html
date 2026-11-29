@@ -43,6 +43,7 @@
   <div id="hpBox"><div class="hudLabel">HP <span id="hpTags"></span></div><div id="hp"></div><div id="stam"></div><div id="breath"><div class="fill"></div></div><div id="hpStatus"></div></div>
   <div id="bleedMark"><svg viewBox="0 0 12 16" width="12" height="16"><path d="M6 0 C6 0 0 7.5 0 10.5 A6 6 0 0 0 12 10.5 C12 7.5 6 0 6 0 Z"/></svg><span id="bleedN"></span></div><!-- 2026-11-28 Bleeds: the stack count (R1926) --><!-- R737: #hpStatus, the bonuses and afflictions beside the bar -->
   <div id="useBar"><div class="hudLabel">USING MED</div><div id="useTrack"><div id="useFill"></div></div></div>
+  <div id="quickHud"></div><!-- 2026-11-28 (Laurent): the quick slots and their keys, bottom right (ui.js quickHud) -->
   <div id="speedGauge"></div><!-- 2026-11-20 (Laurent): the mouse wheel speed gauge, always shown (CONFIG.ui.speedGauge) -->
   <div id="noiseBox"><div class="hudLabel">NOISE <span id="noiseText">silent</span></div><div id="noiseMeter"><div id="noiseFill"></div></div></div>
 </div>
@@ -102,6 +103,8 @@
     <div class="sensRow" data-sens="pixelCap"><span class="sensName">PIXEL RATIO CAP</span>
       <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
     <div class="sensRow" data-sens="fov"><span class="sensName">FIELD OF VIEW</span><!-- 2026-11-25 (Laurent): accessibility settings -->
+      <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
+    <div class="sensRow" data-sens="adsFov"><span class="sensName">ADS FIELD OF VIEW</span><!-- 2026-11-28 (Laurent): the aimed view -->
       <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
     <div class="sensRow" data-sens="brightness"><span class="sensName">BRIGHTNESS</span>
       <button class="sensDown">-</button><input type="range" class="sensRange"><button class="sensUp">+</button><span class="sensVal"></span></div>
@@ -446,6 +449,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'models/shiv.js',
     'models/axe.js',
     'models/crowbar.js',
+    'models/pipe.js', // 2026-11-28: the Pipe, a melee weapon
     'models/arc.js',
     'models/pulse.js',
     'models/coil.js',

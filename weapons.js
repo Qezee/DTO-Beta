@@ -306,7 +306,7 @@ var Weapons = (function () {
   var views = {};
   function slotFor(id, attach) {
     if (!views[id]) views[id] = buildView(id);
-    var base = CombatRules.weaponDef(CONFIG.weapons, id), s = { id: id, base: base, cfg: base, mods: null, view: views[id], state: null, attach: undefined, tipOn: CONFIG.attachments.gunLight.startOn !== false, bat: FlashRules.create() };
+    var base = CombatRules.weaponDef(CONFIG.weapons, id), s = { id: id, base: base, cfg: base, mods: null, view: views[id], state: null, attach: undefined, tipOn: CONFIG.attachments.gunLight.startOn !== false, bat: FlashRules.create(), sbat: FlashRules.create() }; // sbat: the Apex Sight's battery (2026-11-28)
     if (base.multiAmmo) { s.hydra = HydraRules.create(); s.base = base = HydraRules.cfgFor(CONFIG.weapons, null); attach = undefined; } // 2026-11-21 the Hydra (no attachments, R1124)
     s.attach = attachCopy(attach); s.mods = AttachRules.mods(CONFIG.attachments, s.attach); s.cfg = AttachRules.effective(CONFIG.attachments, base, s.attach);
     if (lightsOff && s.mods && s.mods.light) s.tipOn = false; // 2026-11-27 (Fear Factor): a gun's flashlight starts off this raid
@@ -479,6 +479,18 @@ var Weapons = (function () {
   // (attach.lightCharge, FlashRules with the head light's numbers, faster with Moths swarming you). The beam is Look's gun spot light, put at
   // the lens on the gun model (userData.lens of the mag attachment) and pointed down the gun. It stays on while you sprint or reload; it goes out
   // with the gun put away (holding an item), while switching, and with the battery empty.
+  // 2026-11-28 (Laurent): the Apex Sight needs Batteries (attach.sightCharge; an older save's, none set: full). It drains only while you aim
+  // through it [CLAUDE], at the flashlight's rate; at 0 (or with no battery, -1) it is an empty sight: no dot, no zoom, no outline (sightDead).
+  function sightPowered(s) { var A = s && s.attach; return !!(A && A.sight && AttachRules.chargeKey(CONFIG.attachments, A.sight) === 'sightCharge'); }
+  function sightDead(s) { return sightPowered(s) && s.attach.sightCharge !== undefined && s.attach.sightCharge <= 0; }
+  function sightStep(s, dt) {
+    var u = s && s.view && s.view.userData, so = u && u.gun && u.gun.userData.attachObjs && u.gun.userData.attachObjs.sight;
+    if (!sightPowered(s)) { if (so) so.userData.dead = false; return; }
+    var A = s.attach; if (A.sightCharge === undefined) A.sightCharge = 1;
+    var aimed = !holstered && s.view.visible && switchT <= 0 && (u.sightFrac != null ? u.sightFrac : u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom;
+    if (A.sightCharge > 0) { s.sbat.charge = A.sightCharge; FlashRules.step(s.sbat, dt, aimed, CONFIG.look.flashlight.battery, null, 1); A.sightCharge = s.sbat.charge; }
+    if (so) so.userData.dead = sightDead(s);
+  }
   var lensW = new THREE.Vector3(), lensF = new THREE.Vector3(), lensQ = new THREE.Quaternion();
   function gunLightStep(s, dt) {
     var id = s && s.mods && s.mods.light, A = s && s.attach;
@@ -527,6 +539,7 @@ var Weapons = (function () {
   function empty() { return slots.length === 1 && !!slots[0].ghost; }
   function realSlots() { return slots.filter(function (s) { return !s.ghost; }); }
   var holstered = false; // Round 49 step 3: put away while you hold an item
+  var lighterFists = false; // 2026-11-28 (Laurent): the lighter alone is out (left hand): the right fist punches, the gun stays put away
   // 2026-11-28 (Laurent: the mantle seen from your eyes): during a ledge grab's pull-up (ctx.climb, with the edge the rules found)
   // the weapon in hand goes out of sight (its parts hidden, so a gun light keeps shining from where it hangs) and both hands go onto
   // the ledge (anim/climb-hands.js); after, it comes back up as from a swap, in CONFIG.climb.view.raise s
@@ -1721,6 +1734,7 @@ var Weapons = (function () {
     lastCtx = ctx;
     laserStep(s, ctx, w); // Laser Tip
     gunLightStep(s, dt);  // 2026-11-21: a flashlight on the gun
+    sightStep(s, dt);     // 2026-11-28: the Apex Sight's battery
     // R396: a reload of a weapon with ammo kinds takes its rounds from the grid itself (favoured kind first) (bindAmmo)
     if (wantReload) { a = Object.assign({}, a, { reload: true }); wantReload = false; } // ammo dragged onto the weapon in hand
     a = sprintGate(dt, a, ctx, w);
@@ -1762,7 +1776,7 @@ var Weapons = (function () {
     // 2026-11-16 (Laurent): holding a cigarette (weapon put away, a.leftOnly), F is only ever the left-hand Shiv stab
     var leftOnly = !!a.leftOnly && holstered;
     // 2026-11-27 (Laurent): empty hands (no weapon, or the Shiv thrown): F punches, with bare melee's numbers (Fists)
-    var fists = !!((s.thrown || waterFists) && !holstered && fistRigs && CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on); // + waterFists (2026-11-27, Whipfins)
+    var fists = !!(((s.thrown || waterFists) && !holstered || lighterFists && holstered) && fistRigs && CONFIG.anim.viewmodel.fists && CONFIG.anim.viewmodel.fists.on); // + waterFists (2026-11-27, Whipfins); + the lighter out (2026-11-28)
     if (fistT >= 0 && (fistT += dt) >= fistTime) fistT = -1;
     var fistU = fistT >= 0 ? fistT / fistTime : -1;
     var isMelee = mode === 'melee' && !leftOnly && !fists;
@@ -1773,7 +1787,7 @@ var Weapons = (function () {
     if (!isMelee && meleeAsk && CONFIG.melee.buffer && meleeCd > 0 && meleeCd <= CONFIG.melee.bufferWindow + 1e-9) bareBuffered = true;
     var bareStart = !isMelee && (meleeAsk || bareBuffered) && meleeCd <= 0 && w.reloading <= 0 && switchT <= 0;
     if (isMelee) updateMelee(dt, a, s, ctx); // a melee weapon in hand: left click / F = primary, right click = secondary
-    else if (bareStart && MeleeRules.offhandShiv(cfg, slots, cur, leftOnly) >= 0 && offRig) {
+    else if (bareStart && !(lighterFists && holstered) && MeleeRules.offhandShiv(cfg, slots, cur, leftOnly) >= 0 && offRig) { // not with the lighter in the left hand (2026-11-28)
       // 2026-11-12 (Laurent): a Shiv in the other slot: the left hand stabs with it, with the Shiv's own numbers
       var sv = CONFIG.weapons.shiv;
       bareBuffered = false;
@@ -2064,6 +2078,7 @@ var Weapons = (function () {
     init: init, reset: reset, update: update, equip: equip, aimBlend: aimBlend, hudInfo: hudInfo, viewShake: viewShake,
     feel: function () { return { shakes: shakes.length, streak: streak, kick: +kick.toFixed(4), shake: viewShake(), bloom: +bloomAdd.toFixed(3) }; }, // R371 test hook (+ bloom, 2026-11-28)
     holster: holster, holstered: function () { return holstered; },
+    lighterFists: function (on) { lighterFists = !!on; if (!on) { fistT = -1; } }, // 2026-11-28: game.js setLighterOut
     // 2026-11-18: the left hand is in use (reload, off-hand Shiv, gun-butt, ammo check): the watch can't come up (R745)
     leftBusy: function () { var s = slots[cur]; return offT >= 0 || swing > 0 || chk.t >= 0 || !!(s && s.state.reloading > 0); },
     checking: function () { return chk.t >= 0 ? { id: chk.id, t: +chk.t.toFixed(3), word: chk.word, onGun: chk.onGun } : null; }, // test hook
@@ -2189,8 +2204,8 @@ var Weapons = (function () {
     zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.zoom - 1) * (1 - cantE()) : 1; }, // canted: the Longsight is off the eye
     canted: function () { return { on: cantOn, k: +cantE().toFixed(3) }; }, // 2026-11-28: the canted hold (test hook; k 0..1 how far rolled in)
     cantSet: function (on) { cantOn = !!on; }, // test hook: sets the toggle (as a middle click while aiming)
-    aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.aimZoom - 1) * (1 - cantE()) : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view
-    outlineOn: function () { var s = slots[cur], u = s && s.view.userData; return !!(s && !holstered && s.mods.outline && u && (u.sightFrac != null ? u.sightFrac : u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom); },
+    aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' && !sightDead(s) ? 1 + (s.mods.aimZoom - 1) * (1 - cantE()) : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view
+    outlineOn: function () { var s = slots[cur], u = s && s.view.userData; return !!(s && !holstered && s.mods.outline && !sightDead(s) && u && (u.sightFrac != null ? u.sightFrac : u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom); },
     // 2026-11-21 (Laurent): Y turns the gun in hand's Laser Tip or flashlight on and off. Returns the new state, or null when it has neither
     // 2026-11-27 (Fear Factor): v true = guns' flashlights start off this raid (CONFIG.attachments.gunLight.startOn is put aside), those in hand now too
     lightsOff: function (v) { lightsOff = !!v; if (lightsOff) slots.forEach(function (s) { if (s.mods && s.mods.light) s.tipOn = false; }); },

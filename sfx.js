@@ -19,7 +19,7 @@ var Sfx = (function () {
     return pn;
   }
   // R280: is a closed door between the player and this point? Set by the game (Sfx.setOcclusion)
-  var blockedFn = null, cur = null;
+  var blockedFn = null, cur = null, curAt = null; // curAt (2026-11-28): where from() placed the next sound (a body voice's distance cues)
   // 2026-11-27 (Laurent): a death scream (CONFIG.audio.deathScreams), one of his six recordings at random, never the last one again.
   // who: 'player' (not placed) or 'pirate' (place it first with from(p, range)); rate: the Pirate's own pitch. false while decoding.
   var lastScream = null;
@@ -34,7 +34,9 @@ var Sfx = (function () {
     var pool = ready.length > 1 ? ready.filter(function (f) { return f !== lastGroan; }) : ready, f = pool[Math.floor(Math.random() * pool.length)];
     var S = kind === 'player' ? G.player : G.pirate, H = kind === 'pirateHelmet' ? S.helmet || {} : {}, r0 = (S.rate || 1) * (rate || 1), len = SoundKit.sampleReady(f).b.duration / r0;
     lastGroan = f;
-    return SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, f, { vol: S.vol * (H.vol || 1), rate: r0, from: 0, len: len, fade: 0.05, hp: S.hp, lp: H.lp || S.lp, drive: 0 }) ? len : 0;
+    var out = cur || master, bk = 1; // 2026-11-28 (R1944): a Pirate's groan gets the body's distance cues too
+    if (kind !== 'player' && S.body && curAt) { var bo = bodyOut(curAt, S.body, len); out = bo.out; bk = bo.k; }
+    return SoundKit.playSample(ctx, out, ctx.currentTime + 0.003, f, { vol: S.vol * (H.vol || 1) * bk, rate: r0, from: 0, len: len, fade: 0.05, hp: S.hp, lp: H.lp || S.lp, drive: 0 }) ? len : 0;
   }
   function deathScream(who, rate) {
     var D = CONFIG.audio.deathScreams; if (!D || !D.on || !ctx || muted || typeof SoundKit === 'undefined') return false;
@@ -44,7 +46,32 @@ var Sfx = (function () {
     var pool = ready.length > 1 ? ready.filter(function (f) { return f !== lastScream; }) : ready, f = pool[Math.floor(Math.random() * pool.length)];
     var S = who === 'pirate' ? D.pirate : D.player, r0 = (S.rate || 1) * (rate || 1), len = SoundKit.sampleReady(f).b.duration;
     lastScream = f;
-    return !!SoundKit.playSample(ctx, cur || master, ctx.currentTime + 0.003, f, { vol: S.vol, rate: r0, from: 0, len: len / r0, fade: 0.05, hp: S.hp, lp: S.lp, drive: S.drive || 0 });
+    var out = cur || master, vol = S.vol;
+    if (who === 'pirate' && S.body && curAt) { var bo = bodyOut(curAt, S.body, len / r0); out = bo.out; vol *= bo.k; }
+    return !!SoundKit.playSample(ctx, out, ctx.currentTime + 0.003, f, { vol: vol, rate: r0, from: 0, len: len / r0, fade: 0.05, hp: S.hp, lp: S.lp, drive: S.drive || 0 });
+  }
+  // 2026-11-28 (Laurent: "The pirate's death sound should physically play from the dying pirate's body, not directly into the
+  // player's ears"): a voice from a body in the world gets the cues of distance on top of its direction (the panner, from()):
+  // loudness falls as ref / distance (about 6 dB a doubling), the air dulls it (lp from lpNear to lpFar Hz over the range) and
+  // a short room tail (a made impulse, room s long) takes a larger share the farther it is (wetNear to wetFar). B = CONFIG
+  // .audio.deathScreams.pirate.body. Returns { out, k }: the node to play into and the extra gain. The nodes go after len + room s.
+  var roomIr = null;
+  function roomImpulse(sec) {
+    if (roomIr && roomIr.duration === sec) return roomIr;
+    var n = Math.max(1, Math.round(ctx.sampleRate * sec)), b = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (var c = 0; c < 2; c++) { var d = b.getChannelData(c); for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3); }
+    roomIr = b; return b;
+  }
+  function bodyOut(at, B, len) {
+    var dest = cur || master, dx = at.x - lis.x, dz = at.z - lis.z, d = Math.sqrt(dx * dx + dz * dz), R = B.range || 34;
+    var t = Math.min(1, Math.max(0, (d - B.ref) / Math.max(0.1, R - B.ref)));
+    var inG = ctx.createGain(), air = ctx.createBiquadFilter(), dry = ctx.createGain(), wet = ctx.createGain(), cv = ctx.createConvolver();
+    air.type = 'lowpass'; air.frequency.value = B.lpNear * Math.pow(B.lpFar / B.lpNear, t);
+    var w = B.wetNear + (B.wetFar - B.wetNear) * t;
+    dry.gain.value = 1 - w * 0.5; wet.gain.value = w; cv.buffer = roomImpulse(B.room);
+    inG.connect(air); air.connect(dry); dry.connect(dest); air.connect(wet); wet.connect(cv); cv.connect(dest);
+    setTimeout(function () { [inG, air, dry, wet, cv].forEach(function (x) { try { x.disconnect(); } catch (e) {} }); }, (len + B.room + 0.5) * 1000);
+    return { out: inG, k: Math.min(1, B.ref / Math.max(B.ref, d)) };
   }
   function blocked(at) { try { return !!(blockedFn && at && blockedFn(at.x, at.z, at.spaces)); } catch (e) { return false; } }
   // Where a world sound goes: direction from the panner, muffled (low-pass and quieter) through a closed door [R280].
@@ -1116,7 +1143,7 @@ var Sfx = (function () {
   // Every sound call ends by clearing the place set with from(), so the next sound is not placed by mistake
   Object.keys(api).forEach(function (k) {
     var f = api[k];
-    api[k] = function () { try { return f.apply(api, arguments); } finally { cur = null; } };
+    api[k] = function () { try { return f.apply(api, arguments); } finally { cur = null; curAt = null; } };
   });
   // R280: place the next sound in the world. at: {x, z, spaces?}; range: fall-off distance in m (omit when the
   // volume passed to the sound already includes distance). Use: Sfx.from(pos, 20).thunk()
@@ -1126,7 +1153,7 @@ var Sfx = (function () {
   api.ready = function () { ensure(); return !!ctx; }; // start the audio (needs a click first); tool pages call this
   // 2026-11-21 (the Silencer): the next sound at v of its volume (on top of a place set with from()). Use: Sfx.quiet(0.00001).shot('whisper')
   api.quiet = function (v) { if (!ctx || muted) return api; var g = ctx.createGain(); g.gain.value = v; g.connect(cur || master); cur = g; return api; };
-  api.from = function (at, range, mo) { cur = ctx && !muted ? worldOut(at, range, mo) : null; return api; };
+  api.from = function (at, range, mo) { cur = ctx && !muted ? worldOut(at, range, mo) : null; curAt = at && at.x != null ? at : null; return api; };
   // 2026-11-22 (Laurent: the Larva crunch "coming from the player's feet from his perspective"): the next sound comes from under
   // you, down and a little ahead, toward one foot (side -1 left, 1 right, 0 middle). p: { down, ahead, side } (CONFIG.larvae.game.underfoot).
   // A placed sound this close (under 0.4 m) was put in front of your face at ear height. Use: Sfx.underfoot(1, p).larvaCrunch(1)

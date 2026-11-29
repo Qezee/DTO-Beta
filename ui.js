@@ -238,8 +238,29 @@ var UI = (function () {
       var el = $(p[0]); if (el && p[1]) el.style.background = 'radial-gradient(ellipse at center, rgba(0,0,0,0) ' + Math.round(p[1].inner * 100) + '%, ' + p[1].colour + ' 100%)';
     });
   }
+  // 2026-11-28 (Laurent: "Have the quick slots shown on the bottom right of the player's screen with the keys associated to their
+  // uses. Make them relatively small"): #quickHud, one small tile per quick slot (CONFIG.ui.quickHud): its key (the binding in use,
+  // Keybinds), the item's picture (ItemLook) or its short name, a stack count; the one in your hand is lit, an empty slot is dim.
+  var quickKey = null;
+  function quickHud(st) {
+    var el = $('quickHud'), Q = st.quick, QH = CONFIG.ui.quickHud || {}; if (!el || !Q) return;
+    el.classList.toggle('hidden', QH.on === false);
+    var keys = Q.map(function (x, i) { return typeof Keybinds !== 'undefined' && Keybinds.name ? Keybinds.name('quick' + (i + 1)) : CONFIG.inventory.quick.labels[i]; });
+    var pics = Q.map(function (it) { return it && typeof ItemLook !== 'undefined' ? ItemLook.picture(it, 1, 1) : null; }); // cached by ItemLook; null until its model is drawn
+    var k = keys.join() + '|' + st.quickHeld + '|' + Q.map(function (it, i) { return it ? (it.item || it.med || it.kind) + (it.count || '') + (pics[i] ? 'p' : '') : '-'; }).join();
+    if (k === quickKey) return; quickKey = k;
+    el.innerHTML = Q.map(function (it, i) {
+      var pic = pics[i], nm = it ? String(quickItemName(it)) : '';
+      return '<div class="qs' + (it ? '' : ' empty') + (it && st.quickHeld === i ? ' on' : '') + '">' +
+        (pic ? '<i style="background-image:url(' + pic + ')"></i>' : it ? '<em>' + esc(nm.slice(0, QH.nameLetters || 6).toUpperCase()) + '</em>' : '') +
+        (it && it.count > 1 ? '<s>' + it.count + '</s>' : '') + '<b>' + esc(keys[i] || '?') + '</b></div>';
+    }).join('');
+  }
+  function quickItemName(it) { return it.kind === 'med' ? ((CONFIG.meds[it.rarity] || {})[it.med] || {}).name || 'MED' : it.name || it.kind; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function hud(st) {
     gaugeDraw(st);
+    quickHud(st);
     if (window.Watch) Watch.draw(st); // 2026-11-18 (R744): the wrist watch's face
     UiLook.seg($('clock'), fmtTime(st.time), 22); UiLook.hud(st); // 2026-11-18 (R724): seven-segment digits
     $('clock').classList.toggle('closing', !!st.airlockSoon); // R395: red for the last minutes before the airlock closes

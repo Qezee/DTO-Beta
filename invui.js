@@ -194,6 +194,43 @@ var InvUI = (function () {
     var k; try { k = HubRules.keyOf(it); } catch (e) { return false; }
     return QuestRules.needs(qNeed, k);
   }
+  // 2026-11-28 (Laurent: "Add the ability to name storage items"): a Storage item (it.inner) carries the player's own name in it.nick
+  // (kept in the save with the item; CONFIG.inventory.nick.max letters). It shows on the tile, on its window's title bar and in its
+  // Dossier. NAME on the window's title bar asks for it (Enter keeps it, Esc leaves it as it was, an empty name clears it).
+  function nickTitle(it) { return it.nick ? it.nick.toUpperCase() + ' \u00b7 ' + it.name.toUpperCase() : it.name.toUpperCase(); }
+  var nickAsk = null;
+  function askNick(it, near, at) {
+    if (nickAsk) nickAsk(false);
+    var N = CONFIG.inventory.nick || { max: 20 }, bx = document.createElement('div'); bx.id = 'invNickBox';
+    bx.innerHTML = '<span>NAME</span><input type="text" maxlength="' + N.max + '" spellcheck="false"><button data-k="ok">OK</button>';
+    document.body.appendChild(bx);
+    var r = near ? near.getBoundingClientRect() : { left: at.clientX, bottom: at.clientY };
+    bx.style.left = Math.max(4, Math.min(window.innerWidth - bx.offsetWidth - 4, r.left)) + 'px';
+    bx.style.top = Math.max(4, Math.min(window.innerHeight - bx.offsetHeight - 4, r.bottom + 4)) + 'px';
+    var inp = bx.querySelector('input'); inp.value = it.nick || ''; inp.focus(); inp.select();
+    function done(ok) {
+      if (nickAsk !== done) return; nickAsk = null; bx.remove();
+      document.removeEventListener('mousedown', outside, true); window.removeEventListener('keydown', keys, true); window.removeEventListener('keyup', keysUp, true);
+      if (ok) {
+        var v = inp.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, N.max);
+        if (v) it.nick = v; else delete it.nick;
+        if (h && h.changed) h.changed();
+        if (typeof Save !== 'undefined' && Save.live && Save.live() && Save.write) Save.write();
+      }
+      if (open) render();
+    }
+    function outside(ev) { if (!bx.contains(ev.target)) done(false); }
+    function keys(ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); ev.stopImmediatePropagation(); done(true); }
+      else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopImmediatePropagation(); done(false); }
+      else if (bx.contains(ev.target)) ev.stopImmediatePropagation(); // typing a name is not a game key
+    }
+    function keysUp(ev) { if (bx.contains(ev.target)) ev.stopImmediatePropagation(); }
+    bx.onmousedown = function (ev) { ev.stopPropagation(); };
+    bx.querySelector('[data-k=ok]').onclick = function () { done(true); };
+    document.addEventListener('mousedown', outside, true); window.addEventListener('keydown', keys, true); window.addEventListener('keyup', keysUp, true);
+    nickAsk = done;
+  }
   function itemEl(it, w, hh, c) {
     c = c || cell;
     var el = document.createElement('div');
@@ -207,6 +244,7 @@ var InvUI = (function () {
     if (bl && bl.count) { el.classList.add('cur'); el.style.setProperty('--cc', bl.count); }
     el.title = ''; // 2026-11-22 (Laurent): no name on hover either; double-click opens the Dossier
     var td = typeof ItemTags !== 'undefined' ? ItemTags.dots(it) : null; if (td) el.appendChild(td); // R1037: the player's tag dots (every grid; loose loot is 3D)
+    if (it.nick && it.inner) { var nk = document.createElement('span'); nk.className = 'nick'; nk.textContent = it.nick.toUpperCase(); el.appendChild(nk); } // 2026-11-28 (Laurent): the player's name for it
     if (questNeeds(it)) { var qm = document.createElement('span'); qm.className = 'qMark'; qm.textContent = 'Q'; el.appendChild(qm); } // 2026-11-28 (Laurent, R1871)
     el._item = it;
     return el;
@@ -275,7 +313,7 @@ var InvUI = (function () {
   // Can attachment it go in the Dossier slot a ({ att, target, weapon })? Its own slot, and it fits that weapon
   function dsAttOk(it, a) { var A = CONFIG.attachments, dd = it && A.items[it.item]; return !!(a && h.isAttach(it) && dd && dd.slot === a.att && AttachRules.fits(A, CONFIG.weaponModels.views, a.weapon, it.item)); }
   function isBat(it) { return !!(h.isBattery && h.isBattery(it)); }
-  function sameAt(a, b) { return !!a && !!b && ((a.gear && b.gear) || (a.slot !== undefined && a.slot === b.slot) || (!!a.weapon && a.weapon === b.weapon) || (!!a.item && a.item === b.item)); }
+  function sameAt(a, b) { return !!a && !!b && (a.part || '') === (b.part || '') && ((a.gear && b.gear) || (a.slot !== undefined && a.slot === b.slot) || (!!a.weapon && a.weapon === b.weapon) || (!!a.item && a.item === b.item)); } // part 'sight': the Apex Sight's battery (2026-11-28)
   // The light a battery dropped here goes into: the Dossier's battery slot, the FLASHLIGHT slot (or a worn helmet or mask that has
   // the light), a light on a gun in hand, or a light, a helmet with a light or a gun with a light in a grid. null: none here
   function lightAt(e, d) {
@@ -283,7 +321,7 @@ var InvUI = (function () {
     if (at) return at;
     if (h.gear() && (overGear(e) || (overHead(e) === 'helmet' && (h.headInfo() || {}).mount))) return { gear: true }; // 2026-11-26: HEADGEAR
     var oa = overAtt(e);
-    if (oa) return oa.att === 'tactical' && h.lightCharge({ slot: oa.w }) != null ? { slot: oa.w } : null; // the Tactical item on a gun in hand (2026-11-22: lasers too)
+    if (oa) return oa.att === 'tactical' && h.lightCharge({ slot: oa.w }) != null ? { slot: oa.w } : oa.att === 'sight' && h.lightCharge({ slot: oa.w, part: 'sight' }) != null ? { slot: oa.w, part: 'sight' } : null; // the Tactical item on a gun in hand (2026-11-22: lasers too); the Apex Sight (2026-11-28)
     var t = null, sp = gridSpot(e, d), cp = caseSpot(e, d), wp = wornSpot(e, d), sp2 = st ? stashSpot(e, d) : { inside: false };
     if (sp2.inside) t = InvRules.itemAt(st, sp2.cx, sp2.cy);
     else if (sp.inside) t = InvRules.itemAt(inv, sp.cx, sp.cy);
@@ -293,6 +331,7 @@ var InvUI = (function () {
     if (h.isLight(t) || (h.isAttach(t) && AttachRules.powered(CONFIG.attachments, t.item))) return { item: t };
     if (t.cat === 'helmet' && t.headLight) return { item: t.headLight };
     if (t.kind === 'weapon' && h.lightCharge({ weapon: t }) != null) return { weapon: t };
+    if (t.kind === 'weapon' && h.lightCharge({ weapon: t, part: 'sight' }) != null) return { weapon: t, part: 'sight' }; // 2026-11-28: no Tactical light, an Apex Sight
     return null;
   }
   // A drag that is about batteries: the one out of a light (from 'dsBat', d.slot: its light) or one dropped on a light. true: handled
@@ -369,9 +408,10 @@ var InvUI = (function () {
     var p = $(cid(n));
     if (!p) {
       p = document.createElement('div'); p.className = 'invPanel hidden invCaseP'; p.id = cid(n); p._slot = n;
-      p.innerHTML = '<div class="invHead"><span id="' + cid(n, 'Name') + '" class="invCaseN"></span> <span id="' + cid(n, 'Used') + '"></span><a id="' + cid(n, 'Close') + '" class="invCaseX" title="Close the case">CLOSE</a></div><div id="' + cid(n, 'Wrap') + '" class="gridWrap"><div id="' + cid(n, 'Grid') + '" class="invCaseG"><div id="' + cid(n, 'Hl') + '" class="invCaseHlC"></div></div></div>';
+      p.innerHTML = '<div class="invHead"><span id="' + cid(n, 'Name') + '" class="invCaseN"></span> <span id="' + cid(n, 'Used') + '"></span><a id="' + cid(n, 'Close') + '" class="invCaseX" title="Close the case">CLOSE</a><a id="' + cid(n, 'Nick') + '" class="invCaseX" title="Give this storage item a name of your own">NAME</a></div><div id="' + cid(n, 'Wrap') + '" class="gridWrap"><div id="' + cid(n, 'Grid') + '" class="invCaseG"><div id="' + cid(n, 'Hl') + '" class="invCaseHlC"></div></div></div>';
       $('invSideL').appendChild(p); // 2026-11-16: left of the centred inventory
       $(cid(n, 'Close')).onclick = function () { closeCase(caseAt[n]); };
+      $(cid(n, 'Nick')).onclick = function (e) { if (caseAt[n]) askNick(caseAt[n], $(cid(n, 'Name')), e); }; // 2026-11-28 (Laurent): name storage items
     }
     return p;
   }
@@ -430,7 +470,7 @@ var InvUI = (function () {
       el._from = 'case'; el._case = c;
       g.appendChild(el);
     });
-    $(cid(n, 'Name')).textContent = c.name.toUpperCase() + (InvRules.onlyLabel(c) ? ' (' + InvRules.onlyLabel(c) + ')' : '');
+    $(cid(n, 'Name')).textContent = nickTitle(c) + (InvRules.onlyLabel(c) ? ' (' + InvRules.onlyLabel(c) + ')' : '');
     $(cid(n, 'Used')).textContent = InvRules.usedCells(C) + ' / ' + C.cols * C.rows + ' cells';
     placePanel(p, 'L');
   }
@@ -526,7 +566,7 @@ var InvUI = (function () {
       var mid = document.createElement('div'); mid.id = 'invMid';
       var gr = $('invGrid'); gr.parentNode.insertBefore(mid, gr); mid.appendChild(gr);
       p = document.createElement('div'); p.id = 'invWorn'; p.className = 'hidden';
-      p.innerHTML = '<div class="invSub"><span id="invWornName"></span> <span id="invWornUsed"></span></div><div id="invWornWrap" class="gridWrap"><div id="invWornGrid"><div id="invWornHl"></div></div></div>';
+      p.innerHTML = '<div class="invSub"><span id="invWornName"></span> <span id="invWornUsed"></span><a id="invWornNick" class="invCaseX" title="Give this bag a name of your own">NAME</a></div><div id="invWornWrap" class="gridWrap"><div id="invWornGrid"><div id="invWornHl"></div></div></div>';
       mid.appendChild(p);
     }
     return p;
@@ -551,7 +591,8 @@ var InvUI = (function () {
       el._from = 'worn';
       g.appendChild(el);
     });
-    $('invWornName').textContent = inv.worn.name.toUpperCase() + ' (WORN)' + (InvRules.onlyLabel(inv.worn) ? ' · ' + InvRules.onlyLabel(inv.worn) : '');
+    $('invWornNick').onclick = function (e) { if (inv.worn) askNick(inv.worn, $('invWornName'), e); };
+    $('invWornName').textContent = nickTitle(inv.worn) + ' (WORN)' + (InvRules.onlyLabel(inv.worn) ? ' · ' + InvRules.onlyLabel(inv.worn) : '');
     $('invWornUsed').textContent = InvRules.usedCells(W) + ' / ' + W.cols * W.rows + ' cells';
   }
   function wornSpot(e, d) {
@@ -919,7 +960,7 @@ var InvUI = (function () {
         if (el) { el.style.left = '1px'; el.style.top = '1px'; el.title = b0.title; el.innerHTML = '';
           if (drag && drag.from === 'attach' && drag.slot && drag.slot.w === i && drag.slot.att === slot) el.classList.add('dragging');
           el.onmousedown = function (e) { startDrag(e, ai, 'attach', { w: i, att: slot }); };
-          el._ctx = AttachRules.powered(A, id) ? { at: { slot: i } } : null; // a light on the gun: its battery is on the gun (attach.lightCharge)
+          el._ctx = AttachRules.powered(A, id) ? { at: slot === 'sight' ? { slot: i, part: 'sight' } : { slot: i } } : null; // a light on the gun: its battery is on the gun (attach.lightCharge; the Apex Sight's attach.sightCharge, 2026-11-28)
           el.oncontextmenu = function (e) { e.preventDefault(); if (shopOn() || typeof Dossier === 'undefined') return; Dossier.show(ai, null, el._ctx); }; // 2026-11-22: right-click, its Dossier
           b0.appendChild(el); }
       }

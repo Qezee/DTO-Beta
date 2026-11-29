@@ -174,7 +174,7 @@ var Dossier = (function () {
     el.style.setProperty('--dr', rc);
     el.innerHTML = '<div class="dsRail"></div><div class="dsBand"></div>' +
       '<div class="dsMeta"><span>' + esc(catName(it)) + ' &middot; ' + it.w + ' x ' + it.h + '</span><span class="dsRar">' + esc(String((CONFIG.loot.rarityLabel || {})[it.rarity] || it.rarity).toUpperCase()) + '</span><i class="dsSide" title="Move the panel to the other side">' + (left ? '&gt;' : '&lt;') + '</i><i class="dsX" title="Close (Esc)">X</i></div>' +
-      '<h3>' + esc(name(it)) + '</h3>' +
+      '<h3>' + esc(it.nick && it.inner ? it.nick : name(it)) + (it.nick && it.inner ? ' <small>' + esc(name(it)) + '</small>' : '') + '</h3>' + // 2026-11-28 (Laurent): a storage item's own name, its type beside it
       '<div class="dsLadder">' + (r < 0 ? '<i class="on wide">' + esc(String((CONFIG.loot.rarityLabel || {})[it.rarity] || it.rarity).toUpperCase()) + '</i>' : RAR.map(function (x, i) { return '<i' + (i <= r ? ' class="on"' : '') + '>' + x.slice(0, 3).toUpperCase() + '</i>'; }).join('')) + '</div>' +
       '<div class="dsView"><div class="dsVt"></div><canvas></canvas><b class="dsC tl"></b><b class="dsC br"></b><span class="dsNone">NO MODEL YET</span></div><div class="dsTicks"></div>' +
       '<div class="dsStats"></div><div class="dsParts"></div>' +
@@ -241,7 +241,7 @@ var Dossier = (function () {
       if (window.AttachRules && AttachRules.hasSlots(A, it.weapon) && !wd.multiAmmo) {
         out.push({ title: 'ATTACHMENTS', tiles: A.slots.map(function (slot) {
           var id = it.attach && it.attach[slot], can = AttachRules.slotOpen(A, CONFIG.weaponModels.views, it.weapon, slot), ai = id ? attItem(id) : null;
-          return { label: A.slotNames[slot], item: ai, ctx: ai && lightId(ai) ? { at: atAt } : null, none: !can && !ai, empty: !ai, att: { att: slot, target: hand != null ? { slot: hand } : { item: it }, weapon: it.weapon } }; // att: a drop target (2026-11-22)
+          return { label: A.slotNames[slot], item: ai, ctx: ai && lightId(ai) ? { at: slot === 'sight' ? { slot: atAt.slot, weapon: atAt.weapon, part: 'sight' } : atAt } : null, none: !can && !ai, empty: !ai, att: { att: slot, target: hand != null ? { slot: hand } : { item: it }, weapon: it.weapon } }; // att: a drop target (2026-11-22)
         }) });
       }
       if (wd.multiAmmo) { // the Hydra: one ammo type per set
@@ -259,6 +259,12 @@ var Dossier = (function () {
         var tac = it.attach && it.attach.tactical && AttachRules.powered(A, it.attach.tactical) ? it.attach.tactical : null, tc = tac ? chargeOf(atAt) : null, th = tc != null && tc >= 0;
         out.push({ title: 'TACTICAL BATTERY', tiles: [tac ? { label: th ? Math.round(tc * 100) + '%' : 'NO BATTERY', item: th ? batteryItem(tc) : null, ctx: { inLight: atAt }, empty: !th, bat: atAt, level: th ? tc : null }
           : { label: 'NO TACTICAL', item: null, empty: true, none: true, tip: 'No Tactical item on this weapon.' }] });
+      }
+      // 2026-11-28 (Laurent): the Apex Sight runs on Batteries: its battery after the Tactical one, only while one is on the gun
+      var sgt = window.AttachRules && it.attach && it.attach.sight && AttachRules.powered(A, it.attach.sight) ? it.attach.sight : null;
+      if (sgt && !wd.multiAmmo) {
+        var sAt = { slot: atAt.slot, weapon: atAt.weapon, part: 'sight' }, sc = chargeOf(sAt), sh = sc != null && sc >= 0;
+        out.push({ title: 'SIGHT BATTERY', tiles: [{ label: sh ? Math.round(sc * 100) + '%' : 'NO BATTERY', item: sh ? batteryItem(sc) : null, ctx: { inLight: sAt }, empty: !sh, bat: sAt, level: sh ? sc : null }] });
       }
     } else if (it.kind === 'loot' && it.cat === 'helmet') {
       var hl = H() && H().headLight ? H().headLight(it) : { light: it.headLight || null, at: it.headLight ? { item: it.headLight } : null };
@@ -318,9 +324,9 @@ var Dossier = (function () {
   // The light whose battery slot is under the pointer (a battery dropped there swaps), or null
   function batteryAt(e) {
     if (!el || !cur) return null;
-    var b = el.querySelector('.dsPart.bat'); if (!b) return null;
-    var r = b.getBoundingClientRect();
-    return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom ? b._bat : null;
+    var bs = el.querySelectorAll('.dsPart.bat'); // 2026-11-28: a weapon can show two (Tactical and the Apex Sight)
+    for (var i = 0; i < bs.length; i++) { var r = bs[i].getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom) return bs[i]._bat; }
+    return null;
   }
   // 2026-11-22 (Laurent): the attachment slot under the pointer { att, target, weapon } (an attachment dropped there goes on), or null
   function attAt(e) {
@@ -330,7 +336,7 @@ var Dossier = (function () {
     return null;
   }
   function markAtt(e, okFn) { if (!el || !cur) return; Array.prototype.forEach.call(el.querySelectorAll('.dsPart.attDrop'), function (b) { b.classList.remove('ok', 'bad'); }); var a = attAt(e); if (!a) return; var b0 = Array.prototype.filter.call(el.querySelectorAll('.dsPart.attDrop'), function (b) { return b._att === a; })[0]; if (b0) b0.classList.add(okFn(a) ? 'ok' : 'bad'); }
-  function markBattery(e, ok) { var b = el && cur && el.querySelector('.dsPart.bat'); if (!b) return; var on = !!(e && batteryAt(e)); b.classList.toggle('ok', on && ok); b.classList.toggle('bad', on && !ok); }
+  function markBattery(e, ok) { if (!el || !cur) return; var at = e ? batteryAt(e) : null; Array.prototype.forEach.call(el.querySelectorAll('.dsPart.bat'), function (b) { var on = !!at && b._bat === at; b.classList.toggle('ok', on && ok); b.classList.toggle('bad', on && !ok); }); }
   window.addEventListener('mousemove', function (e) { if (!drag) return; yaw += (e.clientX - drag[0]) * 0.012; pitch = Math.max(-1.2, Math.min(1.3, pitch + (e.clientY - drag[1]) * 0.01)); drag = [e.clientX, e.clientY]; });
   window.addEventListener('mouseup', function () { drag = null; });
   window.addEventListener('keydown', function (e) { if (cur && e.code === 'Escape') { hide(); if (window.Hub && Hub.shown && Hub.shown()) return; e.stopImmediatePropagation(); e.preventDefault(); } }, true); // 2026-11-23: on a HUB menu the Esc goes on (back to the ship, hub.js)

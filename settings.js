@@ -7,6 +7,7 @@
 var Settings = (function () {
   var S = CONFIG.player.sensitivity, vals = { mouse: 1, pad: 1, kick: 1, leanToggle: 0, leanSwap: 0, watchToggle: 0, aimToggle: 0, crouchToggle: 0, willMode: 0 }; // watchToggle (2026-11-18, R742): 0 hold Z / View, 1 tap to toggle
   vals.fov = (S.ranges && S.ranges.fov && S.ranges.fov.def) || 75; vals.brightness = (S.ranges && S.ranges.brightness && S.ranges.brightness.def) || 1; // 2026-11-25: FIELD OF VIEW, BRIGHTNESS (game.js applies them)
+  vals.adsFov = (S.ranges && S.ranges.adsFov && S.ranges.adsFov.def) || 55; // 2026-11-28 (Laurent): ADS FIELD OF VIEW (game.js applies it)
   vals.ambient = S.ranges && S.ranges.ambient && S.ranges.ambient.def != null ? S.ranges.ambient.def : 1; // 2026-11-26: AMBIENT HUM (sfx.js applies it through on('ambient', fn))
   vals.pixelCap = (S.ranges && S.ranges.pixelCap && S.ranges.pixelCap.def) || 1.5; // 2026-11-24: PIXEL RATIO CAP (game.js applies it through on('pixelCap', fn))
   function R(k) { return (S.ranges && S.ranges[k]) || S; } // a key's own min / max / step, or the sensitivity ones

@@ -74,3 +74,10 @@
 .item .qMark { position: absolute; right: 2px; top: 2px; min-width: 11px; padding: 1px 1px 0; box-sizing: border-box; font: 700 10px/10px var(--mono, monospace); text-align: center; color: #130c02; background: rgb(var(--uiR, 240,180,60)); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0,0,0,0.7); pointer-events: none; z-index: 4; }
 #invBolts { float: right; margin-right: 22px; font-weight: 700 !important; letter-spacing: 1.5px; } /* the header's own text colour (the bar is lit amber) */ /* 2026-11-28 (R1872) */
 .item:has(.qMark) .tagDots { top: 15px; } /* tag dots start under the Q */
+/* 2026-11-28 (Laurent): a storage item's own name (it.nick): a strip along the tile's foot, the window's NAME box, the Dossier title's type */
+.item .nick { position: absolute; left: 2px; right: 2px; bottom: 2px; padding: 1px 3px; font: 700 9px/11px var(--mono, monospace); letter-spacing: 1px; color: var(--txt, #ddd); background: rgba(0,0,0,0.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; z-index: 4; }
+#invNickBox { position: fixed; z-index: 80; display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: var(--panel, #111); border: 1px solid var(--amber, #e0a040); color: var(--txt, #ddd); font: 12px var(--mono, monospace); letter-spacing: 2px; box-shadow: 0 4px 18px rgba(0,0,0,0.7); }
+#invNickBox span { color: var(--amber, #e0a040); }
+#invNickBox input { width: 170px; background: rgba(0,0,0,0.5); color: var(--txt, #ddd); border: 1px solid var(--amber-dim, #806020); font: inherit; letter-spacing: 1px; padding: 2px 4px; text-transform: uppercase; }
+#invNickBox button { font: inherit; letter-spacing: 1px; }
+#dossier h3 small { display: block; margin-top: 4px; font-size: 12px; letter-spacing: 2px; color: rgba(var(--txtR),0.6); text-shadow: none; }
