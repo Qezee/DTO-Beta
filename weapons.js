@@ -469,7 +469,9 @@ var Weapons = (function () {
       var b = CombatRules.cast(lzD, { x: vx / vl, y: vy / vl, z: vz / vl }, vl, ctx.boxes, ctx.targets, 0);
       if (b.dist < vl - 0.06) { var bd = Math.max(0, b.dist - 0.03); lzO.set(lzD.x + vx / vl * bd, lzD.y + vy / vl * bd, lzD.z + vz / vl * bd); dist = b.dist; }
     }
-    var sz = Math.max(L.min, L.size * dist) * L.halo;
+    // 2026-11-28 (Laurent): a real spot, about the same size on any surface (plus the beam's spread), so it is bigger close up and smaller far off
+    camera.getWorldPosition(lzD); var ex = lzO.x - lzD.x, ey = lzO.y - lzD.y, ez = lzO.z - lzD.z; // the eye, for the smallest size on screen
+    var sz = Math.max((L.spot + L.spread * dist) * L.halo, L.minAngle * Math.sqrt(ex * ex + ey * ey + ez * ez));
     laserSpr.position.copy(lzO);
     laserSpr.scale.set(sz, sz, 1); laserSpr.visible = true;
   }
@@ -511,7 +513,7 @@ var Weapons = (function () {
     waterPrev = -1; waterFists = false; waterOn = false; // 2026-11-27 (Whipfins)
     cur = 0; prev = 0; swing = 0; swingTime = 0; meleeCd = 0; kick = 0; kickNow = 0; yawNow = 0; switchT = 0;
     shakes = []; streak = 0; lastShotT = -9; ignitePop = 0; bloomAdd = 0; expectPitch = null;
-    sprintK = 0; raiseBuf = null; lowered = false; cantOn = false; cantK = 0; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
+    sprintK = 0; raiseBuf = null; lowered = false; cantK = 0; lowK = 0; lowManual = lowAuto = false; lowBuf = null; bareHit = null; bareWhoosh = 0; mb = { y: 0, vy: 0, z: 0, vz: 0, p: 0, vp: 0, w: 0, vw: 0, amp: 0, t: 0, dur: 0 };
     burstLeft = 0; charge = -1; flameT = 0; cancelAttack(); lastImpact = null; dip = 0; wantReload = false;
     flares.forEach(removeFlare); flares = [];
     fires.forEach(freeFire); fires = [];
@@ -2021,12 +2023,14 @@ var Weapons = (function () {
     return out;
   }
 
-  // 2026-11-28 (Laurent): the canted hold. A middle click while aiming a gun flips it; it ends when the aim does
+  // 2026-11-28 (Laurent): the canted hold. A middle click while aiming a gun flips it. 2026-11-28 (Laurent: "it remains toggled until
+  // toggled off, even when the player stops aiming down sight. it should be toggled on when the player aims back"): letting go of aim
+  // only lowers the gun out of it; the next aim comes up canted again. Kept through weapon switches and raids; only a middle click
+  // while aiming turns it off (not aiming, the middle button is free look)
   function cantStep(a, ctx, s) {
     var CN = CONFIG.aim.cant, gun = !!CN && CN.on && s.cfg.family !== 'melee' && !holstered && !s.ghost && !s.thrown;
-    if (!gun) { cantOn = false; cantK = 0; return; }
-    if (!(a.aim && ctx.aiming)) cantOn = false;
-    else if (a.cant) cantOn = !cantOn;
+    if (!gun) { cantK = 0; return; }
+    if (a.cant && a.aim && ctx.aiming) cantOn = !cantOn;
   }
   function cantOf(id) { var CN = CONFIG.aim.cant, g = CN.guns && CN.guns[id] || {}; return { roll: g.roll != null ? g.roll : CN.roll, drop: g.drop != null ? g.drop : CN.drop }; }
   function cantE() { return cantK * cantK * (3 - 2 * cantK); }
@@ -2184,7 +2188,7 @@ var Weapons = (function () {
     aimWalk: function () { var s = slots[cur]; return s && s.cfg.family !== 'melee' ? AttachRules.aimWalk(CONFIG.aim, s.mods) : 1; },
     zoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.zoom - 1) * (1 - cantE()) : 1; }, // canted: the Longsight is off the eye
     canted: function () { return { on: cantOn, k: +cantE().toFixed(3) }; }, // 2026-11-28: the canted hold (test hook; k 0..1 how far rolled in)
-    cantSet: function (on) { cantOn = !!on; }, // test hook: as a middle click (it still ends when the aim does)
+    cantSet: function (on) { cantOn = !!on; }, // test hook: sets the toggle (as a middle click while aiming)
     aimZoom: function () { var s = slots[cur]; return s && !holstered && s.cfg.family !== 'melee' ? 1 + (s.mods.aimZoom - 1) * (1 - cantE()) : 1; }, // 2026-11-21: the Apex Sight's light magnification of the whole view
     outlineOn: function () { var s = slots[cur], u = s && s.view.userData; return !!(s && !holstered && s.mods.outline && u && (u.sightFrac != null ? u.sightFrac : u.aimFrac || 0) >= CONFIG.attachments.redDot.showFrom); },
     // 2026-11-21 (Laurent): Y turns the gun in hand's Laser Tip or flashlight on and off. Returns the new state, or null when it has neither

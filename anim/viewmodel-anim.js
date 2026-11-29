@@ -404,6 +404,7 @@ var ViewAnim = (function () {
       else va.cur = mix(va.cur, restNow, Math.min(1, dt * CV.reload.handEase * (va.cur.pos.distanceTo(restNow.pos) < 0.002 ? 4 : 1)));
       applyHand(va, ud.rig);
       va.lastU = u;
+      var hk = CV.reload.keepHeight ? 0 : 1; // 2026-11-28 (Laurent): reloads keep the gun at its height (CONFIG.anim.viewmodel.reload.keepHeight)
       if (va.rv) { // the cylinder swings shut once the reload ends or is cut short
         var op0 = va.rv.open, F = R.flick;
         if (reloading) va.rv.flickT = -1;
@@ -412,7 +413,7 @@ var ViewAnim = (function () {
           var fu = va.rv.flickT / F.time, fk = fu < F.out ? smooth(fu / F.out) : 1 - smooth((fu - F.out) / (1 - F.out));
           if (fu >= 1) { va.rv.flickT = -1; fk = 0; }
           va.rv.open = Math.min(op0, 1 - smooth(fu / F.close));
-          for (var fi = 0; fi < 3; fi++) { out.pos[fi] += F.pose[fi] * fk; out.rot[fi] += F.pose[3 + fi] * fk; }
+          for (var fi = 0; fi < 3; fi++) { out.pos[fi] += F.pose[fi] * fk * (fi === 1 ? hk : 1); out.rot[fi] += F.pose[3 + fi] * fk; }
         } else if (op0 > 0) va.rv.open = Math.max(0, op0 - dt * R.closeRate);
         if (op0 > 0 && va.rv.open === 0) emit('close', va.id);
         P.crane.rotation.z = smooth(va.rv.open) * R.craneTurn;
@@ -420,12 +421,12 @@ var ViewAnim = (function () {
       var T = R.kind === 'shell' || R.kind === 'revolver' ? null : (va.empty && R.empty && R.rack ? R.empty : R.times);
       var envTarget = reloading && (!T || u < T.home) ? 1 : 0;
       va.env += (envTarget - va.env) * Math.min(1, dt * CV.reload.poseEase);
-      for (var i = 0; i < 3; i++) { out.pos[i] += R.pose[i] * smooth(va.env); out.rot[i] += R.pose[3 + i] * smooth(va.env); }
+      for (var i = 0; i < 3; i++) { out.pos[i] += R.pose[i] * smooth(va.env) * (i === 1 ? hk : 1); out.rot[i] += R.pose[3 + i] * smooth(va.env); }
       if (va.rv && va.rv.poseK > 0 && R.ejectPose) for (i = 0; i < 3; i++) { // swing-out: muzzle up while the cases drop
-        out.pos[i] += (R.ejectPose[i] - R.pose[i]) * va.rv.poseK * smooth(va.env); out.rot[i] += (R.ejectPose[3 + i] - R.pose[3 + i]) * va.rv.poseK * smooth(va.env);
+        out.pos[i] += (R.ejectPose[i] - R.pose[i]) * va.rv.poseK * smooth(va.env) * (i === 1 ? hk : 1); out.rot[i] += (R.ejectPose[3 + i] - R.pose[3 + i]) * va.rv.poseK * smooth(va.env);
       }
       if (va.rv && va.rv.twistK > 0 && R.twistPose) for (i = 0; i < 3; i++) { // the wrist twist while the thumb turns the cylinder
-        out.pos[i] += R.twistPose[i] * va.rv.twistK * smooth(va.env); out.rot[i] += R.twistPose[3 + i] * va.rv.twistK * smooth(va.env);
+        out.pos[i] += R.twistPose[i] * va.rv.twistK * smooth(va.env) * (i === 1 ? hk : 1); out.rot[i] += R.twistPose[3 + i] * va.rv.twistK * smooth(va.env);
       }
     }
 

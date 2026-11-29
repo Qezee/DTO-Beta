@@ -201,12 +201,12 @@ label.wt { display: block; font-size: 12px; color: #9aa3a3; margin: -8px 0 14px;
 .item.storage b.long { font-size: 8px; letter-spacing: 0; }
 .item.opened { outline: 2px solid var(--amber); }
 .item.small b { font-size: 8px; letter-spacing: 0; } .item.small small { font-size: 7px; letter-spacing: 0; }
-#invCase { flex: none; }
-#invCaseGrid { position: relative; background-color: rgba(255,255,255,0.03);
+:is(#invCase, .invCaseP) { flex: none; }
+:is(#invCaseGrid, .invCaseG) { position: relative; background-color: rgba(255,255,255,0.03);
   background-image: linear-gradient(rgba(255,255,255,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.09) 1px, transparent 1px); }
-#invCaseHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
-#invCaseHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
-#invCaseHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
+:is(#invCaseHl, .invCaseHlC) { position: absolute; display: none; pointer-events: none; z-index: 3; }
+:is(#invCaseHl, .invCaseHlC).ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
+:is(#invCaseHl, .invCaseHlC).bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
 /* 2026-11-16 (R420): the worn Storage item's grid, under yours */
 #invMid { display: flex; flex-direction: column; gap: 8px; }
 .invSub { color: #8b9292; font-size: 10px; letter-spacing: 1px; }
@@ -223,8 +223,8 @@ label.wt { display: block; font-size: 12px; color: #9aa3a3; margin: -8px 0 14px;
 #invKcHl { position: absolute; display: none; pointer-events: none; z-index: 3; }
 #invKcHl.ok { background: rgba(70,200,110,0.25); outline: 1px solid rgba(70,200,110,0.8); }
 #invKcHl.bad { background: rgba(210,60,50,0.25); outline: 1px solid rgba(210,60,50,0.8); }
-#invCaseClose { float: right; margin-left: 14px; color: #8b9292; cursor: pointer; letter-spacing: 2px; }
-#invCaseClose:hover { color: var(--txt); }
+:is(#invCaseClose, .invCaseX) { float: right; margin-left: 14px; color: #8b9292; cursor: pointer; letter-spacing: 2px; }
+:is(#invCaseClose, .invCaseX):hover { color: var(--txt); }
 /* 2026-11-18 (Laurent): the container and case panels float over the screen; drag one by its title bar (invui.js placePanel) */
 #inv .invPanel.float { position: absolute; margin: 0; max-width: none; box-sizing: border-box; }
 #inv .invPanel.float .invHead { cursor: move; user-select: none; }
@@ -233,7 +233,7 @@ body.panelDrag, body.panelDrag * { cursor: move !important; user-select: none; }
 /* 2026-11-18 (Laurent): resize from either lower corner; a small triangle marks each one */
 #inv .invPanel.float #invBoxItems { overflow-y: auto; }
 #inv .invPanel.float #invBoxItems { justify-content: center; align-content: flex-start; } /* 2026-11-18 (Laurent): the loot sits centred in the panel */
-#inv .invPanel.float #invCaseGrid { margin: 0 auto; } /* and a case's grid, when the title is wider */
+#inv .invPanel.float :is(#invCaseGrid, .invCaseG) { margin: 0 auto; } /* and a case's grid, when the title is wider */
 #inv .invPanel.float .rsz { position: absolute; bottom: 2px; width: 0; height: 0; border-style: solid; z-index: 4; opacity: 0.75; }
 #inv .invPanel.float .rszR { right: 2px; border-width: 0 0 13px 13px; border-color: transparent transparent var(--amber-dim, #a07828) transparent; cursor: nwse-resize; }
 #inv .invPanel.float .rszL { left: 2px; border-width: 0 13px 13px 0; border-color: transparent transparent var(--amber-dim, #a07828) transparent; cursor: nesw-resize; }

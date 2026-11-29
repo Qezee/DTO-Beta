@@ -1735,6 +1735,11 @@ var CONFIG = {
             sureLoot: ['valuable:soilJar'], // 2026-11-28 (Laurent): the Jar of Soil's Free loot spot (box24) is never empty while this quest is active
             doors: { d9: 'Admin Key', d10: 'Admin Key', d2: 'Office Key' },
             spawns: [{ item: 'key:Admin Key', rooms: ['s8'] }, { item: 'key:Office Key', rooms: ['s11', 's32', 's33', 's34'] }] },
+          // 2026-11-28 (Laurent: "Have the Guard Room key, Admin key, and office key spawn only once every three rounds once the An Important
+          // Document quest has been completed"): once this quest is done, the map's hand-placed spots of these keys (keyItem) hold them only
+          // every third raid on this map (save.keyRounds counts them; the 3rd, 6th, 9th... raid after it was done has them [CLAUDE]).
+          // A Test Run (no save) always has them (QuestRules.keyRound)
+          keyRounds: { map: 'test-map', every: 3, keys: ['Guard Room Key', 'Admin Key', 'Office Key'] },
           // 2026-11-23 (Laurent, Bounty export): task text and rewards. complete = the Old Man's line in the QUEST COMPLETE pop-up (R1398).
           rewards: { xp: 50, credits: 10, items: [{item: "light:dssSpot", count: 1}, {item: "upgrade:batteries", count: 3}], complete: "Well done boy, Here, for your trouble." } },
         { id: 'improvisedPlumber', trader: 'oldMan', name: 'Improvised Plumber', location: 'The RIG', after: ['prologue'],
@@ -2067,7 +2072,8 @@ var CONFIG = {
     walkMul: 0.6,            // 2026-11-21 (Laurent: slow the player down when aiming down sights; Predator and Light Stocks quicken it): share of your walking speed kept while aiming a gun [CLAUDE number]; you can never sprint while aiming
     // 2026-11-28 (Laurent: "a canted aiming hold for all the guns ... press middle mouse button while aiming ... slightly lowered
     // on the player's screen ... held at a lower height (not a lower angle)"): while aiming a gun, a middle click rolls it onto
-    // its side and lowers it; you look over it. Another middle click, or letting go of aim, goes back to the sights. The gun turns
+    // its side and lowers it; you look over it. Another middle click while aiming goes back to the sights. The toggle stays on when
+    // you let go of aim: the next aim comes up canted (Laurent 2026-11-28). The gun turns
     // round the line of sight (the sight stays under the centre), then drops straight down: it still points where you look.
     // Everything else is as aiming (spread, walk speed, the aim field of view), except that a sight on the gun is not in
     // front of the eye: no Longsight circle, no Apex zoom or outline, no red dot [CLAUDE]. Middle mouse only (no pad button yet);
@@ -3305,6 +3311,7 @@ var CONFIG = {
     cellPx: 58,              // size of one grid cell on screen
     wornPanelPx: 440,        // 2026-11-16 (R420): the worn Storage item's grid, under yours, is at most this wide on screen; since 2026-11-20 the cells stay cellPx and a wider bag scrolls
     wornPanelTall: 250,      // 2026-11-16: and at most this tall (a taller bag scrolls, 2026-11-20) [CLAUDE]
+    maxCases: 6,             // 2026-11-28 (Laurent: several storage windows open at once) [CLAUDE]: at most this many open Storage items (inventory, stash, trader screens); opening one more closes the oldest
     casePanelPx: 580,        // 2026-11-16 (Storage items): an open Storage item's grid is at most this tall / wide on screen (since 2026-11-20 a bigger one scrolls; cells stay cellPx); 2026-11-18 (Laurent, bigger): was 440
     boxPanelPx: 540,         // 2026-11-18 (Laurent, bigger): the container (search) panel's width on screen; was 360. Both panels drag by their title bar
     caseCellMin: 16, caseCellMax: 96, // unused since 2026-11-20: a resized case panel scrolls its grid; cells stay cellPx (Laurent)
@@ -5914,7 +5921,10 @@ var CONFIG = {
     // "as accurately depicting the center of the firing radius as much as possible"): mode 'zeroed': the dot is on the centre of fire (the screen-centre ray
     // the shots use), but the laser comes from its lens on the gun, so anything between the lens and that point catches the dot; 'screen' = the centre ray only.
     // hideWhen: shown through sprints and reloads now, the dot following the lowered gun [CLAUDE, was hidden]
-    laser: { colour: 0xff2a2a, size: 0.012, min: 0.02, halo: 2.6, haloAlpha: 0.35, range: 60, mode: 'zeroed', hideWhen: { sprint: false, reload: false } },
+    // 2026-11-28 (Laurent: "have the Laser Tip become bigger or smaller on its target surface depending on the distance"): the spot is now a real
+    // laser's, `spot` m wide on any surface plus `spread` m per metre of beam (was 0.012 m per metre, the same size on screen at every range). So it
+    // looks big up close and small far away; `minAngle` (rad on screen) keeps it from vanishing at long range [CLAUDE numbers]
+    laser: { colour: 0xff2a2a, spot: 0.008, spread: 0.003, minAngle: 0.004, halo: 2.6, haloAlpha: 0.35, range: 60, mode: 'zeroed', hideWhen: { sprint: false, reload: false } },
     // 2026-11-21 (Laurent): flashlights on a gun. key: turns the gun in hand's Laser Tip or flashlight on and off (Y). startOn: a gun's laser / light is on
     // when it goes on [CLAUDE]. The beam is a second spot light (the FLASHLIGHT slot's numbers, CONFIG.look.flashlight, x the light's range and width),
     // placed every frame at the lens of the light on the gun and pointing down the gun; shadows as the head light's. Only the gun in hand lights and drains.
@@ -5958,7 +5968,13 @@ var CONFIG = {
                        drumwell: { parent: 'mag', at: [0, 0.01, -0.105] } } }, // drumwell: the top of the magazine in the magwell (the Drum Mag's feed tower starts here, 2026-11-21). laser z -0.39 -> -0.315: it hung past the handguard's end (2026-11-21)
       bulkhead: { B: { sight: { parent: 'root',  at: [0, 0.064, -0.04],  riser: 0 },    // receiver top
                        muzzle: { parent: 'root', at: [0, 0.046, -0.555], r: 0.0125 }, stock: { parent: 'root', at: [0, 0.03, 0.08], len: 0.25, hide: 'stock' },
-                       laser: { parent: 'root', at: [0, 0.003, -0.42] }, foregrip: { parent: 'pump', at: [0, -0.008, -0.235] } } }, // the Foregrip rides the pump, so the left hand still works it. Laser y -0.012 -> 0.003: it hung 13 mm under the tube (2026-11-21)
+                       laser: { parent: 'root', at: [0, 0.003, -0.42] }, foregrip: { parent: 'pump', at: [0, -0.008, -0.235] } },
+                  D: { sight: { parent: 'root',  at: [0, 0.095, -0.04],  riser: 0.012 },   // 2026-11-28: the combat shotgun's top rail
+                       muzzle: { parent: 'root', at: [0, 0.073, -0.553], r: 0.02 }, stock: { parent: 'root', at: [0, 0.03, 0.05], len: 0.23, hide: 'stock' },
+                       laser: { parent: 'root', at: [0, -0.002, -0.5] }, foregrip: { parent: 'pump', at: [0, -0.04, -0.32] } },
+                  E: { sight: { parent: 'root',  at: [0, 0.101, -0.04],  riser: 0.012 },   // 2026-11-28: look E (Breacher), the top rail
+                       muzzle: { parent: 'root', at: [0, 0.062, -0.575], r: 0.0145 }, stock: { parent: 'root', at: [0, 0.03, 0.085], len: 0.23, hide: 'stock' },
+                       laser: { parent: 'root', at: [0, 0.004, -0.47] }, foregrip: { parent: 'pump', at: [0, -0.008, -0.325] } } }, // the Foregrip rides the pump, so the left hand still works it. Laser y -0.012 -> 0.003: it hung 13 mm under the tube (2026-11-21)
       pulse:    { B: { sight: { parent: 'root',  at: [0, 0.073, 0.02],   riser: 0 } } },    // the arm's top plate
       coil:     { D: { sight: { parent: 'root',  at: [0, 0.092, -0.06],  riser: 0.01 },   // the open frame's top rail
                        stock: { parent: 'root', at: [0, 0.03, 0.05], len: 0.27, hide: 'stock' } },
@@ -6025,9 +6041,9 @@ var CONFIG = {
       // R380 (Laurent): option L (Olive AK); was A, then K as a placeholder
       carbine: { model: 'CarbineModel', option: 'L', scale: 0.85, hip: [0.12, -0.155, -0.24], aim: [0, -0.096, -0.26], yaw: 0, pitch: 0 }, // hip turn was yaw 0.08, pitch 0.03 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
       // R149: option B (Hatch breaker). Aim from its sight line (rear block and front post tops, about 0.072 m above the grip top)
-      bulkhead: { model: 'BulkheadModel', option: 'B', scale: 0.85, hip: [0.12, -0.165, -0.22], aim: [0, -0.0615, -0.25], yaw: 0, pitch: 0 }, // hip turn was yaw 0.08, pitch 0.03 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
+      bulkhead: { model: 'BulkheadModel', option: 'E', scale: 0.85, hip: [0.12, -0.165, -0.22], aim: [0, -0.0952, -0.25], yaw: 0, pitch: 0 }, // hip turn was yaw 0.08, pitch 0.03 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
       // R150: option A (Boiler). No sights: aiming brings the pipe under the centre of the view
-      furnace: { model: 'FurnaceModel', option: 'A', scale: 0.85, hip: [0.12, -0.17, -0.22], aim: [0.03, -0.1, -0.24], yaw: 0, pitch: 0 }, // hip turn was yaw 0.08, pitch 0.03 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
+      furnace: { model: 'FurnaceModel', option: 'D', scale: 0.85, hip: [0.12, -0.17, -0.22], aim: [0.03, -0.1, -0.24], yaw: 0, pitch: 0 }, // hip turn was yaw 0.08, pitch 0.03 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
       // 2026-11-11: option D (Bottle torch, from Laurent's reference; replaces R153's A). Held like a long gun, further out so
       // the bottle isn't at the eye. No sights: aiming brings the bottle top just under the centre of the view
       torch: { model: 'TorchModel', option: 'D', scale: 0.85, hip: [0.13, -0.21, -0.33], aim: [0.03, -0.15, -0.34], yaw: 0, pitch: 0 }, // 2026-11-11: turned in so the barrel shows past the arm // hip turn was yaw 0.28, pitch 0.07 (2026-11-21: zeroed so the barrel points straight ahead, hip shots leave the barrel)
@@ -6196,6 +6212,7 @@ var CONFIG = {
       shroud: 0x9ca487,      // option D: pale green painted rails, stock and cell (reference 1)
       cableGreen: 0x3a6a32,  // green loose wire (reference 1)
       coilOlive: 0x52482e,    // option G: olive-tan stock, lower receiver and handguard (Laurent's picture, 2026-11-21) [CLAUDE shade]
+      shotOlive: 0x3b4036,   // 2026-11-28: Bulkhead look D, the combat shotgun's olive-black receiver (Laurent's picture) [CLAUDE shade]
       coilWood: 0x5a3422,     // option E: dark reddish stock, grip and forend (reference 2); bakelite since 2026-11-17 (no wood)
       // Round 49 (item models, military look R192; some meds Pirate or LysCo motifs): placeholders until Laurent sets them
       medCream: 0xd8d0b8,    // med labels and pill-bottle bodies
@@ -6239,7 +6256,7 @@ var CONFIG = {
     },
     glassOpacity: 0.32,      // glass parts: how much of the glass you see (0 clear, 1 solid)
     emberGlow: 1.4,        // emissive strength of 'ember' and 'plasma' parts (pilot lights, plasma): they glow in the dark
-    budget: { weapon: 1500, hand: 700, coil: 3000, hydra: 5000, welder: 3500 }, // triangles (3D Assets defaults: viewmodel 500 to 1,500); welder 3,500: look D, the canister, hoses and window (2026-11-21) [CLAUDE]; Round 41: the reworked Coil Rifle gets 3,000 for its lab-part detail
+    budget: { weapon: 1500, hand: 700, bulkhead: 2200, furnace: 2300, coil: 3000, hydra: 5000, welder: 3500 }, // triangles (3D Assets defaults: viewmodel 500 to 1,500); welder 3,500: look D, the canister, hoses and window (2026-11-21) [CLAUDE]; Round 41: the reworked Coil Rifle gets 3,000 for its lab-part detail
     // R143: a faint short-range light near the eye so a little light reaches the weapon in the dark.
     // Its reach is short, so walls more than about a metre away get almost none of it.
     fill: { colour: 0xcfc4ac, intensity: 1.1, distance: 0.9, decay: 2, offset: [0.1, 0.06, -0.05] }
@@ -6306,6 +6323,9 @@ var CONFIG = {
       reload: {
         handEase: 10,       // 1/s: how fast the left hand settles back after a reload is cut short or a shell reload ends
         poseEase: 7,        // 1/s: how fast the gun tilts in and back out
+        // 2026-11-28 (Laurent: "have each reload that raises the weapon instead keep the weapon on the same height while the reload animation happens"):
+        // true = the up / down part (y) of every reload pose below (pose, ejectPose, twistPose, flick) is not used; the gun still tilts and moves in or out
+        keepHeight: true,
         gravity: 6,         // m/s^2 the dropped magazine falls with (in the gun's space; it leaves the screen)
         dropSpeed: 0.5,     // m/s it leaves the well with
         curl: [-0.75, -1.0, -0.8], // rad per finger joint when holding a magazine or the slide (0 = straight)
@@ -8631,7 +8651,7 @@ CONFIG.attachments.tacticalSide = -1;
     whisper: { A: { parent: 'root', at: [0.017, 0.023, -0.09] } },
     muncher: { A: { parent: 'root', at: [0.021, 0.008, -0.1] } },
     carbine: { L: { parent: 'root', at: [0.022, 0.026, -0.315] } },
-    bulkhead: { B: { parent: 'root', at: [0.018, 0.025, -0.42] } },
+    bulkhead: { B: { parent: 'root', at: [0.018, 0.025, -0.42] }, D: { parent: 'root', at: [0.0265, 0.062, -0.38] }, E: { parent: 'root', at: [0.02, 0.042, -0.49] } },
     blaster: { A: { parent: 'root', at: [0.01, 0.017, -0.165] }, B: { parent: 'root', at: [0.014, 0.02, -0.16] }, C: { parent: 'root', at: [0.009, 0.013, -0.152] } },
     pulseCannon: { A: { parent: 'root', at: [0.018, 0.043, -0.365] }, B: { parent: 'root', at: [0.018, 0.044, -0.365] }, C: { parent: 'root', at: [0.024, 0.027, -0.37] } },
     smg: { A: { parent: 'root', at: [0.018, 0.032, -0.165] }, B: { parent: 'root', at: [0.018, 0.032, -0.195] }, C: { parent: 'root', at: [0.021, 0.034, -0.17] } },

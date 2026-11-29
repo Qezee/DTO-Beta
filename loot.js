@@ -4,6 +4,7 @@
 var Loot = (function () {
   var scene, boxes = [], lampOn, lampOff, drops = [], corpseN = 0;
   var boosts = []; // 2026-11-28: the active quests' shelfBoost entries (set by game.js before reset, LootRules.shelfBoost)
+  var keyOff = []; // 2026-11-28: hand-placed key names (keyItem) left out this run (a done quest's keyRounds, set by game.js before reset)
   var sure = []; // 2026-11-28: placed loot keys never emptied this run (the active quests' raid.sureLoot, set by game.js before reset)
 
   function init(sc) {
@@ -55,7 +56,8 @@ var Loot = (function () {
       var lk = LootRules.lucky(L, (typeof LEVEL !== 'undefined' && LEVEL && LEVEL.keyMap && LEVEL.keyMap.file) || '', b.def.id, rand || Math.random);
       if (lk) b.items.push(lk);
       // 2026-11-22 (R1250): a named key placed by hand in BluuPrints (container field keyItem). Free loot holds only the key
-      var hk = b.def.keyItem ? LootRules.namedKeyItem(L, b.def.keyItem) : null;
+      var hk = b.def.keyItem && keyOff.indexOf(b.def.keyItem) < 0 ? LootRules.namedKeyItem(L, b.def.keyItem) : null;
+      if (b.def.keyItem && !hk && b.floor && !b.rack) b.items = []; // 2026-11-28: a key spot whose key is left out this run lies empty
       if (hk) { if (b.floor && !b.rack) b.items = [hk]; else b.items.unshift(hk); }
       b.revealed = 0; b.t = 0; b.opened = false; b.openAmt = 0;
       if (b.look) { b.look.set(0); b.lookAmt = 0; b.look.dark(false); }
@@ -317,7 +319,7 @@ var Loot = (function () {
   }
   function pick(d) { var i = drops.indexOf(d); if (i < 0) return false; drops.splice(i, 1); scene.remove(d.mesh); return true; }
 
-  return { setSure: function (l) { sure = l || []; }, setBoosts: function (l) { boosts = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
+  return { setSure: function (l) { sure = l || []; }, setKeyOff: function (l) { keyOff = l || []; }, setBoosts: function (l) { boosts = l || []; }, drop: drop, placeFree: placeFree, dropTarget: dropTarget, pick: pick, drops: function () { return drops; },
     init: init, reset: reset, addCorpse: addCorpse, glowObj: glowObj, removeBox: removeBox, removeItem: removeItem, markOpened: markOpened, target: target, update: update, take: take, put: put, info: info, searched: searched,
     all: function () { return boxes; }, byId: function (id) { return boxes.filter(function (b) { return b.def.id === id; })[0]; } };
 })();

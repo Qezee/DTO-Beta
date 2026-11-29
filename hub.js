@@ -288,7 +288,9 @@ var Hub = (function () {
   // [CLAUDE]. 2026-11-28 (Laurent: "match the Inventory and stash controls"): click picks, drag or Ctrl-click trades (the stash's
   // transfer), right-click shows the Dossier, double-click opens a storage item; ENTER trades, arrows step through the items,
   // left / right switch sides. Stock and prices: CONFIG.hub.stock, made in STOCKroom (tools/stockroom.html).
-  var shop = { who: 'oldMan', buy: null, sell: null, side: 'buy', sure: null, log: [], right: 'stash', left: 'stock', quest: null, // left: STOCK or QUESTS (2026-11-21)
+  // opens (2026-11-28, Laurent: several storage windows at once): the uids of the storage items open on the STASH tab, oldest first.
+  // multi (2026-11-28, Laurent: "quick select multiple items to batch sell"): the uids picked with Shift-click or a Shift-drag across them.
+  var shop = { who: 'oldMan', buy: null, sell: null, side: 'buy', sure: null, log: [], right: 'stash', left: 'stock', quest: null, opens: [], multi: [], // left: STOCK or QUESTS (2026-11-21)
      stockMax: 12, stockMin: 4, cols: 6 }; // stock columns [CLAUDE] (max 12 since the 2026-11-20 wireframe)
   var invShopOpen = false;
   var SLOT = { weapon: 'IN HAND', armour: 'ARMOUR', light: 'LIGHT', worn: 'WORN', wallet: 'KEYCARDS', quick: 'QUICK' };
@@ -323,10 +325,10 @@ var Hub = (function () {
     if (only !== 'inv') add(s.stash, 'STASH');
     // 2026-11-27 (Laurent: "should be able to open storage while trading to sell items from within"): what is in the storage item
     // open on the STASH tab (shop.open) or in the INVENTORY tab's case panel can be sold too
-    var oc = only !== 'inv' && shop.open ? deepFind([s.stash], shop.open) : null;
-    if (oc && oc.inner) add(oc.inner, oc.name.toUpperCase()); else if (only !== 'inv') shop.open = null;
-    var ic = only !== 'stash' && invShopOpen && InvUI.openCaseItem && InvUI.openCaseItem(), lc = ic && lo && lo.inv ? deepFind([lo.inv, lo.inv.worn && lo.inv.worn.inner, lo.inv.wallet && lo.inv.wallet.inner].filter(Boolean), ic.uid) : null;
-    if (lc && lc.inner) add(lc.inner, lc.name.toUpperCase());
+    // 2026-11-28: every storage item open (several at once)
+    if (only !== 'inv') shop.opens = shop.opens.filter(function (u) { var oc = deepFind([s.stash], u); if (oc && oc.inner) { add(oc.inner, oc.name.toUpperCase()); return true; } return false; });
+    var ics = only !== 'stash' && invShopOpen && InvUI.openCases ? InvUI.openCases() : [], lg = lo && lo.inv ? [lo.inv, lo.inv.worn && lo.inv.worn.inner, lo.inv.wallet && lo.inv.wallet.inner].filter(Boolean) : [];
+    ics.forEach(function (ic) { var lc = lg.length ? deepFind(lg, ic.uid) : null; if (lc && lc.inner) add(lc.inner, lc.name.toUpperCase()); });
     if (only !== 'stash' && lo && lo.inv) {
       add(lo.inv, 'INVENTORY');
       if (lo.inv.worn && lo.inv.worn.inner) add(lo.inv.worn.inner, 'BAG');
@@ -499,7 +501,7 @@ var Hub = (function () {
     }).join('');
     var log = shop.log.length ? shop.log.map(function (l) { var w = HubRules.trader(H, l.who || shop.who) || t; return '<div>| &gt;&gt; ' + esc(l.line || l).replace(/(\d+) CR\b/g, function (m, n) { return crHtml(w, n); }) + '</div>'; }).join('') : '<div>| &gt;&gt; <span class="dim">' + (mach && t.blurb ? esc(t.blurb) : esc(greetingFor(t))) + '</span></div>';
     var right = shop.right === 'inv' ? '<div class="shopInvSlot" id="shopInvSlot"></div>'
-      : '<div class="shopCase hidden" id="shopCase"><div class="shopCaseHead"><span id="shopCaseName"></span><button type="button" data-shopclose="1">CLOSE</button></div><div class="shopCaseScroll"><div class="shopGrid" id="shopCaseGrid"></div></div></div>' +
+      : '<div class="shopCases" id="shopCases"></div>' + // 2026-11-28: one window per open storage item (fillGrids)
         '<div class="shopScroll" id="shopSellList"><div class="shopGrid" id="shopStashGrid"></div></div>';
     var rightW = s.stash.cols * cellPx() + 46, nNew = mach ? 0 : QuestRules.offered(questDefs(), s, t.id).available.length;
     // 2026-11-27 (Laurent, R1816 A): the STOCK / QUESTS / MARKET tabs sit above the trader's picture and greeting. On QUESTS the stash side
@@ -528,7 +530,7 @@ var Hub = (function () {
       '<div class="tabbed"><div class="tabRow"><button data-right="stash" class="fTab' + (shop.right === 'stash' ? ' lit' : '') + '">STASH</button>' +
       '<button data-right="inv" class="fTab' + (shop.right === 'inv' ? ' lit' : '') + '">INVENTORY</button><small><span id="shopStashUsed"></span> SELL</small></div>' +
       '<div class="box2 shopSide shopMine">' + right + '<div class="shopFoot"><div class="shopPick" id="shopPickSell"></div><button id="shopSellBtn" class="big">SELL</button></div></div></div>' +
-      '</div><div class="shopKeys">' + (qMode ? '&uarr;&darr; NEXT QUEST &nbsp;/&nbsp; ENTER ACCEPT, COMPLETE &nbsp;/&nbsp; RIGHT-CLICK OR DOUBLE-CLICK AN ITEM: ITS DOSSIER' : 'CLICK PICK &nbsp;/&nbsp; DRAG, CTRL-CLICK OR ENTER BUY, SELL &nbsp;/&nbsp; RIGHT-CLICK DOSSIER &nbsp;/&nbsp; DOUBLE-CLICK OPEN &nbsp;/&nbsp; &uarr;&darr; NEXT ITEM &nbsp;/&nbsp; &larr;&rarr; STOCK, YOUR ITEMS') + '</div>';
+      '</div><div class="shopKeys">' + (qMode ? '&uarr;&darr; NEXT QUEST &nbsp;/&nbsp; ENTER ACCEPT, COMPLETE &nbsp;/&nbsp; RIGHT-CLICK OR DOUBLE-CLICK AN ITEM: ITS DOSSIER' : 'CLICK PICK &nbsp;/&nbsp; SHIFT-CLICK PICK MANY &nbsp;/&nbsp; DRAG, CTRL-CLICK OR ENTER BUY, SELL &nbsp;/&nbsp; RIGHT-CLICK DOSSIER &nbsp;/&nbsp; DOUBLE-CLICK OPEN &nbsp;/&nbsp; &uarr;&darr; NEXT ITEM &nbsp;/&nbsp; &larr;&rarr; STOCK, YOUR ITEMS') + '</div>';
   }
 
   // The grids, drawn after the tab's HTML is in place. One cell size everywhere: CONFIG.inventory.cellPx.
@@ -556,16 +558,89 @@ var Hub = (function () {
       if (n.textContent) el.appendChild(n);
     }
     // 2026-11-28 (Laurent): the stash's controls. Ctrl-click trades (taken on the press: a Mac turns Ctrl-click into a right-click)
-    el.onclick = function (e) { if (dragGone() || e.ctrlKey) return; pick(side, id); };
-    el.onmousedown = function (e) { if (e.button === 0 && e.ctrlKey) { e.preventDefault(); ctrlTrade(side, id); return; } dragStart(e, side, id, el); }; // 2026-11-22 (Laurent): drag stock onto your side to buy, your items onto the stock to sell
+    el.onclick = function (e) { if (dragGone() || e.ctrlKey || e.shiftKey) return; if (side === 'sell' && shop.multi.indexOf(id) >= 0 && shop.multi.length > 1 && keepMulti) { keepMulti = false; return; } pick(side, id); };
+    el.onmousedown = function (e) {
+      if (e.button === 0 && e.shiftKey && side === 'sell') { e.preventDefault(); multiStart(id); return; } // 2026-11-28: Shift-click picks more than one
+      if (e.button === 0 && e.ctrlKey) { e.preventDefault(); ctrlTrade(side, id); return; }
+      keepMulti = side === 'sell' && shop.multi.indexOf(id) >= 0; // a press on a picked item keeps the picks (drag them all onto the STOCK)
+      dragStart(e, side, id, el); }; // 2026-11-22 (Laurent): drag stock onto your side to buy, your items onto the stock to sell
+    if (side === 'sell') el.onmouseenter = function () { multiOver(id); };
     el.oncontextmenu = function (e) { e.preventDefault(); if (e.ctrlKey) return; pick(side, id); if (typeof Dossier !== 'undefined') Dossier.show(it, side === 'buy' ? 'BUY' : 'SELL'); }; // right-click: the Dossier and its tags
     el.ondblclick = function () {
-      if (side === 'sell' && it.inner) { shop.open = shop.open === it.uid ? null : it.uid; shop.sell = null; shop.sure = null; if (window.Sfx && Sfx.pickup) Sfx.pickup(); renderShop(); return; } // 2026-11-27: a storage item opens (again: closes)
+      if (side === 'sell' && it.inner) { // 2026-11-27: a storage item opens (again: closes); 2026-11-28: several can be open, the oldest closes past CONFIG.inventory.maxCases
+        var oi = shop.opens.indexOf(it.uid); if (oi >= 0) shop.opens.splice(oi, 1); else { shop.opens.push(it.uid); while (shop.opens.length > Math.max(1, CONFIG.inventory.maxCases || 1)) shop.opens.shift(); }
+        shop.sell = null; shop.sure = null; if (window.Sfx && Sfx.pickup) Sfx.pickup(); renderShop(); return; }
       pick(side, id); };
     tiles[side][id] = el;
     return el;
   }
-  function pick(side, id) { shop.side = side; if (shop[side] !== id) shop.sure = null; shop[side] = id; pickUi(); }
+  function ctrlTrade(side, id) {
+    if (trade) return;
+    if (side === 'sell' && shop.multi.length > 1 && shop.multi.indexOf(id) >= 0) { shop.side = 'sell'; shop.sell = id; doSell(); return; } // 2026-11-28: Ctrl-click a picked item sells all the picks
+    if (side === 'sell') shop.multi = [];
+    shop.side = side; if (shop[side] !== id) shop.sure = null; shop[side] = id; if (side === 'buy') doBuy(); else doSell(); }
+  function pick(side, id) { if (side === 'sell' && shop.multi.length) { shop.multi = []; shop.sure = null; } shop.side = side; if (shop[side] !== id) shop.sure = null; shop[side] = id; pickUi(); }
+  // ---- 2026-11-28 (Laurent: "quick select multiple items to batch sell multiple items at once"). Shift-click an item of yours (STASH or
+  // INVENTORY tab, an open storage item's too) adds it to the picks, or takes it off; hold Shift and sweep over more items to pick them
+  // all (or take them all off, when the sweep started on a picked one). A plain click picks one again. SELL, ENTER, Ctrl-click on a
+  // picked item or a drag of one onto the STOCK sells every pick in one go (the trader's own prices; the ones he won't buy, and storage
+  // items with something left in them, stay). [CLAUDE] controls.
+  var sweep = null, keepMulti = false;
+  function multiSet(id, on) {
+    var i = shop.multi.indexOf(id);
+    if (on && i < 0) { if (!shop.multi.length && shop.sell != null && shop.sell !== id && rowOf(Save.current(), shop.sell)) shop.multi.push(shop.sell); shop.multi.push(id); } // the item picked before joins in
+    else if (!on && i >= 0) shop.multi.splice(i, 1);
+    shop.side = 'sell'; shop.sure = null; shop.sell = on ? id : shop.multi[shop.multi.length - 1] || null;
+  }
+  function multiStart(id) {
+    if (id == null || trade) return;
+    var on = shop.multi.indexOf(id) < 0;
+    multiSet(id, on); sweep = { on: on }; pickUi();
+  }
+  function multiOver(id) { if (!sweep || id == null) return; if ((shop.multi.indexOf(id) >= 0) !== sweep.on) { multiSet(id, sweep.on); pickUi(); } }
+  document.addEventListener('mouseup', function () { sweep = null; });
+  function multiRows(s) { var out = []; shop.multi.forEach(function (u) { var r = rowOf(s, u); if (r) out.push(r); }); return out; }
+  // Is every item inside storage item it picked too (so it is empty by the time its turn comes)?
+  function emptiedBy(it) { return !it.inner || (it.inner.items || []).every(function (o) { return shop.multi.indexOf(o.uid) >= 0 && emptiedBy(o); }); }
+  function multiSum(rows) {
+    var o = { n: 0, cr: 0, refused: 0, full: 0, rare: false, gift: false };
+    rows.forEach(function (r) {
+      var p = sellPrice(r.it);
+      if (p === null) { o.refused++; return; }
+      if (fullBag(r.it) && !emptiedBy(r.it)) { o.full++; return; }
+      o.n++; o.cr += p; if (r.it.rarity !== 'common') o.rare = true; if (giftsTo(r.it)) o.gift = true;
+    });
+    return o;
+  }
+  // Sells (or gives) every pick: the items inside storage first, so a storage item emptied by the sale goes after them
+  function doSellMany(asked) {
+    var s = Save.current(); if (!s) return;
+    var rows = multiRows(s), sum = multiSum(rows);
+    if (!sum.n) { say('NOTHING PICKED THAT ' + (sum.refused ? 'HE WILL BUY.' : 'CAN BE SOLD.')); renderShop(); return; }
+    if (sum.rare && !asked && shop.sure !== 'multi') { shop.sure = 'multi'; pickUi(); return; } // Uncommon and up among them: asks again
+    shop.sure = null;
+    var left = shop.multi.slice(), n = 0, cr = 0, gave = 0, lines = [], inv0 = false, stop = false, moved = true;
+    while (moved && left.length && !stop) {
+      moved = false;
+      left.slice().forEach(function (u) {
+        if (stop) return;
+        var r = rowOf(s, u); if (!r) { left.splice(left.indexOf(u), 1); return; }
+        if (sellPrice(r.it) === null || fullBag(r.it)) return; // refused, or not empty (yet)
+        var res = HubRules.sell(H, s, shop.who, r.it, r.grid);
+        if (!res.ok) { if (res.reason === 'stash full') { stop = true; lines.push('NO ROOM IN THE STASH FOR THE BOLTS.'); } else left.splice(left.indexOf(u), 1); return; }
+        left.splice(left.indexOf(u), 1); moved = true; n++;
+        if (r.grid !== s.stash) inv0 = true;
+        if (res.gift) { gave++; if (res.say) lines.push(res.say); (res.unlocked || []).forEach(function (id) { lines.push('NEW LIGHTER: ' + LighterRules.entry(CONFIG.smoking.colours, id).name); }); }
+        else cr += res.credits || 0;
+      });
+    }
+    if (n) say(gave === n ? 'GAVE ' + n + ' ITEMS.' : 'SOLD ' + (n - gave) + ' ITEMS FOR ' + cr + ' CR.' + (gave ? ' GAVE ' + gave + '.' : ''));
+    lines.forEach(say);
+    shop.multi = left.filter(function (u) { return !!rowOf(s, u); }); if (shop.multi.length < 2) shop.multi = [];
+    shop.sell = null; Save.write();
+    if (inv0 && invShopOpen && handlers.refreshLoadout) handlers.refreshLoadout();
+    renderShop();
+  }
   function gridBox(box, cols, rows) { var c = cellPx(); box.style.width = cols * c + 'px'; box.style.height = rows * c + 'px'; box.style.backgroundSize = c + 'px ' + c + 'px'; }
   function fillGrids(s) {
     tiles = { buy: {}, sell: {} };
@@ -573,7 +648,6 @@ var Hub = (function () {
     if (sb) { // STOCK tab (the QUESTS tab has no grid)
     // STOCK: as many columns as its box (the left column, wireframe 2026-11-20) holds, stockMin to stockMax
     shop.cols = Math.max(shop.stockMin, Math.min(shop.stockMax, Math.floor(((box ? box.clientWidth : 400) - 46) / c)));
-  function ctrlTrade(side, id) { if (trade) return; shop.side = side; if (shop[side] !== id) shop.sure = null; shop[side] = id; if (side === 'buy') doBuy(); else doSell(); }
     var st = stockRows();
     var tsNo = H.stock && H.stock.traders[shop.who], none = tsNo && !Object.keys(tsNo.sells || {}).length && tsNo.buysTypes && !tsNo.buysTypes.length; // the Prisoner (2026-11-23)
     $('shopStockNone').textContent = none ? 'BUYS NOTHING, SELLS NOTHING.' : st.length ? '' : 'Nothing on the shelf. It restocks after a raid of ' + (H.stock ? H.stock.restockMin : 8) + ' minutes or more.';
@@ -588,14 +662,21 @@ var Hub = (function () {
       var ab = $('shopStashGrid');
       gridBox(ab, s.stash.cols, s.stash.rows);
       s.stash.items.forEach(function (it) { ab.appendChild(tile(it, 'sell', it.uid)); });
-      var oc = shop.open ? deepFind([s.stash], shop.open) : null, cw = $('shopCase');
-      if (oc && oc.inner && cw) { // 2026-11-27: the open storage item's grid over the stash; its items sell like the stash's
-        cw.classList.remove('hidden');
-        $('shopCaseName').textContent = oc.name.toUpperCase() + ' ' + InvRules.usedCells(oc.inner) + ' / ' + oc.inner.cols * oc.inner.rows;
-        var cg = $('shopCaseGrid'); gridBox(cg, oc.inner.cols, oc.inner.rows);
-        oc.inner.items.forEach(function (it) { cg.appendChild(tile(it, 'sell', it.uid)); });
-        Array.prototype.forEach.call(ab.children, function (el) { if (el._item === oc) el.classList.add('opened'); });
-      } else if (cw) cw.classList.add('hidden');
+      // 2026-11-27: the open storage item's grid over the stash; its items sell like the stash's. 2026-11-28 (Laurent): one window per
+      // open storage item, side by side, the newest last; a storage item inside one opens too
+      var cws = $('shopCases'), ocs = shop.opens.map(function (u) { return deepFind([s.stash], u); }).filter(function (o) { return o && o.inner; });
+      if (cws) {
+        cws.innerHTML = ''; cws.classList.toggle('many', ocs.length > 1);
+        ocs.forEach(function (oc) {
+          var cw = document.createElement('div'); cw.className = 'shopCase';
+          cw.innerHTML = '<div class="shopCaseHead"><span></span><button type="button" data-shopclose="' + esc(String(oc.uid)) + '">CLOSE</button></div><div class="shopCaseScroll"><div class="shopGrid"></div></div>';
+          cw.querySelector('span').textContent = oc.name.toUpperCase() + ' ' + InvRules.usedCells(oc.inner) + ' / ' + oc.inner.cols * oc.inner.rows;
+          var cg = cw.querySelector('.shopGrid'); gridBox(cg, oc.inner.cols, oc.inner.rows);
+          oc.inner.items.forEach(function (it) { var t0 = tile(it, 'sell', it.uid); if (shop.opens.indexOf(it.uid) >= 0) t0.classList.add('opened'); cg.appendChild(t0); });
+          cws.appendChild(cw);
+        });
+      }
+      Array.prototype.forEach.call(ab.children, function (el) { if (el._item && shop.opens.indexOf(el._item.uid) >= 0) el.classList.add('opened'); });
       $('shopStashUsed').textContent = InvRules.usedCells(s.stash) + ' / ' + s.stash.cols * s.stash.rows + ' CELLS /';
     } else if (shop.left === 'quests') shopInvOff(); else shopInvOn(); // 2026-11-27 (R1816): no INVENTORY overlay while QUESTS hides the stash side
     pickUi();
@@ -624,22 +705,48 @@ var Hub = (function () {
     var inv = $('inv'); if (!inv || !inv.classList.contains('shopMode')) return;
     var el = e.target.closest('.item');
     if (e.target === inv) return; // its own scroll bars
-    if (!el && e.target.closest('#invCase .invHead')) return; // 2026-11-27: the open case's title bar (move it, CLOSE)
+    if (!el && e.target.closest('.invCaseP .invHead')) return; // 2026-11-27: an open case's title bar (move it, CLOSE)
+    // 2026-11-28 (Laurent: "move items from inside storage in the inventory to other storage or to the inventory"): a plain press goes on
+    // to the inventory screen, which drags as in a raid (between your grids, the bag, open storage items, the slots); let go over the
+    // STOCK, it sells (InvUI.shopDrop). The press also picks the item. A double-click opens a storage item there (invui.js).
+    if (e.type === 'mousedown' && e.button === 0 && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      var u0 = el ? invUid(el) : null; invDragUid = u0;
+      if (u0 != null) { if (shop.multi.indexOf(u0) >= 0 && shop.multi.length > 1) { shop.side = 'sell'; shop.sell = u0; pickUi(); } else pick('sell', u0); }
+      return;
+    }
     e.stopPropagation(); e.preventDefault();
     if (!el) return;
     var uid = invUid(el); if (uid == null) return;
-    // 2026-11-28 (Laurent): the stash's controls: Ctrl-click sells, right-click the Dossier, double-click opens a storage item
-    if (e.type === 'mousedown') { if (e.button === 0 && e.ctrlKey) { ctrlTrade('sell', uid); return; } dragStart(e, 'sell', uid, el); return; } // 2026-11-22: drag onto the STOCK to sell
-    if (e.type === 'click') { if (dragGone() || e.ctrlKey) return; pick('sell', uid); }
+    // 2026-11-28 (Laurent): the stash's controls: Ctrl-click sells, right-click the Dossier, Shift-click picks more than one
+    if (e.type === 'mousedown') { if (e.button === 0 && e.ctrlKey) { ctrlTrade('sell', uid); return; } if (e.button === 0 && e.shiftKey) multiStart(uid); return; }
     if (e.type === 'contextmenu') { if (e.ctrlKey) return; pick('sell', uid); if (typeof Dossier !== 'undefined') Dossier.show(el._item, 'SELL'); }
-    if (e.type === 'dblclick' && el._item && el._item.inner && InvUI.openCase) { shop.sell = null; shop.sure = null; InvUI.openCase(el._item); pickUi(); return; } // 2026-11-27: a storage item opens; what is in it can be sold
-    if (e.type === 'dblclick') pick('sell', uid);
   }
+  var invDragUid = null;
+  // The inventory screen's drop over the STOCK (or the Matron's MARKET): sells what was dragged (all the picks, when it is one of them)
+  function invShopDrop(e) {
+    var b = $('shopStockBox'); if (!b || !(shop.left === 'stock' || shop.left === 'market')) return false;
+    var r = b.getBoundingClientRect(); if (e.clientX < r.left || e.clientX >= r.right || e.clientY < r.top || e.clientY >= r.bottom) return false;
+    var uid = invDragUid; invDragUid = null;
+    if (uid != null) setTimeout(function () { sellAsk(uid); }, 0); // after the inventory screen has put the item back
+    return true;
+  }
+  // After the inventory screen draws (shop mode): the picks outlined again, and the save's loadout follows what was moved
+  function invAfter() {
+    if (!invShopOpen || (InvUI.dragging && InvUI.dragging()) || !handlers.syncLoadout) { invMarks(); return; }
+    handlers.syncLoadout(); pickUi(); // pickUi marks them, and its line says where the picked item is now
+  }
+  // Shift held over the inventory screen's items while sweeping: each one joins the picks
+  document.addEventListener('mouseover', function (e) {
+    if (!sweep || !invShopOpen) return;
+    var el = e.target && e.target.closest ? e.target.closest('#inv .item') : null; if (!el) return;
+    multiOver(invUid(el));
+  });
   function invMarks() { // the picked item outlined in the inventory screen
     var inv = $('inv'); if (!inv || !inv.classList.contains('shopMode')) return;
     [].forEach.call(inv.querySelectorAll('.item'), function (el) {
-      var on = shop.sell != null && invUid(el) === shop.sell;
+      var u = invUid(el), on = shop.sell != null && u === shop.sell;
       el.classList.toggle('shopSel', on); el.classList.toggle('shopFocus', on && shop.side === 'sell');
+      el.classList.toggle('shopMulti', u != null && shop.multi.length > 1 && shop.multi.indexOf(u) >= 0); // 2026-11-28
     });
   }
 
@@ -648,8 +755,11 @@ var Hub = (function () {
     var s = Save.current(); if (!s) return;
     if (shop.buy && !tiles.buy[shop.buy]) shop.buy = null;
     var row = shop.sell != null ? rowOf(s, shop.sell) : null; if (!row) shop.sell = null;
+    if (shop.multi.length) { var seen0 = mine(s, shop.right).map(function (r) { return r.it.uid; }); shop.multi = shop.multi.filter(function (u) { return seen0.indexOf(u) >= 0; }); } // 2026-11-28: only picks still on this tab
+    var many = shop.multi.length > 1;
     ['buy', 'sell'].forEach(function (side) {
-      for (var k in tiles[side]) { var el = tiles[side][k], on = String(k) === String(shop[side]); el.classList.toggle('shopSel', on); el.classList.toggle('shopFocus', on && shop.side === side); }
+      for (var k in tiles[side]) { var el = tiles[side][k], on = String(k) === String(shop[side]); el.classList.toggle('shopSel', on); el.classList.toggle('shopFocus', on && shop.side === side);
+        if (side === 'sell') el.classList.toggle('shopMulti', many && shop.multi.some(function (u) { return String(u) === String(k); })); }
     });
     invMarks();
     var bb = $('shopBuyBtn'), sb = $('shopSellBtn'); if (!sb) return;
@@ -657,7 +767,9 @@ var Hub = (function () {
     if (bb) { bb.disabled = !shop.buy || !!given; bb.classList.toggle('lit', !!shop.buy && !given); }
     var refused = row && sellPrice(row.it) === null; // STOCKroom: this trader won't buy it
     var full = !refused && row && fullBag(row.it); // 2026-11-27 (Laurent): a storage item with something in it can't be sold
-    sb.disabled = !row || refused || full; sb.classList.toggle('lit', !!row && !refused && !full); var G = giftsTo(row && row.it); sb.textContent = refused ? (G ? 'WON\'T TAKE' : 'WON\'T BUY') : full ? 'EMPTY IT FIRST' : row && shop.sure === shop.sell ? (G ? 'SURE? GIVE' : 'SURE? SELL') : G ? 'GIVE' : 'SELL'; // 2026-11-24: the Prisoner takes gifts
+    var ms = many ? multiSum(multiRows(s)) : null; // 2026-11-28: several picked
+    sb.disabled = !row || refused || full; sb.classList.toggle('lit', !!row && !refused && !full); var G = giftsTo(row && row.it);
+    if (ms) { sb.disabled = !ms.n; sb.classList.toggle('lit', !!ms.n); } sb.textContent = refused ? (G ? 'WON\'T TAKE' : 'WON\'T BUY') : full ? 'EMPTY IT FIRST' : row && shop.sure === shop.sell ? (G ? 'SURE? GIVE' : 'SURE? SELL') : G ? 'GIVE' : 'SELL'; // 2026-11-24: the Prisoner takes gifts
     // one pick line per side, beside its button (wireframe 2026-11-20); the side the arrows act on is lit
     var bi = shop.buy && tiles.buy[shop.buy] && tiles.buy[shop.buy]._item, bRow = shop.buy ? rowById(shop.buy) : null;
     var T = HubRules.trader(H, shop.who);
@@ -667,6 +779,11 @@ var Hub = (function () {
     }
     var pb = $('shopPickBuy'), ps = $('shopPickSell');
     if (pb) pb.innerHTML = line(bi, 'buy'); ps.innerHTML = line(row && row.it, 'sell');
+    if (ms) { // 2026-11-28: the picks, counted and priced together
+      sb.textContent = !ms.n ? (ms.refused ? 'WON\'T BUY' : 'EMPTY IT FIRST') : (shop.sure === 'multi' ? 'SURE? ' : '') + (ms.gift ? 'GIVE ' : 'SELL ') + ms.n;
+      ps.innerHTML = '&gt; ' + shop.multi.length + ' ITEMS PICKED<br><small>' + (ms.n ? (ms.gift ? 'GIVE ' + ms.n : 'SELL ' + ms.n + ' FOR ' + crHtml(T, ms.cr)) : 'NONE CAN BE SOLD') +
+        (ms.refused ? ' / ' + ms.refused + ' HE WON\'T BUY' : '') + (ms.full ? ' / ' + ms.full + ' NOT EMPTY' : '') + ' / SHIFT-CLICK TO ADD OR DROP</small>';
+    }
     if (pb) pb.classList.toggle('on', shop.side === 'buy'); ps.classList.toggle('on', shop.side === 'sell');
     var f = shop.side === 'buy' ? tiles.buy[shop.buy] : tiles.sell[shop.sell];
     if (f && f.scrollIntoView) f.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -689,6 +806,7 @@ var Hub = (function () {
     go(1);
   }
   function doSell() {
+    if (shop.multi.length > 1) { doSellMany(); return; } // 2026-11-28: the picks, all at once
     var s = Save.current(); if (!s || shop.sell == null) return;
     var row = rowOf(s, shop.sell); if (!row) return;
     var it = row.it, nm = itemName(it).toUpperCase();
@@ -743,7 +861,7 @@ var Hub = (function () {
     var el = document.createElement('div'); el.id = 'tradePop'; el.className = 'qPopBack';
     el.innerHTML = '<div class="box2 qPop tPop" style="border-color:' + T.credit + ';--bc:' + T.credit + '">' +
       '<div class="qPopHead" style="color:' + T.credit + '">' + (o.kind === 'buy' ? 'BUY FROM ' : giftsTo(o.it) ? 'GIVE TO ' : 'SELL TO ') + esc(T.name.toUpperCase()) + '</div>' +
-      '<div class="tPopItem"><div id="tradePopTile"></div><span>' + esc(itemName(o.it).toUpperCase()) + (o.kind === 'sell' && countOf(o.it) ? ' x' + countOf(o.it) : '') + '</span></div>' +
+      '<div class="tPopItem"><div id="tradePopTile"></div><span>' + (o.label ? esc(o.label) : esc(itemName(o.it).toUpperCase()) + (o.kind === 'sell' && countOf(o.it) ? ' x' + countOf(o.it) : '')) + '</span></div>' + // label (2026-11-28): several picks
       (o.kind === 'buy' ? '<div class="tPopQty"><button data-q="-1">&minus;</button><b id="tradePopN"></b><button data-q="1">+</button><small>OF ' + o.max + '</small></div>' : '') +
       '<div class="qPopLine lit" id="tradePopCost"></div>' +
       '<div class="tPopBtns"><button id="tradePopNo" class="big">DECLINE <small>' + (pad ? 'B' : 'TAB') + '</small></button><button id="tradePopYes" class="big lit">ACCEPT <small>' + (pad ? 'A' : 'SPACE') + '</small></button></div></div>';
@@ -760,7 +878,7 @@ var Hub = (function () {
   function tradeShow() {
     var o = trade; if (!o) return;
     var T = HubRules.trader(H, shop.who), n = $('tradePopN'); if (n) n.textContent = o.n;
-    $('tradePopCost').innerHTML = o.kind === 'buy' ? 'TOTAL ' + crHtml(T, o.n * o.unit) : giftsTo(o.it) ? 'A GIFT: NO BOLTS' : 'YOU GET ' + crHtml(T, o.credits);
+    $('tradePopCost').innerHTML = o.kind === 'buy' ? 'TOTAL ' + crHtml(T, o.n * o.unit) : (o.gift !== undefined ? o.gift : giftsTo(o.it)) ? 'A GIFT: NO BOLTS' : 'YOU GET ' + crHtml(T, o.credits);
   }
   function tradeStep(d) { var o = trade; if (!o || o.kind !== 'buy') return; o.n = Math.max(1, Math.min(o.max, o.n + d)); tradeShow(); }
   function tradeClose(ok) {
@@ -789,6 +907,12 @@ var Hub = (function () {
   // Sell with a confirm pop-up (a drag onto the STOCK)
   function sellAsk(uid) {
     var s = Save.current(), row = s && rowOf(s, uid); if (!row) return;
+    if (shop.multi.length > 1 && shop.multi.indexOf(uid) >= 0) { // 2026-11-28: one of the picks dragged onto the STOCK: all of them, one pop-up
+      var ms = multiSum(multiRows(s)); shop.side = 'sell'; shop.sell = uid; pickUi();
+      if (!ms.n) { say('NONE OF THESE CAN BE SOLD HERE.'); renderShop(); return; }
+      tradePop({ kind: 'sell', it: row.it, label: ms.n + ' ITEMS', credits: ms.cr, gift: ms.gift, onAccept: function () { doSellMany(true); } });
+      return;
+    }
     shop.side = 'sell'; shop.sell = uid; pickUi();
     var got = sellPrice(row.it);
     if (got === null) { say('WON\'T BUY ' + itemName(row.it).toUpperCase() + '.'); renderShop(); return; }
@@ -1276,8 +1400,8 @@ var Hub = (function () {
     if (d.bribe) { bribeDo(d.bribe); return; } // 2026-11-28: the FACTIONS tab's BRIBE buttons
     if (d.mkorder) { orderDo(d.mkorder); return; } // 2026-11-28: the MARKET tab's pre-order buttons
     if (d.qdone) { questDo('complete', d.qdone); return; } // 2026-11-28: COMPLETE on the QUESTS tab
-    if (d.right) { shop.right = d.right; shop.sell = null; shop.sure = null; renderShop(); return; }
-    if (d.shopclose) { shop.open = null; shop.sell = null; shop.sure = null; renderShop(); return; } // 2026-11-27: the open storage item shut
+    if (d.right) { shop.right = d.right; shop.sell = null; shop.sure = null; shop.multi = []; renderShop(); return; }
+    if (d.shopclose) { shop.opens = shop.opens.filter(function (u) { return String(u) !== d.shopclose; }); shop.sell = null; shop.sure = null; renderShop(); return; } // 2026-11-27: an open storage item shut
     if (d.trader) { shop.who = d.trader; shop.quest = null; shop.qNote = ''; shop.buy = null; shop.sell = null; shop.sure = null; render(); return; }
     if (b.id === 'shopBuyBtn') { shop.side = 'buy'; doBuy(); return; }
     if (b.id === 'shopSellBtn') { shop.side = 'sell'; doSell(); return; }
@@ -1370,7 +1494,8 @@ var Hub = (function () {
     // 2026-11-22 walkable HUB: Esc on the HUB menu goes back to walking the ship (when this page has the ship loaded)
     // (2026-11-22 walkable HUB: Esc back to the ship: now the capture handler above, for every menu)
     document.addEventListener('keydown', tabKey, true); // R1019 B / R1024: Q / E step the tabs (capture: before the stash tab's inventory keys)
-    ['mousedown', 'click', 'dblclick', 'contextmenu'].forEach(function (t) { var iv = $('inv'); if (iv) iv.addEventListener(t, invGrab, true); }); // the shop's INVENTORY tab: pick and sell, no drags
+    ['mousedown', 'click', 'dblclick', 'contextmenu'].forEach(function (t) { var iv = $('inv'); if (iv) iv.addEventListener(t, invGrab, true); }); // the shop's INVENTORY tab: pick and sell; 2026-11-28 plain presses drag as in the inventory
+    InvUI.shopDrop = invShopDrop; InvUI.afterRender = invAfter; // 2026-11-28
     var rsT = 0; window.addEventListener('resize', function () { clearTimeout(rsT); rsT = setTimeout(function () { centerTabs(); var h0 = $('hub'); if (tab === 'traders' && h0 && !h0.classList.contains('hidden')) renderShop(); }, 150); }); // the grids fit the new size
     renderSlots();
     debugPanel();

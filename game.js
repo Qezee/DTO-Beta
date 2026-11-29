@@ -260,7 +260,7 @@
     var goNow = Save.current() && Save.view() === 'hub:go' && !LEVEL.hub; if (Save.view() === 'hub:go') Save.view('hub:raid');
     Hub.init({ start: function () { if (LEVEL.hub) { raidFromShip(); return; } closeStash(); startRun({ hub: true }); },
       raidTo: raidTo, // 2026-11-22 space map START RAID (raid-map-plan.md)
-      openStash: openStash, closeStash: closeStash, refreshLoadout: refreshLoadout, // 2026-11-22: were swallowed by the comment above (stash tab stuck on "Opening the stash...")
+      openStash: openStash, closeStash: closeStash, refreshLoadout: refreshLoadout, syncLoadout: syncLoadout, // 2026-11-28: the shop's INVENTORY tab moves items: the save follows // 2026-11-22: were swallowed by the comment above (stash tab stuck on "Opening the stash...")
       walk: goWalk, walkHere: function () { return !!LEVEL.hub; }, walkable: function () { return !!(CONFIG.hubWalk && CONFIG.hubWalk.on); } }); // HUB H2, H3: save slots, the HUB screen, the stash; walk: back to the ship
     // 2026-11-27 (Laurent, Prologue onboarding, onboarding.js): the live loadout for the equip goal, and where the player is
     if (typeof Onboarding !== 'undefined') Onboarding.init({
@@ -423,6 +423,12 @@
     sv.loadout = stripMarks(snapshotLoadout()); Save.write();
     InvUI.show(inv, null, InvUI.stash()); // applyLoadout made a new grid object: the screen takes it
   }
+  // 2026-11-28 (Laurent): items moved on the HUB shop's INVENTORY tab (between your grids and open storage items): the save's loadout
+  // follows at once, so the shop's picks and sales see them where they are now
+  function syncLoadout() {
+    var sv = Save.current(); if (!sv || state !== 'hub') return;
+    sv.loadout = stripMarks(snapshotLoadout()); Save.write();
+  }
   function closeStash() {
     if (state !== 'hub') return;
     var sv = Save.current();
@@ -545,6 +551,8 @@
     Loot.setSure(hubSave && window.QuestRules ? QuestRules.activeOn(CONFIG.hub.quests.list, hubSave).reduce(function (a, d) { return a.concat((d.raid && d.raid.sureLoot) || []); }, []) : []);
     // 2026-11-28 (Laurent): an active quest's shelfBoost entries raise one item's chance on a Sector's shelves (A Poor Sick Child)
     Loot.setBoosts(hubSave && window.QuestRules ? QuestRules.activeOn(CONFIG.hub.quests.list, hubSave).reduce(function (a, d) { return a.concat(d.shelfBoost || []); }, []) : []);
+    // 2026-11-28 (Laurent): once An Important Document is done, The RIG's Guard Room, Admin and Office Keys lie on their spots every third raid only (keyRounds)
+    Loot.setKeyOff(hubSave && !LEVEL.hub && window.QuestRules ? QuestRules.keyRound(CONFIG.hub.quests.list, hubSave, (LEVEL.keyMap && LEVEL.keyMap.file) || '') : []);
     Loot.reset(opts && opts.rand ? opts.rand : Math.random);
     Pickups.reset(); // 2026-11-19: the map's ammo spots as loose ammo items on the floor (after Loot.reset, which clears the floor)
     held = null; HeldView.hide(); Weapons.holster(false); // a held item is lost with the run

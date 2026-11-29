@@ -409,6 +409,19 @@ var QuestRules = (function () {
     return (defs || []).filter(function (d) { var q = save && save.quests && save.quests[d.id]; return q && q.state === 'active'; })
       .filter(function (d) { return !map || (d.raid && d.raid.map === map) || (d.goals || []).some(function (g) { return g.map === map; }); });
   }
+  // 2026-11-28 (Laurent): a done quest's keyRounds { map, every, keys }: each raid on that map counts one (save.keyRounds[quest id]);
+  // the keys are left out of their hand-placed spots but on every 'every'-th raid. Returns the key names left out this raid. Counts the raid (call once per raid start)
+  function keyRound(defs, save, map) {
+    var off = [];
+    if (!save || !map) return off;
+    (defs || []).forEach(function (d) {
+      var kr = d.keyRounds, q = save.quests && save.quests[d.id]; if (!kr || kr.map !== map || !q || q.state !== 'done') return;
+      save.keyRounds = save.keyRounds || {};
+      var n = save.keyRounds[d.id] = (save.keyRounds[d.id] || 0) + 1;
+      if (n % (kr.every || 1) !== 0) off = off.concat(kr.keys || []);
+    });
+    return off;
+  }
   // The map file before it is built (MapLoader.fromAddress): doors of active quests take their unique key lock. Returns door ids changed.
   function mapPatch(defs, save, map, raw) {
     var out = [];
@@ -566,7 +579,7 @@ var QuestRules = (function () {
     }).map(function (d) { return d.name || d.id; });
   }
 
-  return { needOf: needOf, migrate: migrate, migrateAll: migrateAll, reaches: reaches, reached: reached, needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
+  return { needOf: needOf, migrate: migrate, migrateAll: migrateAll, reaches: reaches, reached: reached, needed: needed, needs: needs, step: step, noLight: noLight, raidStart: raidStart, resolve: resolve, live: live, nods: nods, forceAll: forceAll, marks: marks, marked: marked, activeOn: activeOn, keyRound: keyRound, mapPatch: mapPatch, spawns: spawns, repairs: repairs, repaired: repaired,
     rows: rows, view: view, options: options, BUCKETS: BUCKETS,
     find: find, blocked: blocked, offered: offered, accept: accept, hasLighter: hasLighter, goals: goals, progressOf: progressOf, refresh: refresh,
     raidEnded: raidEnded, canComplete: canComplete, complete: complete, have: have, take: take, settle: settle, rivals: rivals };

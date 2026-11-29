@@ -87,7 +87,7 @@ var Dossier = (function () {
     } else if (it.kind === 'storage') {
       s.push(['Inside', it.inner.cols + ' x ' + it.inner.rows, null]);
       s.push(['Holds', it.inner.items.length + (it.inner.items.length === 1 ? ' item' : ' items'), null]);
-      if (it.only === 'weapon') s.push(['Takes', 'weapons only', null]);
+      if (it.only === 'weapon') s.push(['Takes', 'weapons and attachments only', null]); // 2026-11-28
       if (it.only === 'keycard') s.push(['Takes', 'keycards only', null]); // 2026-11-22 Keycard Wallet
       if (it.only === 'bolts') s.push(['Takes', 'Bolts only', null]);
       if (it.only === 'med') s.push(['Takes', 'meds only', null]); // 2026-11-28 Med Case

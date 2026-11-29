@@ -186,7 +186,7 @@ body.invUp #hud > :not(#hpBox):not(#toast):not(#questNod):not(#hurt):not(#hurtFi
    state text no longer hangs into the loot list and changes its width; the container's or case's name reads as the bar's title
    on the left, like INVENTORY; and loot items never shrink below their size */
 .invHead { display: flow-root; }
-.invHead #invBoxName, .invHead #invCaseName { float: none; margin-left: 0; font-family: var(--label); font-weight: 700; font-size: 16px; color: var(--txt); }
+.invHead #invBoxName, .invHead :is(#invCaseName, .invCaseN) { float: none; margin-left: 0; font-family: var(--label); font-weight: 700; font-size: 16px; color: var(--txt); }
 #invBoxItems .item { flex-shrink: 0; }
 .eqSlot .lbl { font-family: var(--label); font-weight: 700; font-size: 13px; letter-spacing: 1.5px; color: var(--txt); border: 1.5px solid var(--amber-dim); border-radius: 4px; padding: 2px 8px 0; margin-bottom: 5px; text-shadow: var(--glow); }
 .eqBox, .attBox, #invGearSlot { border: 1px dashed var(--amber-lo); border-radius: 4px; background: rgba(var(--uiR),0.02); }
@@ -196,11 +196,11 @@ body.invUp #hud > :not(#hpBox):not(#toast):not(#questNod):not(#hurt):not(#hurtFi
 .quickBox .qkey { font-family: var(--mono); font-weight: 500; }
 .eqInfo, .invSub, #invHands { font-family: var(--mono); color: rgba(var(--txtR),0.7); }
 #invHands span.on, .invSub #invWornName, .invSub #invKcName { color: var(--txt); }
-#invGrid, #invCaseGrid, #invWornGrid, #invKcGrid { background-color: rgba(var(--uiR),0.02); background-image: linear-gradient(rgba(var(--uiR),0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.2) 1px, transparent 1px) !important; }
+#invGrid, :is(#invCaseGrid, .invCaseG), #invWornGrid, #invKcGrid { background-color: rgba(var(--uiR),0.02); background-image: linear-gradient(rgba(var(--uiR),0.2) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.2) 1px, transparent 1px) !important; }
 #invUse { font-family: var(--mono); color: var(--txt); text-shadow: var(--glow); }
 #invUse:not(:empty)::before { content: '> '; }
 #invBoxState { font-family: var(--mono); }
-#invCaseClose { font-family: var(--mono); }
+:is(#invCaseClose, .invCaseX) { font-family: var(--mono); }
 #invDiscard { font-family: var(--mono); }
 .item { font-family: var(--label); border-width: 1.5px; border-radius: 3px; color: var(--ink); background: linear-gradient(to bottom, rgba(255,255,255,0.05), rgba(0,0,0,0.3)), color-mix(in srgb, var(--rc, #9a9a9a) 16%, #0a0804); }
 .item b { font-weight: 700; }
@@ -690,7 +690,7 @@ body.invHolo #inv .invPanel { --kFill: linear-gradient(rgba(26,18,8,0.5), rgba(1
 body.invHolo #inv .invPanel.float { --kFill: linear-gradient(#1a1208f0, #0a0704f5); }
 .invHead { border: none; border-radius: 0; background: var(--kAmber); color: var(--kInk); text-shadow: none; padding: 3px 30px 1px 12px; letter-spacing: 3px; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
 .invHead span { color: var(--kInk); opacity: 0.85; font-size: 12px; }
-.invHead #invBoxName, .invHead #invCaseName { color: var(--kInk); }
+.invHead #invBoxName, .invHead :is(#invCaseName, .invCaseN) { color: var(--kInk); }
 /* the container's search: a ring that fills as items are found (--sp, invui.js) */
 #invBoxState { display: inline-flex; align-items: center; gap: 6px; }
 #invBoxState::before { content: ''; width: 13px; height: 13px; border-radius: 50%; flex: none;
@@ -701,7 +701,7 @@ body.invHolo #inv .invPanel.float { --kFill: linear-gradient(#1a1208f0, #0a0704f
   background: repeating-linear-gradient(-45deg, rgba(var(--uiR),0.05) 0 4px, transparent 4px 8px); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
 .eqBox.on { box-shadow: inset 0 0 0 2px var(--kAmber), inset 0 0 14px rgba(var(--uiR),0.35); }
 .quickBox .qkey { display: inline-grid; place-items: center; min-width: 14px; height: 14px; padding: 0 2px; box-shadow: inset 0 0 0 1.5px var(--kAmber); color: var(--txt); font-size: 10px; clip-path: polygon(0 0, 100% 0, 100% 70%, 72% 100%, 0 100%); }
-#invGrid, #invCaseGrid, #invWornGrid, #invKcGrid, #invStashGrid, #hub .shopGrid { background-image: linear-gradient(rgba(var(--uiR),0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.13) 1px, transparent 1px) !important; box-shadow: 0 0 0 1px var(--kDim); }
+#invGrid, :is(#invCaseGrid, .invCaseG), #invWornGrid, #invKcGrid, #invStashGrid, #hub .shopGrid { background-image: linear-gradient(rgba(var(--uiR),0.13) 1px, transparent 1px), linear-gradient(90deg, rgba(var(--uiR),0.13) 1px, transparent 1px) !important; box-shadow: 0 0 0 1px var(--kDim); }
 /* item tiles: hard edges, cut top right, rarity strip along the bottom; picked / focused tiles use inset shadows (an outline would be cut off) */
 .item { border-radius: 0 !important; border: 1px solid color-mix(in srgb, var(--rc, #9a9a9a) 70%, transparent); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
   box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a); }
@@ -1151,7 +1151,7 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #invQuests .qTable td { border-radius: 0; }
 #invQuests .qSt.failed { color: #e05a4a; }
 /* 2026-11-27 (Laurent: "Quest in inventory tab while in raid"): INVENTORY / QUESTS over the raid's inventory screen */
-#invTabs { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; z-index: 4; }
+#invTabs { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; z-index: 12; } /* 2026-11-28: above the floating panels (z 2 and up, one step per open case) */
 #invTabs button { width: auto; min-width: 150px; margin: 0; padding: 4px 30px 2px 12px; font-family: var(--label); font-weight: 700; font-size: 15px; letter-spacing: 3px; color: var(--txt);
   border: none; border-radius: 0; background: rgba(8,6,3,0.92); box-shadow: inset 0 0 0 1.5px var(--amber-lo); cursor: pointer; clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 100%, 0 100%); }
 #invTabs button:hover { background: #2a1f0c; }
@@ -1260,3 +1260,10 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #bleedMark svg { fill: #d8382a; filter: drop-shadow(0 0 3px rgba(224,60,40,0.6)); }
 #bleedMark.on { display: flex; }
 #hud:not(.minimal) #bleedMark.on { display: none; }
+
+/* 2026-11-28 (Laurent): several storage windows on the trader's STASH tab, side by side (they wrap); Shift-click picks (shopMulti) */
+#hub .shopCases { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: flex-start; }
+#hub .shopCases .shopCase { flex: 0 1 auto; max-width: 100%; min-width: 0; }
+#hub .shopCases.many .shopCaseScroll { max-height: 26vh; }
+#inv.shopMode .item.shopMulti, #hub .shopGrid .item.shopMulti { outline: none; box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 2px var(--kHi), inset 0 0 22px rgba(var(--uiR),0.55); }
+#inv.shopMode .item.shopMulti.shopFocus, #hub .shopGrid .item.shopMulti.shopFocus { box-shadow: inset 0 -3px 0 var(--rc, #9a9a9a), inset 0 0 0 3px var(--kHi), inset 0 0 26px rgba(var(--uiR),0.75); }

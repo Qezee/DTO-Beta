@@ -20,7 +20,15 @@ var InvUI = (function () {
   var FAM = { light: 'LIGHT', heavy: 'HEAVY', shells: 'SHELLS', fuel: 'FUEL', plasma: 'PLASMA', flare: 'FLARES' };
   // 2026-11-16 (Laurent, R403 to R405): Storage items. cs = the Storage item open in the case panel (in your grid, or inside a
   // Storage item there); its grid is cs.inner, drawn at ccell px a cell (smaller for big insides). Drag source / zone name: 'case'.
-  var cs = null, ccell = 58;
+  // 2026-11-28 (Laurent: "open multiple storage windows at the same time"): cases = every open Storage item, bottom to top (the last
+  // is drawn on top); each has its own floating panel (caseAt[n] = the item shown in panel n: ids invCase, invCase1, invCase2...).
+  // cs is the case the pad and a Ctrl-click work on (the last one opened, grabbed or pointed at by a drag); caseOut: the case takeOut
+  // last took an item from (for putBack). At most CONFIG.inventory.maxCases open; one more closes the oldest.
+  var cs = null, ccell = 58, cases = [], caseAt = [], caseOut = null;
+  function cid(n, part) { return 'invCase' + (part || '') + (n ? n : ''); }
+  function caseHolding(it) { for (var i = 0; i < cases.length; i++) if (cases[i].inner.items.indexOf(it) >= 0) return cases[i]; return null; }
+  function caseHl() { return cs ? $(cid(caseAt.indexOf(cs), 'Hl')) : null; }
+  function hideCaseHls() { Array.prototype.forEach.call(document.querySelectorAll('#inv .invCaseHlC'), function (x) { x.style.display = 'none'; }); }
   // 2026-11-16 (R419 to R421): the worn Storage item (BAG slot) is inv.worn; its grid shows under yours at wcell px a cell.
   // Drag source / zone name: 'worn'; the slot itself: 'bag'.
   var wcell = 58;
@@ -31,7 +39,7 @@ var InvUI = (function () {
   // HUB H3 (2026-11-20): the save's stash grid, shown left of your inventory while the HUB Stash tab is open (st = its grid,
   // drawn at full cell size, scrolling when it does not fit, 2026-11-20). Drag source / zone name: 'stash'. Nothing can be dropped on the floor then.
   var st = null, scell = 40;
-  function floorOk(e) { return !st && !overPanel(e); }
+  function floorOk(e) { return !st && !shopOn() && !overPanel(e); } // 2026-11-28: nothing is dropped on the floor in the HUB shop either
 
   // hooks: { take(item) -> true if handled outside the grid (a new weapon), changed(), use(item), canUse(item) }
   function init(hooks) {
@@ -55,12 +63,13 @@ var InvUI = (function () {
     // 2026-11-27 (Laurent): the double-click now opens a case or bag (in your grid, the worn grid, a case or the stash); the Dossier moved to right-click.
     var lastDown = null;
     $('inv').addEventListener('mousedown', function (e) {
-      if (e.button !== 0 || shopOn() || e.ctrlKey || e.altKey) { if (e.button === 0) lastDown = null; return; }
+      if (e.button !== 0 || e.ctrlKey || e.altKey || e.shiftKey) { if (e.button === 0) lastDown = null; return; } // 2026-11-28: in the HUB shop too (it opens a storage item there)
       var el = e.target.closest && e.target.closest('.item'); if (!el || !el._item) { lastDown = null; return; }
       var now = performance.now(), D = CONFIG.inventory.dossier;
       if (lastDown && lastDown.item === el._item && now - lastDown.t <= D.dblTime * 1000 && Math.abs(e.clientX - lastDown.x) + Math.abs(e.clientY - lastDown.y) <= D.dblPx) {
         lastDown = null;
         if (el._item.inner && ['inv', 'worn', 'case', 'stash'].indexOf(el._from) >= 0) { e.stopPropagation(); e.preventDefault(); openCase(el._item); }
+        else if (shopOn()) return; // the shop: only storage items open on a double-click
         else if (dblEquips(el._item, el._from)) { e.stopPropagation(); e.preventDefault(); dblEquip(el._item, el._from); } // 2026-11-27 (Laurent): a weapon, gear or attachment is equipped
         else if ((usable(el._item) || handUse(el._item)) && (el._from === 'inv' || el._from === 'worn')) { e.stopPropagation(); e.preventDefault(); equipFrom(el._item, el._from); } // 2026-11-28 (Laurent, R1876): a consumable is used
         return;
@@ -228,7 +237,7 @@ var InvUI = (function () {
       el.onmouseenter = function () { hover = { item: it, from: "inv" }; }; el.onmouseleave = function () { if (hover && hover.item === it) hover = null; };
       el.oncontextmenu = dossierClick; // 2026-11-27 (Laurent): right-click, its Dossier
       el._from = 'inv';
-      if (it === cs) el.classList.add('opened');
+      if (cases.indexOf(it) >= 0) el.classList.add('opened');
       g.appendChild(el);
     });
     renderCase();
@@ -240,6 +249,7 @@ var InvUI = (function () {
     renderSlots();
     renderBox();
     if (typeof Dossier !== 'undefined' && Dossier.refresh) Dossier.refresh(); // 2026-11-22: its parts follow what changed
+    if (shopOn() && InvUI.afterRender) InvUI.afterRender(); // 2026-11-28: the HUB shop marks its picks again and keeps the save's loadout in step
   }
 
   // ---- 2026-11-22 (Laurent): what the Dossier needs from this screen, and batteries dropped on lights ----
@@ -355,29 +365,56 @@ var InvUI = (function () {
   }
 
   // ---- 2026-11-16 (Laurent, R403 to R405): the case panel, the open Storage item's own grid ----
-  function caseEls() {
-    var p = $('invCase');
+  function caseEls(n) {
+    var p = $(cid(n));
     if (!p) {
-      p = document.createElement('div'); p.className = 'invPanel hidden'; p.id = 'invCase';
-      p.innerHTML = '<div class="invHead"><span id="invCaseName"></span> <span id="invCaseUsed"></span><a id="invCaseClose" title="Close the case">CLOSE</a></div><div id="invCaseWrap" class="gridWrap"><div id="invCaseGrid"><div id="invCaseHl"></div></div></div>';
+      p = document.createElement('div'); p.className = 'invPanel hidden invCaseP'; p.id = cid(n); p._slot = n;
+      p.innerHTML = '<div class="invHead"><span id="' + cid(n, 'Name') + '" class="invCaseN"></span> <span id="' + cid(n, 'Used') + '"></span><a id="' + cid(n, 'Close') + '" class="invCaseX" title="Close the case">CLOSE</a></div><div id="' + cid(n, 'Wrap') + '" class="gridWrap"><div id="' + cid(n, 'Grid') + '" class="invCaseG"><div id="' + cid(n, 'Hl') + '" class="invCaseHlC"></div></div></div>';
       $('invSideL').appendChild(p); // 2026-11-16: left of the centred inventory
-      $('invCaseClose').onclick = function () { cs = null; render(); };
+      $(cid(n, 'Close')).onclick = function () { closeCase(caseAt[n]); };
     }
     return p;
   }
-  function openCase(it) { if (!it || !it.inner) return false; cs = it; if (window.Sfx && Sfx.pickup) Sfx.pickup(); render(); return true; }
+  // Opens Storage item it in a panel of its own (already open: its panel comes on top)
+  function openCase(it) {
+    if (!it || !it.inner) return false;
+    var i = cases.indexOf(it);
+    if (i >= 0) cases.splice(i, 1);
+    else {
+      var max = Math.max(1, (CONFIG.inventory.maxCases || 1));
+      while (cases.length >= max) closeCase(cases[0], true);
+      var n = caseAt.indexOf(null); if (n < 0) n = caseAt.length;
+      caseAt[n] = it;
+      if (window.Sfx && Sfx.pickup) Sfx.pickup();
+    }
+    cases.push(it); cs = it;
+    render(); return true;
+  }
+  function closeCase(c, quiet) {
+    var i = cases.indexOf(c); if (i < 0) return;
+    cases.splice(i, 1); caseAt[caseAt.indexOf(c)] = null;
+    if (cs === c) cs = cases[cases.length - 1] || null;
+    if (!quiet) render();
+  }
+  function caseOk(c) { return !!c && c !== inv.worn && (InvRules.contains(inv, c) || !!(st && InvRules.contains(st, c))); }
   function renderCase() {
-    var p = caseEls();
-    if (cs && ((!InvRules.contains(inv, cs) && !(st && InvRules.contains(st, cs))) || cs === inv.worn)) cs = null; // worn now (its grid is under yours), or it left your grid (dropped, put in a container, used up): the panel closes
-    p.classList.toggle('hidden', !cs);
-    if (!cs) return;
-    var g = $('invCaseGrid'), C = cs.inner;
+    // worn now (its grid is under yours), or it left your grid (dropped, put in a container, used up): its panel closes
+    cases.slice().forEach(function (c) { if (!caseOk(c)) closeCase(c, true); });
+    Array.prototype.forEach.call(document.querySelectorAll('#inv .invCaseP'), function (p) { if (!caseAt[p._slot]) p.classList.add('hidden'); });
+    if (!caseAt.length) caseEls(0); // the first panel is always in the page (pad, tests)
+    cases.forEach(function (c) { renderOneCase(c, caseAt.indexOf(c)); });
+    panelZ();
+  }
+  function renderOneCase(c, n) {
+    var p = caseEls(n); p._case = c;
+    p.classList.remove('hidden');
+    var g = $(cid(n, 'Grid')), C = c.inner;
     // 2026-11-18 (Laurent): the case floats (placePanel), so it no longer shrinks to the space left of the inventory; only the window limits it.
     // Resized with a lower corner: the cells grow or shrink so the grid fills the size you gave it (CONFIG.inventory.caseCellMin to caseCellMax)
-    var room = Math.max(120, Math.min(window.innerWidth - 2 * PM - 30, window.innerHeight - 110)), sz = panelPos.invCase;
+    var room = Math.max(120, Math.min(window.innerWidth - 2 * PM - 30, window.innerHeight - 110)), sz = panelPos[p.id];
     // 2026-11-20 (Laurent): the cells stay at full size; a big case (or a panel made smaller with its corner) scrolls instead
     ccell = cell;
-    var cw = $('invCaseWrap'), mw = Math.max(cell * 2, Math.min(CONFIG.inventory.casePanelPx || 440, room)), mh = Math.max(cell * 2, room);
+    var cw = $(cid(n, 'Wrap')), mw = Math.max(cell * 2, Math.min(CONFIG.inventory.casePanelPx || 440, room)), mh = Math.max(cell * 2, room);
     if (sz && sz.w) { mw = Math.max(cell, Math.min(sz.w, window.innerWidth - 2 * PM) - 31); mh = Math.max(cell, Math.min(sz.h, window.innerHeight - 2 * PM) - (cw.offsetTop || 46) - 16); }
     cw.style.maxWidth = mw + 'px'; cw.style.maxHeight = mh + 'px';
     g.style.width = C.cols * ccell + 'px'; g.style.height = C.rows * ccell + 'px'; g.style.backgroundSize = ccell + 'px ' + ccell + 'px';
@@ -386,15 +423,25 @@ var InvUI = (function () {
       var sz = InvRules.size(it), el = itemEl(it, sz.w, sz.h, ccell);
       el.style.left = it.x * ccell + 2 + 'px'; el.style.top = it.y * ccell + 2 + 'px';
       if ((drag && drag.item === it) || (carry && carry.item === it)) el.classList.add('dragging');
-      el.onmousedown = function (e) { startDrag(e, it, 'case'); };
+      if (cases.indexOf(it) >= 0) el.classList.add('opened'); // 2026-11-28: a case open in its own panel
+      el.onmousedown = function (e) { cs = c; if (e.button === 0) panelFront(p); startDrag(e, it, 'case'); };
       el.onmouseenter = function () { hover = { item: it, from: 'case' }; }; el.onmouseleave = function () { if (hover && hover.item === it) hover = null; };
       el.oncontextmenu = dossierClick; // 2026-11-27 (Laurent): right-click, its Dossier
-      el._from = 'case';
+      el._from = 'case'; el._case = c;
       g.appendChild(el);
     });
-    $('invCaseName').textContent = cs.name.toUpperCase() + (InvRules.onlyLabel(cs) ? ' (' + InvRules.onlyLabel(cs) + ')' : '');
-    $('invCaseUsed').textContent = InvRules.usedCells(C) + ' / ' + C.cols * C.rows + ' cells';
+    $(cid(n, 'Name')).textContent = c.name.toUpperCase() + (InvRules.onlyLabel(c) ? ' (' + InvRules.onlyLabel(c) + ')' : '');
+    $(cid(n, 'Used')).textContent = InvRules.usedCells(C) + ' / ' + C.cols * C.rows + ' cells';
     placePanel(p, 'L');
+  }
+  // 2026-11-28: the floating panels' stacking (z 2 and up, the last grabbed on top); zOrder holds their ids, bottom to top
+  var zOrder = [];
+  function panelFront(p) { var i = zOrder.indexOf(p.id); if (i >= 0) zOrder.splice(i, 1); zOrder.push(p.id); panelZ(); }
+  function panelZ() {
+    var ids = ['invBox'].concat(cases.map(function (c) { return cid(caseAt.indexOf(c)); }));
+    zOrder = zOrder.filter(function (id) { return ids.indexOf(id) >= 0; });
+    ids.forEach(function (id) { if (zOrder.indexOf(id) < 0) zOrder.push(id); }); // a newly opened one on top
+    zOrder.forEach(function (id, i) { var q = $(id); if (q) q.style.zIndex = 2 + i; });
   }
 
   // ---- 2026-11-18 (Laurent): the container panel and the case panel float. Drag one by its title bar anywhere on the screen;
@@ -410,20 +457,20 @@ var InvUI = (function () {
       var hd = p.querySelector('.invHead');
       hd.title = 'Drag to move. Double-click: back beside the inventory.';
       hd.addEventListener('mousedown', function (e) {
-        if (e.button !== 0 || e.target.id === 'invCaseClose') return;
+        if (e.button !== 0 || e.target.classList.contains('invCaseX')) return;
         panelDrag = { p: p, dx: e.clientX - p.offsetLeft, dy: e.clientY - p.offsetTop }; // #inv covers the screen from 0, 0
-        ['invCase', 'invBox'].forEach(function (id) { if ($(id)) $(id).style.zIndex = id === p.id ? 3 : 2; }); // the one you grab comes on top (below the drag ghost and pad cursor)
+        panelFront(p); if (p._case) cs = p._case; // the one you grab comes on top (below the drag ghost and pad cursor)
         document.body.classList.add('panelDrag');
         e.preventDefault(); e.stopPropagation();
       });
-      hd.addEventListener('dblclick', function (e) { if (e.target.id === 'invCaseClose') return; delete panelPos[p.id]; savePanels(); render(); });
+      hd.addEventListener('dblclick', function (e) { if (e.target.classList.contains('invCaseX')) return; delete panelPos[p.id]; savePanels(); render(); });
       // 2026-11-18 (Laurent): a small triangle in each lower corner; drag one to resize (the other side and the top stay put)
       ['L', 'R'].forEach(function (c) {
         var k = document.createElement('i'); k.className = 'rsz rsz' + c; k.title = 'Drag to resize. Double-click the title bar: back to the first size and place.';
         k.addEventListener('mousedown', function (e) {
           if (e.button !== 0) return;
           panelDrag = { p: p, corner: c, x0: e.clientX, y0: e.clientY, l0: p.offsetLeft, t0: p.offsetTop, w0: p.offsetWidth, h0: p.offsetHeight };
-          ['invCase', 'invBox'].forEach(function (id) { if ($(id)) $(id).style.zIndex = id === p.id ? 3 : 2; });
+          panelFront(p); if (p._case) cs = p._case;
           document.body.classList.add('panelDrag', c === 'L' ? 'rszL' : 'rszR');
           e.preventDefault(); e.stopPropagation();
         });
@@ -434,7 +481,8 @@ var InvUI = (function () {
     var w = p.offsetWidth, W = window.innerWidth, H = window.innerHeight, at = panelPos[p.id], m = $('invMain');
     if (!at) {
       var gap = 20, x = side === 'R' ? m.offsetLeft + m.offsetWidth + gap : m.offsetLeft - gap - w;
-      at = { x: x, y: m.offsetTop };
+      var k = p._slot || 0; // 2026-11-28: each further case panel a step right and down, so none hides another
+      at = { x: x + k * 32, y: m.offsetTop + k * 32 };
     }
     p.style.left = Math.round(Math.max(PM, Math.min(W - w - PM, at.x))) + 'px';
     p.style.top = Math.round(Math.max(PM, Math.min(H - p.offsetHeight - PM, at.y))) + 'px'; // the whole panel stays on screen (the title bar first)
@@ -459,12 +507,15 @@ var InvUI = (function () {
     if (wasBox) renderBox(); // the loot list refits to the room under its new top
     return true;
   }
+  // 2026-11-28: the case panel on top under the pointer (several can be open); it becomes cs, the case the drop goes into
   function caseSpot(e, d) {
     d = d || drag;
-    if (!cs) return { inside: false };
-    var r = $('invCaseGrid').getBoundingClientRect(), s = InvRules.size(d.item, d.rot);
-    var w = $('invCaseWrap').getBoundingClientRect(); // only the part of the grid scrolled into view
-    var inside = topAt(e) === $('invCase') && e.clientX >= Math.max(r.left, w.left) && e.clientX < Math.min(r.right, w.right) && e.clientY >= Math.max(r.top, w.top) && e.clientY < Math.min(r.bottom, w.bottom);
+    var tp = topAt(e), c = tp && tp._case && cases.indexOf(tp._case) >= 0 ? tp._case : null;
+    if (!c) return { inside: false };
+    cs = c; var n = caseAt.indexOf(c);
+    var r = $(cid(n, 'Grid')).getBoundingClientRect(), s = InvRules.size(d.item, d.rot);
+    var w = $(cid(n, 'Wrap')).getBoundingClientRect(); // only the part of the grid scrolled into view
+    var inside = e.clientX >= Math.max(r.left, w.left) && e.clientX < Math.min(r.right, w.right) && e.clientY >= Math.max(r.top, w.top) && e.clientY < Math.min(r.bottom, w.bottom);
     return { inside: inside, x: Math.round((e.clientX - r.left) / ccell - s.w / 2), y: Math.round((e.clientY - r.top) / ccell - s.h / 2),
       cx: Math.floor((e.clientX - r.left) / ccell), cy: Math.floor((e.clientY - r.top) / ccell) };
   }
@@ -493,7 +544,7 @@ var InvUI = (function () {
       var sz = InvRules.size(it), el = itemEl(it, sz.w, sz.h, wcell);
       el.style.left = it.x * wcell + 2 + 'px'; el.style.top = it.y * wcell + 2 + 'px';
       if ((drag && drag.item === it) || (carry && carry.item === it)) el.classList.add('dragging');
-      if (it === cs) el.classList.add('opened');
+      if (cases.indexOf(it) >= 0) el.classList.add('opened');
       el.onmousedown = function (e) { startDrag(e, it, 'worn'); };
       el.onmouseenter = function () { hover = { item: it, from: 'worn' }; }; el.onmouseleave = function () { if (hover && hover.item === it) hover = null; };
       el.oncontextmenu = dossierClick; // 2026-11-27 (Laurent): right-click, its Dossier
@@ -634,7 +685,7 @@ var InvUI = (function () {
       var sz = InvRules.size(it), el = itemEl(it, sz.w, sz.h, scell);
       el.style.left = it.x * scell + 2 + 'px'; el.style.top = it.y * scell + 2 + 'px';
       if ((drag && drag.item === it) || (carry && carry.item === it)) el.classList.add('dragging');
-      if (it === cs) el.classList.add('opened');
+      if (cases.indexOf(it) >= 0) el.classList.add('opened');
       if (scat !== 'all' && stashCat(it) !== scat) el.classList.add('stashDim'); // 2026-11-21: another tab's item, faint and not draggable
       el.onmousedown = function (e) { startDrag(e, it, 'stash'); };
       el.onmouseenter = function () { hover = null; };
@@ -710,7 +761,7 @@ var InvUI = (function () {
     if (from === 'worn') return !!wg() && InvRules.remove(wg(), it);
     if (from === 'kc') return !!kg() && InvRules.remove(kg(), it);
     if (from === 'inv') return InvRules.remove(inv, it);
-    if (from === 'case') return !!cs && InvRules.remove(cs.inner, it);
+    if (from === 'case') { var hc = caseHolding(it); caseOut = hc; return !!hc && InvRules.remove(hc.inner, it); } // 2026-11-28: whichever open case holds it
     if (from === 'stash') return !!st && InvRules.remove(st, it);
     if (from === 'box') return !!box && Loot.take(box, it);
     if (from === 'quick') return InvRules.quickIndex(inv, it) >= 0 && InvRules.remove(inv, it); // 2026-11-16: out of its quick slot
@@ -720,7 +771,7 @@ var InvUI = (function () {
   function putBack(from, it, x, y, rot) { // undo takeOut
     if (from === 'box') Loot.put(box, it);
     else if (from === 'quick' && quickFrom >= 0 && !inv.quick[quickFrom]) inv.quick[quickFrom] = it;
-    else { var g0 = from === 'case' ? cs.inner : from === 'worn' && wg() ? wg() : from === 'kc' && kg() ? kg() : from === 'stash' && st ? st : inv; if (!InvRules.place(g0, it, x, y, rot)) InvRules.autoAdd(g0, it, CONFIG.loot.stackLimit); }
+    else { var g0 = from === 'case' ? (caseOut || cs).inner : from === 'worn' && wg() ? wg() : from === 'kc' && kg() ? kg() : from === 'stash' && st ? st : inv; if (!InvRules.place(g0, it, x, y, rot)) InvRules.autoAdd(g0, it, CONFIG.loot.stackLimit); }
   }
   // Drop item it (from a source) into grid g at x, y (with a merge onto a stack under cx, cy, or into a Storage item under it).
   // owner: the Storage item that grid belongs to (null for your grid). Returns true when something happened.
@@ -743,7 +794,7 @@ var InvUI = (function () {
     }
     if (!InvRules.canPlace(g, it, x, y, rot)) return false;
     if (from === 'inv' && g === inv) return InvRules.place(inv, it, x, y, rot);
-    if (from === 'case' && owner === cs) return InvRules.place(g, it, x, y, rot);
+    if (from === 'case' && owner && owner === caseHolding(it)) return InvRules.place(g, it, x, y, rot); // moved within its own case
     if (from === 'stash' && g === st) return InvRules.place(st, it, x, y, rot); // moved within the stash
     if (from === 'worn' && owner && owner === inv.worn) return InvRules.place(g, it, x, y, rot); // moved within the worn grid
     if (from === 'kc' && owner && owner === inv.wallet) return InvRules.place(g, it, x, y, rot); // moved within the wallet's grid
@@ -943,7 +994,7 @@ var InvUI = (function () {
     if (W) { var rw = $('invWornGrid').getBoundingClientRect(); // R420: the worn grid's cells
       for (var wy = 0; wy < W.rows; wy++) for (var wx = 0; wx < W.cols; wx++)
         out.push({ zone: 'worn', x: wx, y: wy, l: rw.left + wx * wcell, t: rw.top + wy * wcell, w: wcell, h: wcell }); }
-    if (cs) { var rc = $('invCaseGrid').getBoundingClientRect(); // R403: the open case's cells
+    if (cs) { var rc = $(cid(caseAt.indexOf(cs), 'Grid')).getBoundingClientRect(); // R403: the open case's cells (2026-11-28: the pad works on cs, the last case opened or grabbed)
       for (var cy = 0; cy < cs.inner.rows; cy++) for (var cx = 0; cx < cs.inner.cols; cx++)
         out.push({ zone: 'case', x: cx, y: cy, l: rc.left + cx * ccell, t: rc.top + cy * ccell, w: ccell, h: ccell }); }
     if (box) {
@@ -1223,7 +1274,7 @@ var InvUI = (function () {
         g.innerHTML = ''; var e = itemEl(carry.item, s.w, s.h); e.style.position = 'static'; g.appendChild(e); g._for = carry.item; g._rot = carry.rot;
       }
       g.style.display = 'block'; g.style.left = t.l + 6 + 'px'; g.style.top = t.t + 6 + 'px';
-      var chl = $('invCaseHl'), whl = $('invWornHl');
+      var chl = caseHl(), whl = $('invWornHl');
       if (chl && !drag) chl.style.display = 'none';
       if (whl && !drag) whl.style.display = 'none';
       if ((t.zone === 'grid' || (t.zone === 'case' && cs) || (t.zone === 'worn' && wg())) && !drag) {
@@ -1253,7 +1304,7 @@ var InvUI = (function () {
     var merge = onto && onto !== it && InvRules.stackable(it, onto), into = !merge && onto && onto !== it && onto.inner;
     var ok = (!owner || InvRules.canHold(owner, it)) && (merge || (into ? InvRules.canHold(onto, it) : InvRules.canPlace(g, it, x, y, rot)));
     var ts = merge ? { w: 1, h: 1 } : into ? InvRules.size(onto) : s, tx = merge || into ? onto.x : x, ty = merge || into ? onto.y : y;
-    el.style.display = 'block'; el.className = ok ? 'ok' : 'bad';
+    el.style.display = 'block'; el.classList.remove('ok', 'bad'); el.classList.add(ok ? 'ok' : 'bad'); // 2026-11-28: keeps a case panel's invCaseHlC class
     el.style.left = tx * c + 'px'; el.style.top = ty * c + 'px'; el.style.width = ts.w * c + 'px'; el.style.height = ts.h * c + 'px';
   }
 
@@ -1271,7 +1322,7 @@ var InvUI = (function () {
   // thunk sounds held back, then plays the item's move sound if its spot changed, else lets the held ones play. Dropped on
   // the floor (the thunk), only the floor's sound plays.
   function spotOf(it) {
-    var G = [['inv', inv], ['worn', wg()], ['case', cs && cs.inner], ['stash', st], ['box', box]];
+    var G = [['inv', inv], ['worn', wg()], ['stash', st], ['box', box]].concat(cases.map(function (c, i) { return ['case' + i, c.inner]; }));
     for (var i = 0; i < G.length; i++) if (G[i][1] && G[i][1].items && G[i][1].items.indexOf(it) >= 0) return G[i][0] + ':' + it.x + ',' + it.y + ',' + (it.rot ? 1 : 0) + ',' + (it.count || 0);
     var q = inv && inv.quick ? inv.quick.indexOf(it) : -1;
     if (q >= 0) return 'quick:' + q + ',' + (it.count || 0);
@@ -1291,8 +1342,8 @@ var InvUI = (function () {
   var splitPend = null, splitAsk = null; // splitPend: a shift press on a stack, waiting to see if it drags; splitAsk: the how-many box up
   // 2026-11-27 (Laurent: "Yes, everywhere"): every grid of the inventory screen (your grid, the worn bag, an open case, the stash) and
   // an open container's list. splitGrid: the grid an item from there sits in (null for a container: a list, no spots)
-  function splitGrid(from) { return from === 'inv' ? inv : from === 'worn' ? wg() : from === 'case' ? (cs && cs.inner) : from === 'stash' ? st : null; }
-  function splitHas(it, from) { var g = from === 'box' ? box : splitGrid(from); return !!g && g.items.indexOf(it) >= 0; }
+  function splitGrid(from, it) { var hc = from === 'case' ? (it && caseHolding(it)) || cs : null; return from === 'inv' ? inv : from === 'worn' ? wg() : from === 'case' ? (hc && hc.inner) : from === 'stash' ? st : null; }
+  function splitHas(it, from) { var g = from === 'box' ? box : splitGrid(from, it); return !!g && g.items.indexOf(it) >= 0; }
   function splitOk(it, from) {
     var SP = CONFIG.inventory.split || {};
     return SP.on !== false && ['inv', 'worn', 'case', 'stash', 'box'].indexOf(from) >= 0 && splitHas(it, from) && !!InvRules.stackKey(it) && it.count > 1;
@@ -1302,14 +1353,14 @@ var InvUI = (function () {
   function splitOff(it, n, from) {
     var part = Object.assign({}, it, { uid: LootRules.newUid(), count: n, x: -1, y: -1 });
     if (from === 'box') { it.count -= n; Loot.put(box, part); part._splitAt = { from: it, box: true }; return part; }
-    var g = splitGrid(from), spot = g && InvRules.findSpot(g, part);
+    var g = splitGrid(from, it), spot = g && InvRules.findSpot(g, part);
     if (!spot) { toast(from === 'stash' ? 'STASH FULL' : 'NO ROOM TO SPLIT'); deny(); return null; }
     it.count -= n;
     InvRules.place(g, part, spot.x, spot.y, spot.rot);
     part._splitAt = { from: it, x: spot.x, y: spot.y };
     return part;
   }
-  function splitUndo(part, from) { var src = part._splitAt.from; src.count += part.count; if (from === 'box') Loot.take(box, part); else InvRules.remove(splitGrid(from), part); }
+  function splitUndo(part, from) { var src = part._splitAt.from; src.count += part.count; if (from === 'box') Loot.take(box, part); else InvRules.remove(splitGrid(from, part), part); }
   // The Ctrl-drag of a stack dropped: ask how many (1 .. the whole stack), then drop that many where it was let go
   function splitAskShow(d, e) {
     var it = d.item, from = d.from, at = { clientX: e.clientX, clientY: e.clientY }, rot = d.rot;
@@ -1361,7 +1412,7 @@ var InvUI = (function () {
       InvRules.merge(part, sp.from, CONFIG.loot.stackLimit); if (part.count <= 0) Loot.take(box, part);
       return;
     }
-    var g = splitGrid(from); if (!g) return;
+    var g = splitGrid(from, sp.from); if (!g) return;
     var spotFn = { inv: gridSpot, worn: wornSpot, 'case': caseSpot, stash: stashSpot }[from], ssp = spotFn ? spotFn(e, d) : { inside: false };
     if (g.items.indexOf(part) < 0 || part.x !== sp.x || part.y !== sp.y) return; // moved, merged or dropped
     if (d.moved && ssp.inside && ssp.x === sp.x && ssp.y === sp.y) return; // put down on its own spot
@@ -1500,8 +1551,8 @@ var InvUI = (function () {
   // panel and over each other, so a drop goes to what you see on top.
   function topAt(e) {
     var best = null, bz = -1;
-    ['invCase', 'invBox'].forEach(function (id) {
-      var p = $(id);
+    ['invBox'].concat(caseAt.map(function (c, n) { return c ? cid(n) : null; })).forEach(function (id) { // 2026-11-28: every open case panel
+      var p = id && $(id);
       if (!p || p.classList.contains('hidden') || !p.classList.contains('float') || !overRect(p, e)) return;
       var z = +p.style.zIndex || 0;
       if (z >= bz) { best = p; bz = z; } // same z: the container wins (later on the page, drawn on top)
@@ -1542,8 +1593,8 @@ var InvUI = (function () {
     var sp = gridSpot(e), hl = $('invHl');
     if (sp.inside) showHl(hl, inv, null, cell, drag.item, sp.x, sp.y, drag.rot, sp.cx, sp.cy);
     else hl.style.display = 'none';
-    var cp = caseSpot(e), chl = $('invCaseHl');
-    if (cp.inside) showHl(chl, cs.inner, cs, ccell, drag.item, cp.x, cp.y, drag.rot, cp.cx, cp.cy); else if (chl) chl.style.display = 'none';
+    var cp = caseSpot(e); hideCaseHls();
+    if (cp.inside) showHl(caseHl(), cs.inner, cs, ccell, drag.item, cp.x, cp.y, drag.rot, cp.cx, cp.cy);
     stashEdge(e); // 2026-11-21: near the stash's top or bottom edge while dragging, it scrolls
     var ssp0 = stashSpot(e), shl = $('invStashHl');
     if (ssp0.inside) showHl(shl, st, null, scell, drag.item, ssp0.x, ssp0.y, drag.rot, ssp0.cx, ssp0.cy); else if (shl) shl.style.display = 'none';
@@ -1574,7 +1625,7 @@ var InvUI = (function () {
     if (drag && drag.ask && !panelDrag) { // 2026-11-27: the alt-drag let go: put the stack down where it was and ask how many
       var da = drag; drag = null;
       da.ghost.remove(); $('invHl').style.display = 'none'; $('invBox').classList.remove('drop'); $('inv').classList.remove('discard');
-      ['invCaseHl', 'invWornHl', 'invKcHl', 'invStashHl'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
+      hideCaseHls(); ['invWornHl', 'invKcHl', 'invStashHl'].forEach(function (id) { if ($(id)) $(id).style.display = 'none'; });
       clearSlotMarks(); render();
       if (da.moved) splitAskShow(da, e);
       return;
@@ -1622,7 +1673,9 @@ var InvUI = (function () {
     if (!drag) return;
     var d = drag; drag = null;
     d.ghost.remove(); $('invHl').style.display = 'none'; $('invBox').classList.remove('drop'); $('inv').classList.remove('discard');
-    if ($('invCaseHl')) $('invCaseHl').style.display = 'none';
+    hideCaseHls();
+    // 2026-11-28 (Laurent): the HUB shop's INVENTORY tab drags like the raid's inventory; let go over the STOCK (off every panel), the shop sells it
+    if (shopOn() && d.moved && !overPanel(e) && InvUI.shopDrop && InvUI.shopDrop(e, d)) { clearSlotMarks(); render(); return; }
     if ($('invWornHl')) $('invWornHl').style.display = 'none';
     if ($('invKcHl')) $('invKcHl').style.display = 'none';
     if ($('invStashHl')) $('invStashHl').style.display = 'none';
@@ -1868,17 +1921,21 @@ var InvUI = (function () {
     if (!open) { cur = { zone: 'grid', x: 0, y: 0 }; carry = null; lastA = null; boxCur = false; bPend = null; bWas = false; }
     if (b && !box) boxCur = false; // a container just opened: the cursor goes to its first item
     inv = i; box = b || null; open = true;
-    if (cs) { // 2026-11-27: the screen was handed a fresh copy (the HUB shop after a sale): the open case is found again by its uid
-      // (or, as the shop's copy gets fresh uids, by its kind and spot)
-      var c0 = cs, all = InvRules.allItems(inv).concat(st ? InvRules.allItems(st) : []);
-      cs = all.filter(function (o) { return o.uid === c0.uid && o.inner; })[0] || all.filter(function (o) { return o.inner && o.item === c0.item && o.x === c0.x && o.y === c0.y && !!o.rot === !!c0.rot; })[0] || null; }
+    if (cases.length) { // 2026-11-27: the screen was handed a fresh copy (the HUB shop after a sale): each open case is found again by its uid
+      // (or, as the shop's copy gets fresh uids, by its kind and spot). 2026-11-28: every open case
+      var all = InvRules.allItems(inv).concat(st ? InvRules.allItems(st) : []);
+      function again(c0) { return all.filter(function (o) { return o.uid === c0.uid && o.inner; })[0] || all.filter(function (o) { return o.inner && o.item === c0.item && o.x === c0.x && o.y === c0.y && !!o.rot === !!c0.rot; })[0] || null; }
+      var oldAt = caseAt, seen = [], c1 = cs;
+      caseAt = oldAt.map(function (c0) { var c = c0 ? again(c0) : null; if (!c || seen.indexOf(c) >= 0) return null; seen.push(c); return c; });
+      cases = cases.map(function (c0) { return caseAt[oldAt.indexOf(c0)]; }).filter(Boolean);
+      cs = (c1 && caseAt[oldAt.indexOf(c1)]) || cases[cases.length - 1] || null; }
     $('inv').classList.remove('hidden');
     if (b) itab = 'inv'; // a container opened: its loot
     render(); drawTabs();
   }
   function hide() {
     splitPend = null; if (splitAsk) splitAsk.done(false); // 2026-11-27: a split being asked is cancelled when the inventory closes
-    open = false; box = null; cs = null; st = null; itab = 'inv'; $('inv').classList.remove('hubMode', 'stashStack', 'shopMode', 'questsOn'); endPanel();
+    open = false; box = null; cs = null; cases = []; caseAt = []; st = null; itab = 'inv'; $('inv').classList.remove('hubMode', 'stashStack', 'shopMode', 'questsOn'); endPanel();
     if (typeof Dossier !== 'undefined') Dossier.hide();
     ['left', 'top', 'width', 'height'].forEach(function (k) { $('inv').style[k] = ''; }); // the HUB shop places it (hub.js shopInvPlace)
     if (drag) { drag.ghost.remove(); drag = null; }
@@ -1914,5 +1971,6 @@ var InvUI = (function () {
 
   return { init: init, show: show, hide: hide, render: render, frame: frame, pad: pad, itemEl: itemEl, title: title, // itemEl, title: the HUB shop grids (2026-11-20)
     cursor: function () { return { cur: cur, carry: carry ? { uid: carry.item.uid, kind: carry.item.kind, from: carry.from, rot: carry.rot } : null }; }, isOpen: function () { return open; }, box: function () { return box; }, label: label,
-    openCase: openCase, openCaseItem: function () { return cs; }, stash: function () { return st; } };
+    openCase: openCase, openCaseItem: function () { return cs; }, openCases: function () { return cases.slice(); }, closeCase: closeCase, stash: function () { return st; },
+    dragging: function () { return !!drag; } }; // 2026-11-28: openCases, every open Storage item; shopDrop / afterRender are set by hub.js
 })();
