@@ -546,7 +546,7 @@ var Weapons = (function () {
     camera.worldToLocal(lensW); lensF.transformDirection(camera.matrixWorldInverse);
     Look.setGunBeam({ level: level, stats: CONFIG.flashlights.stats[id] || {}, pos: lensW, dir: lensF });
   }
-  // 2026-11-29: the Dexterity stat (CONFIG.stats.fx.reloadMul, x1.1 faster a point): reload and shell times / reloadMul. The reload's
+  // 2026-11-29: the Dexterity stat (CONFIG.stats.fx.reloadMul, x1.04 faster a point since the stat review): reload and shell times / reloadMul. The reload's
   // sound cues and animation follow its progress, so they speed up with it (R987). A new object; cfg itself is never changed.
   function statReload(cfg) {
     var k = CONFIG.stats && CONFIG.stats.fx ? CONFIG.stats.fx.reloadMul : 1;
@@ -1244,7 +1244,7 @@ var Weapons = (function () {
   // atk: { slot, def, t, k (time scale), weak, from (pose at the phase start), phase, impacted, hit: [ids],
   //        ready, hit (the poses; a right-to-left cleave has them mirrored), whooshed,
   //        charge only: held, released, tr (time since release); cleave only: dir (1 = L to R, -1 = R to L), last, start, acc, lo, hi, trail }
-  function SC() { return CONFIG.stamina; }
+  function SC() { return typeof Stamina !== 'undefined' && Stamina.cfg ? Stamina.cfg() : CONFIG.stamina; } // 2026-11-29: with the Endurance side effects (R1977)
   // Switching weapons (or a new run) drops the attack in progress; its trail fades out
   function cancelAttack() {
     if (atk && atk.trail && atk.trail.fade < 0) atk.trail.fade = CONFIG.meleeView.trail.fade;
@@ -1260,7 +1260,8 @@ var Weapons = (function () {
     var cfg = s.cfg, def = cfg[slot];
     Stamina.spend(Stamina.cost(s.id, cfg, slot)); // pay first: if this empties the bar the attack is already weak and slow
     var weak = Stamina.empty();
-    atk = { slot: slot, def: def, t: 0, k: StaminaRules.meleeTime(SC(), 1, weak), weak: weak, from: (curPose || cfg.view.idle).slice(),
+    var sfx = CONFIG.stats && CONFIG.stats.fx, rk = sfx && (sfx.heavy || []).indexOf(s.id) >= 0 ? sfx.heavyRecoverMul : 1; // 2026-11-29: Strength (R1978)
+    atk = { slot: slot, def: def, t: 0, k: StaminaRules.meleeTime(SC(), 1, weak), rk: rk, weak: weak, from: (curPose || cfg.view.idle).slice(),
       phase: def.type === 'charge' ? 'hold' : 'windup', impacted: false, hit: [], held: 0, released: false, tr: 0, last: null, trail: null,
       ready: def.ready, hitPose: def.hit, dir: 1, whooshed: false, chained: !!chained, struck: null, noised: false };
     if (def.type === 'cleave') {
@@ -1476,7 +1477,7 @@ var Weapons = (function () {
     var J = CONFIG.anim.viewmodel.impact, set = J[s.id] || J.bare, D = set[kind] || set.hard; if (!D) return;
     var w = Math.sqrt(J.stiffness) * 2;
     if (atk && atk.def.type !== 'cleave' && !atk.stop) {
-      var T = MeleeRules.times(atk.def, atk.k), tt = atk.def.type === 'charge' ? atk.tr : atk.t;
+      var T = MeleeRules.times(atk.def, atk.k, atk.rk), tt = atk.def.type === 'charge' ? atk.tr : atk.t;
       atk.stop = { at: Math.max(tt, T.impact), dur: Math.min(D.stop, T.recover * 0.5) };
     }
     if (kind === 'flesh') {
@@ -1497,7 +1498,7 @@ var Weapons = (function () {
     var press = a.fire || a.melee ? 'primary' : aimPress && cfg.secondary ? 'secondary' : null;
     // R80: a press during the last part of the recovery is kept (the newest one), then fires as soon as the attack ends
     if (atk && press && CONFIG.melee.buffer) {
-      var bT = MeleeRules.times(atk.def, atk.k), btt = atk.def.type === 'charge' ? atk.tr : atk.t;
+      var bT = MeleeRules.times(atk.def, atk.k, atk.rk), btt = atk.def.type === 'charge' ? atk.tr : atk.t;
       if (MeleeRules.bufferAccepts(bT, btt, MeleeRules.bufferWindow(cfg, atk.def, CONFIG.melee.bufferWindow), atk.def.type === 'charge' && !atk.released))
         buffered = { slot: press, at: clock };
     }
@@ -1520,9 +1521,9 @@ var Weapons = (function () {
       }
     }
     if (def.type !== 'charge' || atk.released) {
-      if (def.type === 'charge') { atk.tr += dt; ph = MeleeRules.phaseAt(def, atk.tr, atk.k); }
-      else { atk.t += dt; ph = MeleeRules.phaseAt(def, atk.t, atk.k); }
-      var T = MeleeRules.times(def, atk.k), tt = def.type === 'charge' ? atk.tr : atk.t;
+      if (def.type === 'charge') { atk.tr += dt; ph = MeleeRules.phaseAt(def, atk.tr, atk.k, atk.rk); }
+      else { atk.t += dt; ph = MeleeRules.phaseAt(def, atk.t, atk.k, atk.rk); }
+      var T = MeleeRules.times(def, atk.k, atk.rk), tt = def.type === 'charge' ? atk.tr : atk.t;
       if (def.type === 'cleave' && !atk.impacted && tt >= T.windup) cleaveStep(s, ctx, (tt - T.windup) / T.strike);
       if (!atk.impacted && tt >= T.impact) {
         atk.impacted = true;
@@ -1547,7 +1548,7 @@ var Weapons = (function () {
     var def = atk.def, f, tg = phaseTarget(cfg, def, atk.phase);
     if (atk.phase === 'hold') f = def.raise > 0 ? atk.t / (def.raise * atk.k) : 1;
     else {
-      var T = MeleeRules.times(def, atk.k), tt = def.type === 'charge' ? atk.tr : atk.t;
+      var T = MeleeRules.times(def, atk.k, atk.rk), tt = def.type === 'charge' ? atk.tr : atk.t;
       if (atk.stop && atk.phase === 'recover' && tt > atk.stop.at) { // hit-stop: hold, then the rest of the recovery plays faster to end on time
         var st = atk.stop, left = T.total - st.at;
         tt = tt < st.at + st.dur ? st.at : st.at + (tt - st.at - st.dur) * left / Math.max(1e-6, left - st.dur);
@@ -1821,7 +1822,7 @@ var Weapons = (function () {
     if (ev === 'reloaded') { if (!RC) { var RVe = revCues(s.id); if (!RVe) Sfx.reloadEnd(cfg.family); else if (!RVe.roundIn) Sfx.reloadShell(); } } // the P-9: no end sound (its close cue plays on the flick; each round has its own)
     else if (ev === 'shell') { var RVs = revCues(s.id); if (!(RVs && RVs.roundIn)) Sfx.reloadShell(); } // the P-9: its recorded round plays on the animation's roundIn
     meleeCd = Math.max(0, meleeCd - dt);
-    switchT = Math.max(0, switchT - dt);
+    switchT = Math.max(0, switchT - dt * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.swapMul || 1)); // 2026-11-29: Dexterity, swap and draw faster (R1979)
     streamNoiseT -= dt;
 
     // 2026-11-27 (Laurent): on Easy (ctx.autoReload), a trigger pull on an empty weapon reloads it; no ammo to load: the dry click as before

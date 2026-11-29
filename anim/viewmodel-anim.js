@@ -467,7 +467,8 @@ var ViewAnim = (function () {
     out.rot[0] += sy * S.pitchPerM;
 
     // ---- 2026-11-28 (Laurent): sway while aiming down sights (CONFIG.anim.viewmodel.aimSway) ----
-    aimSway(va, out, aimF * (reloading ? 0 : 1), rx, ry, look, wt, dt);
+    var swayK = typeof CONFIG !== 'undefined' && CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.aimSwayMul != null ? CONFIG.stats.fx.aimSwayMul : 1; // 2026-11-29: Precision (R1980)
+    aimSway(va, out, aimF * (reloading ? 0 : 1) * swayK, rx, ry, look, wt, dt);
 
     // ---- Recoil (rig: pivots about the top of the grip, so the hands go with it) ----
     var K = CV.recoil[va.id], r = va.rec;

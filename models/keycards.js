@@ -26,8 +26,8 @@ var Keycards = (function () {
       B: { name: 'B. Framed card', note: 'Landscape card: a slate metal frame with an orange LysCo inlay line over an insert in the key colour, brass contacts on the left end, two screws; the key name, the LysCo mark and the codes printed on the insert.' }
     },
     asc: {
-      A: { name: 'A. Acrylic tag', tint: true, note: 'After ref-2: a tag cut from fluorescent acrylic in the key colour, its edges glowing, a clear front sheet offset on top, two ears with chain holes, frosted etching: diagonal stripes, a big two-digit number, the key name, the Asclepius logo and a code line.' },
-      B: { name: 'B. Medical capsule', tint: true, note: 'A pill-shaped tag: tinted acrylic under a clear sheet, a medical cross cut through both (its edges glow), an etched pulse line, the key name, the Asclepius logo and the codes; a chain hole at the right end.' }
+      A: { name: 'A. Acrylic tag', tint: true, note: 'After ref-2: a tag cut from fluorescent acrylic in the key colour, its edges glowing, a clear front sheet offset on top, two ears with chain holes, frosted etching: diagonal stripes, a big two-digit number, the key name, the Lazarus logo and a code line.' },
+      B: { name: 'B. Medical capsule', tint: true, note: 'A pill-shaped tag: tinted acrylic under a clear sheet, a medical cross cut through both (its edges glow), an etched pulse line, the key name, the Lazarus logo and the codes; a chain hole at the right end.' }
     }
   };
   // 2026-11-22: designs for the future maps (Grand Station, Prison, Battlecruiser), from Laurent's other references
@@ -124,6 +124,9 @@ var Keycards = (function () {
       'L7.12L6.2L18.4L19.1L21.1L18.1L6.16L5.3L17.4L18.1',
       'L6.13L6.4L15.6L18.1L21.1L18.1L6.16L5.4L15.6L15.3'] }
   };
+  // 2026-11-29 (Laurent: Asclepius renamed Lazarus, "use a placeholder branding logo with the words written out in a simple font"): a text
+  // logo until his new logo file arrives; then it becomes a pixel grid like the others (rows), cut from his file
+  LOGO.lazarus = { text: 'LAZARUS' };
   var LOGO_ROWS = {};
   function logoRows(id) {
     if (LOGO_ROWS[id]) return LOGO_ROWS[id];
@@ -132,6 +135,12 @@ var Keycards = (function () {
   }
   // Draws a logo w px wide at (x, y) top-left; ink = { L: colour, C: colour } (C missing = L). Returns its height.
   function drawLogo(g, id, x, y, w, ink) {
+    if (LOGO[id] && LOGO[id].text) { // a placeholder text logo, stretched to w wide; returns its height
+      var T = LOGO[id].text, fh = 100; g.save(); g.font = 'bold ' + fh + 'px Arial, Helvetica, sans-serif';
+      var tw = g.measureText(T).width || 1, sz = Math.max(1, fh * w / tw);
+      g.font = 'bold ' + sz.toFixed(2) + 'px Arial, Helvetica, sans-serif'; g.fillStyle = ink.L; g.textBaseline = 'top'; g.textAlign = 'left';
+      g.fillText(T, x, y); g.restore(); return sz * 0.75;
+    }
     if (!LOGO[id]) { g.save(); g.fillStyle = ink.L; g.font = 'bold ' + Math.round(w * 0.16) + 'px ' + FONT; g.textBaseline = 'top'; g.fillText('TODO_LOGO', x, y); g.restore(); return w * 0.2; }
     var R = logoRows(id), cs = w / R[0].length;
     for (var j = 0; j < R.length; j++) {
@@ -244,7 +253,7 @@ var Keycards = (function () {
       text(g, c.serial, x0, 44 * u, 3 * u, hexA(ink, 0.8), 'left');
       qr(g, W - 18 * u, 38.5 * u, 9.5 * u, c.bits, shade(hex, -0.7), ink);
     },
-    ascA: function (g, W, H, name, hex, c) { // frosted etching only (transparent background); W x H covers the 52 x 76 outline
+    ascA: function (g, W, H, name, hex, c, logo) { // frosted etching only (transparent background); W x H covers the 52 x 76 outline
       var u = W / 52, fr = 'rgba(255,255,255,0.72)', fr2 = 'rgba(255,255,255,0.5)';
       g.save();
       stripes(g, 4 * u, 17 * u, W - 8 * u, 8 * u, fr, 'rgba(0,0,0,0)', 4 * u, 0.9);
@@ -254,15 +263,15 @@ var Keycards = (function () {
       g.save(); g.font = 'bold ' + Math.round(22 * u) + 'px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
       g.fillStyle = fr; g.fillText(c.num, W / 2, 46.5 * u); g.restore();
       // logo, name and code line
-      var lw = 30 * u, lh = lw * LOGO.asclepius.rows.length / LOGO.asclepius.w; drawLogo(g, 'asclepius', (W - lw) / 2, 60 * u, lw, { L: fr });
+      var lw = 30 * u, lh = drawLogo(g, logo || 'lazarus', (W - lw) / 2, 60 * u, lw, { L: fr }); // 2026-11-29: the set's logo (was always Asclepius')
       fitText(g, name.toUpperCase(), W / 2, 60 * u + lh + 4.2 * u, W - 12 * u, 3.4 * u, fr, 'center');
       text(g, c.serial + '  ' + c.ref, W / 2, 60 * u + lh + 8 * u, 2.4 * u, fr2, 'center');
       g.strokeStyle = fr; g.lineWidth = 0.5 * u; g.strokeRect(3.5 * u, 15.5 * u, W - 7 * u, 44 * u);
     },
-    ascB: function (g, W, H, name, hex, c) { // etching on the capsule, 84 x 44; the cross sits at the left end (x 8..30 mm)
+    ascB: function (g, W, H, name, hex, c, logo) { // etching on the capsule, 84 x 44; the cross sits at the left end (x 8..30 mm)
       var u = W / 84, fr = 'rgba(255,255,255,0.72)', fr2 = 'rgba(255,255,255,0.5)';
       var x0 = 34 * u;
-      var lw = 34 * u; drawLogo(g, 'asclepius', x0, 6.5 * u, lw, { L: fr });
+      var lw = 34 * u; drawLogo(g, logo || 'lazarus', x0, 6.5 * u, lw, { L: fr });
       fitText(g, name.toUpperCase(), x0, 19 * u, W - x0 - 9 * u, 5.4 * u, fr);
       // pulse line
       g.strokeStyle = fr; g.lineWidth = 0.7 * u; g.beginPath();

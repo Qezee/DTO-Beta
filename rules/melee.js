@@ -8,15 +8,16 @@ var MeleeRules = (function () {
   // Phase lengths of an attack, x k (k = the empty-stamina slowdown, or 1). A charge has no windup: its raise is
   // the start of the hold, and the blow (strike, recover) starts when the button is released.
   // impact: time from the start (or from the release, for a charge) to the frame the damage lands.
-  function times(atk, k) {
-    k = k || 1;
-    var w = (atk.type === 'charge' ? 0 : atk.windup) * k, s = atk.strike * k, r = atk.recover * k;
+  // rk (2026-11-29, Strength R1978): the recover phase alone x rk (the Axe and Hammer recover faster with Strength)
+  function times(atk, k, rk) {
+    k = k || 1; rk = rk || 1;
+    var w = (atk.type === 'charge' ? 0 : atk.windup) * k, s = atk.strike * k, r = atk.recover * k * rk;
     return { windup: w, strike: s, recover: r, impact: w + s, total: w + s + r };
   }
 
   // Phase at time t since the attack (or the release) started: { phase: 'windup' | 'strike' | 'recover' | 'done', f: 0-1 }
-  function phaseAt(atk, t, k) {
-    var T = times(atk, k);
+  function phaseAt(atk, t, k, rk) {
+    var T = times(atk, k, rk);
     if (t < T.windup) return { phase: 'windup', f: t / T.windup };
     if (t < T.impact) return { phase: 'strike', f: (t - T.windup) / T.strike };
     if (t < T.total) return { phase: 'recover', f: (t - T.impact) / T.recover };

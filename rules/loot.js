@@ -177,12 +177,17 @@ var LootRules = (function () {
   // Every entry of a pool with its rarity, tickets and chance per draw (the Loot Board and the tests use this too)
   // 2026-11-27 (Laurent, The RIG): L.highOnly (a map rule) lists the only Rare, Epic and Prime entries that can be drawn; null = any
   var HIGH = ['rare', 'epic', 'prime'];
-  function highAllowed(L, key, r) { return !L.highOnly || HIGH.indexOf(r) < 0 || L.highOnly.indexOf(key) >= 0; }
+  // 2026-11-29 (Laurent, RIG Safes): L.highOnlyTypes[type] lists rarities that container type may draw past highOnly ({ safe: ['rare'] })
+  function highAllowed(L, key, r, type) { return !L.highOnly || HIGH.indexOf(r) < 0 || L.highOnly.indexOf(key) >= 0 || !!(type && L.highOnlyTypes && (L.highOnlyTypes[type] || []).indexOf(r) >= 0); }
+  // An entry's tickets: its own (L.entryTickets) or its rarity's, times its category's multiplier (L.categoryTicketMul, 2026-11-29: Storage rarer)
+  function entryTickets(L, k, r) {
+    var X = L.entryTickets || {}, t = X[k] != null ? X[k] : (L.tickets || {})[r] || 0, m = (L.categoryTicketMul || {})[String(k).split(':')[0]];
+    return m != null ? t * m : t;
+  }
   function poolOdds(L, type, sector, M) {
     var T = L.tickets || {}, rows = [];
     // 2026-11-28 (Laurent: "make Keycard wallets a lot harder to find"): L.entryTickets overrides one entry's tickets, its rarity kept
-    var X = L.entryTickets || {};
-    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M), t = r ? (X[k] != null ? X[k] : T[r]) : 0; if (r && t > 0 && highAllowed(L, k, r)) rows.push({ key: k, rarity: r, tickets: t }); });
+    poolKeys(L, type, sector).forEach(function (k) { var r = entryRarity(L, k, M), t = r ? entryTickets(L, k, r) : 0; if (r && t > 0 && highAllowed(L, k, r, type)) rows.push({ key: k, rarity: r, tickets: t }); });
     var tot = rows.reduce(function (s, e) { return s + e.tickets; }, 0);
     rows.forEach(function (e) { e.chance = e.tickets / tot; });
     return rows;
@@ -362,6 +367,6 @@ var LootRules = (function () {
   function medKinds(M, rarity) { var m = (M || {})[rarity] || {}; return Object.keys(m).filter(function (k) { return m[k] && typeof m[k] === 'object' && !Array.isArray(m[k]); }); }
   function medItem(M, rarity, which) { var m = M[rarity], g = m[which] && m[which].grid || m.grid; return { uid: ++uid, cat: 'med', kind: 'med', rarity: rarity, med: which, w: g[0], h: g[1], rot: false, x: -1, y: -1 }; } // 2026-11-28: a kind's own grid (the Bleed meds) wins over its rarity's
 
-  return { lucky: lucky, shelfBoost: shelfBoost, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, cellPct: cellPct, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
+  return { entryTickets: entryTickets, lucky: lucky, shelfBoost: shelfBoost, foundCount: foundCount, allEntries: allEntries, poolKeys: poolKeys, poolSector: poolSector, poolOdds: poolOdds, entryRarity: entryRarity, entryItem: entryItem, groupMembers: groupMembers, namedKeyItem: namedKeyItem, setKeyMap: setKeyMap, keyMapNow: keyMapNow, stampKey: stampKey, groupPick: groupPick, weighted: weighted, rollRarity: rollRarity, makeItem: makeItem, roll: roll, ammoItem: ammoItem, ammoKindAt: kindAt, kindCell: kindCell, cellPct: cellPct, handOnly: handOnly, ammoName: ammoName, weaponItem: weaponItem, medItem: medItem, medKinds: medKinds, pickItem: pickItem, rarityTable: rarityTable, categoryTable: categoryTable, typeOk: typeOk, keepStashes: keepStashes, chooseContainers: chooseContainers, stashKeyItem: stashKeyItem, doorKeyItem: doorKeyItem, named: named, weaponList: weaponList, splitOne: splitOne,
     newUid: function () { return ++uid; } }; // HUB H3: a fresh uid for items loaded from a save (SaveRules.relabel)
 })();

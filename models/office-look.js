@@ -310,7 +310,20 @@
     'LLLLLL...........LLLLL..LLLLLLLLLLLLLLLL...LLLLLLLLLLLLLLLLL.LLLLLLLLLLLLLLLLLLL.LLLLLLLLLLLLLLLL.LLLLL..............LLLLL..LLLLLLLLLLLLLLLL...LLLLLLLLLLLLLLLL.',
     'LLLLL............LLLLL...LLLLLLLLLLLLLL......LLLLLLLLLLLLLLL.LLLLLLLLLLLLLLLLLLL.LLLLLLLLLLLLLLLL.LLLLL..............LLLLL...LLLLLLLLLLLLLL.....LLLLLLLLLLLLLL..'
   ] };
+  // 2026-11-29 (Laurent: Asclepius renamed Lazarus): a placeholder text logo, the words in a plain font, until his new logo file arrives
+  var LOGO_TEXT = { lazarus: 'LAZARUS' };
+  function textLogoTex(S, W, H) {
+    var T = LOGO_TEXT[S.logo], P = O().logoPlate || {}, cw = 512, ch = Math.max(32, Math.round(cw * H / W));
+    return K.canvasTex('sign-' + S.id + '-text-' + ch, cw, ch, function (x, w, h) {
+      x.fillStyle = P.plate || '#d6d4cc'; x.fillRect(0, 0, w, h);
+      x.fillStyle = P.ink || '#141414'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      var fs = 100; x.font = 'bold ' + fs + 'px Arial, Helvetica, sans-serif';
+      fs = Math.min(h * 0.62, fs * (w * 0.84) / (x.measureText(T).width || 1));
+      x.font = 'bold ' + fs.toFixed(1) + 'px Arial, Helvetica, sans-serif'; x.fillText(T, w / 2, h / 2);
+    });
+  }
   function logoTex(S, W, H) {
+    if (LOGO_TEXT[S.logo]) return textLogoTex(S, W, H);
     var G = LOGOS[S.logo], gw = G[0].length, cw = gw + 20, ch = Math.max(G.length + 4, Math.round(cw * H / W)), P = O().logoPlate || {};
     return K.canvasTex('sign-' + S.id + '-' + ch, cw, ch, function (x, w, h) {
       var r = seedOf({ id: S.id }, 'logo'), ox = Math.floor((w - gw) / 2), oy = Math.floor((h - G.length) / 2);
@@ -321,7 +334,7 @@
   }
   function signTex(id, W, H, text) { // 2026-11-23: text = the piece's own words (def.text, e.g. a room number); empty = the design's placeholder
     var S = (O().signs || []).filter(function (q) { return q.id === id; })[0] || (O().signs || [{ id: 'name', text: 'ROOM NAME' }])[0];
-    if (S.logo && LOGOS[S.logo]) return logoTex(S, W, H);
+    if (S.logo && (LOGOS[S.logo] || LOGO_TEXT[S.logo])) return logoTex(S, W, H);
     var T = text != null && String(text) !== '' ? String(text) : S.text, big = T !== S.text && T.length <= 5; // a short own text (a room number) is set larger
     return K.canvasTex('sign-' + S.id + (T !== S.text ? '-' + T : ''), 128, 48, function (x, w, h) {
       var hazard = S.id === 'hazard', notice = S.id === 'notice';
@@ -342,7 +355,7 @@
     // 2026-11-28 (Laurent: "Make the EXIT plates glow"): a plate whose text is in office.glowText (EXIT) is unlit, so it glows in the dark
     var glow = (O().glowText || []).indexOf(def.text) >= 0, gv = O().glowLevel == null ? 1 : O().glowLevel;
     return { noShadow: true, after: function (model) { K.face(model, signTex(def.sign || 'name', W - 0.06, H - 0.02, def.text), glow ? new THREE.Color(gv, gv, gv) : null, W - 0.06, H - 0.02, [0, H / 2, z0 + 0.0125], null, !glow); } };
-  }, { name: 'B12 Sign plate', note: 'A plate on the wall. Design picked per piece in BluuPrints (R690): room name, arrow left, arrow right, hazard, notice, deck number, Asclepius logo (2026-11-22); placeholder text (ROOM NAME, TEXT, DECK 00) until the words exist.' });
+  }, { name: 'B12 Sign plate', note: 'A plate on the wall. Design picked per piece in BluuPrints (R690): room name, arrow left, arrow right, hazard, notice, deck number, Lazarus logo (2026-11-22); placeholder text (ROOM NAME, TEXT, DECK 00) until the words exist.' });
 
   // ---------- Open shelf (2026-11-18, Laurent: "Make shelves not full so I can place free loot inside") ----------
   // Steel posts at the corners (and every ~1.2 m along a long side) holding open boards: no back, no sides, so free loot

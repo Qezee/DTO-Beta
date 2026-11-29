@@ -20,8 +20,16 @@ var Save = (function () {
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} return null; }
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) {} return null; }
 
+  // 2026-11-29 (Laurent: Asclepius renamed Lazarus): items named after the old name take the new one when a slot is read
+  // (CONFIG.hub.itemRenames: old text -> new text, in the saved JSON), so a saved Asclepius Elevator Key is kept, not dropped as unknown
+  function renamed(txt) {
+    if (!txt) return txt;
+    var R = H.itemRenames || {};
+    Object.keys(R).forEach(function (a) { if (txt.indexOf(a) >= 0) txt = txt.split(a).join(R[a]); });
+    return txt;
+  }
   function read(n) {
-    var raw = null; try { raw = JSON.parse(ls(PRE + n) || 'null'); } catch (e) { console.warn('Save slot ' + n + ' could not be read'); }
+    var raw = null; try { raw = JSON.parse(renamed(ls(PRE + n)) || 'null'); } catch (e) { console.warn('Save slot ' + n + ' could not be read'); }
     if (!raw) return null;
     var r = SaveRules.check(H, raw, known, invShape(), function (it) { return SaveRules.sizeOf(CONFIG.loot, it); }); // 2026-11-21: old items take today's size
     r.warnings.forEach(function (w) { console.warn('Save slot ' + n + ': ' + w); });

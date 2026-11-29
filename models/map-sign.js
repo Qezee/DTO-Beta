@@ -251,5 +251,5 @@ var MapSignPlan = (function () {
       b.add('root', 'steel', C('camDark'), bx(0.24, 0.02, Math.min(D, 0.3)), [x, 0.01, 0]);          // foot plate, bolted to the deck
     });
     return { after: s.after };
-  }, { name: 'Map sign post', note: 'The map sign screen standing on two legs (2026-11-26, Laurent: the stand kept for bigger stations; Asclepius Arrivals).' });
+  }, { name: 'Map sign post', note: 'The map sign screen standing on two legs (2026-11-26, Laurent: the stand kept for bigger stations; Lazarus Arrivals).' });
 })();

@@ -337,12 +337,12 @@ var Player = (function () {
     var speed = crouching ? C.crouchSpeed : sprinting ? sprintSpeed : gait ? gait.speed : C.walkSpeed;
     if (CONFIG.stats && CONFIG.stats.fx) speed *= CONFIG.stats.fx.speedMul; // 2026-11-29: the Speed stat (walk, sprint, crouch)
     if (a.aimMul) speed *= a.aimMul; // 2026-11-21: aiming a gun slows you (CONFIG.aim.walkMul; Predator and Light Stocks quicken it)
-    if (p.wading) speed *= CONFIG.hazards.flood.speedMul; // R575: 60% of walking (crouch-walking, sprinting) pace
+    if (p.wading) { var wfx = CONFIG.stats && CONFIG.stats.fx, wslow = 1 - CONFIG.hazards.flood.speedMul; speed *= 1 - wslow * (wfx && wfx.wadeSlowMul != null ? wfx.wadeSlowMul : 1); } // R575: 60% of walking (crouch-walking, sprinting) pace; 2026-11-29: Speed shrinks the slowdown (R1976)
     if (p.slowT > 0) speed *= typeof HealthRules !== 'undefined' ? HealthRules.slowFactor(p, C.hurtSlow.factor) : C.hurtSlow.factor; // hurt: half speed whatever the gait; one factor, never stacked (Injector cuts it)
 
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     var tx = (fx * a.moveZ + rx * a.moveX) * speed, tz = (fz * a.moveZ + rz * a.moveX) * speed;
-    var k = Math.min(1, C.acceleration * dt * (p.onGround ? 1 : 0.25));
+    var k = Math.min(1, C.acceleration * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.accelMul || 1) * dt * (p.onGround ? 1 : 0.25)); // 2026-11-29: Speed, full speed sooner (R1976)
     p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
 
     var ox = p.x, oz = p.z;
@@ -445,7 +445,7 @@ var Player = (function () {
     var moving = Math.abs(a.moveX) + Math.abs(a.moveZ) > 0.05;
     var stamOk = !stam || !stam.empty(), crawl = !!a.sprint && a.moveZ > 0.2 && stamOk;
     sw.style = crawl ? 'crawl' : 'breast'; sw.moving = moving;
-    var spd = SwimRules.speed(crawl, true, S) * SwimRules.surge(sw.phase, S);
+    var spd = SwimRules.speed(crawl, true, S) * SwimRules.surge(sw.phase, S) * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.swimMul || 1); // 2026-11-29: Speed swims faster (R1976)
     var mz = a.moveZ < 0 ? a.moveZ * S.backMul : a.moveZ, mx = a.moveX * S.backMul;
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     var tx = (fx * mz + rx * mx) * spd, tz = (fz * mz + rz * mx) * spd, k = Math.min(1, S.accel * dt);

@@ -1288,6 +1288,7 @@
     if (isBattery(it) && !gear && !Weapons.gunLight()) { UI.toast('NO FLASHLIGHT EQUIPPED'); Sfx.deny(); return false; } // R369: Batteries fill the equipped light
     InvRules.remove(inv, it);
     var t = isBattery(it) ? CONFIG.look.flashlight.battery.useTime : CONFIG.meds[it.rarity].useTime;
+    t /= statFx().useMul || 1; // 2026-11-29: Dexterity, meds and Batteries used faster (R1979)
     player.using = { item: it, left: t, total: t };
     Sfx.medStart(it.kind === 'med' ? it : null); onNoise('heal', CONFIG.noise.heal); // 2026-11-25: a kit's velcro or an injector's pop (CONFIG.audio.sampleUse); // R356: healing is heard at 3 m (a Ration's wrapper tearing too)
     walkSave();
@@ -1347,7 +1348,7 @@
     if (U.left <= 0) {
       var mu = U.item; player.using = null;
       if (isBattery(mu)) { fillBattery(mu); run.batteriesUsed = (run.batteriesUsed || 0) + 1; } // R331: a full battery
-      else { var mc = CONFIG.meds[mu.rarity][mu.med]; HealthRules.apply(player, mc, CONFIG.player.maxHp); run.medsUsed++; if (player.bleed) run.bleedPatched = (run.bleedPatched || 0) + BleedRules.med(player.bleed, mc); /* 2026-11-28 Bleeds */ if (mc.staminaBoost) Stamina.boost(mc.staminaBoost.time, mc.staminaBoost.mul); } // Prime instant: PER4M boost
+      else { var mc = CONFIG.meds[mu.rarity][mu.med]; HealthRules.apply(player, statHeal(mc), CONFIG.player.maxHp); run.medsUsed++; if (player.bleed) run.bleedPatched = (run.bleedPatched || 0) + BleedRules.med(player.bleed, mc); /* 2026-11-28 Bleeds */ if (mc.staminaBoost) Stamina.boost(mc.staminaBoost.time, mc.staminaBoost.mul); } // Prime instant: PER4M boost
       Sfx.medDone();
       if (held && held.item === mu) endHold(true); // R196: the weapon comes back after a med
       if (invOpen) InvUI.render();
@@ -1603,7 +1604,7 @@
       if ((CI.weaponSwitch && sw) || (CI.melee && a.melee) || (CI.sprint && a.sprint && moving) || (CI.jump && a.jump) || (CI.hurt && player.hurtHit)) foodCut();
     }
     if (foodLocked()) { if (sw) { a.slot = -1; a.cycle = 0; } a.melee = false; a.leftStab = false; a.throwHeld = false; }
-    Food.step(dt).forEach(function (e) {
+    Food.step(dt * (statFx().useMul || 1)).forEach(function (e) { // 2026-11-29: Dexterity, food eaten faster (R1979)
       if (e.type === 'twist') foodSampled = Sfx.canTwist(); // the Cola's twist recording (the cap's turn)
       else if (e.type === 'pop') {
         if (fs.style === 'tear') { Sfx.medStart(null); onNoise('heal', CONFIG.noise.heal); } // the wrapper tearing, as the Rations before (heard 3 m)
@@ -1616,7 +1617,7 @@
       }
       else if (e.type === 'drunk') { // the benefit, only after the whole eat
         var hm = FoodRules.healMed(CONFIG.food, fs.kind);
-        if (hm) HealthRules.apply(player, hm, CONFIG.player.maxHp);
+        if (hm) HealthRules.apply(player, statHeal(hm), CONFIG.player.maxHp); // 2026-11-29: Health heals more (R1975)
         run.rationsEaten = (run.rationsEaten || 0) + 1; walkSave(); // every food counts (the old Rations count)
       }
       else if (e.type === 'release') { if (fs.style === 'twist') Sfx.canToss(); else Sfx.swap(); } // the empty one tossed; a pack or the empty hand goes away
@@ -3378,7 +3379,7 @@
         if (!CombatRules.ignoresArmour(src)) // melee ignores armour altogether
           dmg = CombatRules.armoured(dmg, CombatRules.penetration(src, CONFIG.penetration), Astropods.armour(t.pod, part), CONFIG.penetration.belowFactor);
         var killed = Astropods.damage(t.pod, dmg, player, kind); // kind: a melee hit is contact for a timid one (2026-11-23)
-        if ((kind === 'melee' || kind === 'smash') && !killed) Astropods.shove(t.pod, player.x, player.z, src && src.shoveDistance);
+        if ((kind === 'melee' || kind === 'smash') && !killed) Astropods.shove(t.pod, player.x, player.z, (src && src.shoveDistance || CONFIG.melee.shoveDistance) * (statFx().shoveMul || 1)); // 2026-11-29: Strength shoves further (R1978)
         if (src && src.stun && kind === 'gun' && !killed) Astropods.stun(t.pod, src.stun); // 2026-11-17 Shock Rounds
         // Streams and burning hit many times a second: only a few hit sounds and markers
         var quiet = kind === 'stream' || kind === 'burn' || kind === 'burnWall'; // burnWall: wall fires reach any surface
@@ -3445,7 +3446,8 @@
     var mood = Director.mood(); if (mood !== lastMood) { Sfx.bedMood(mood, CONFIG.director.atmosphere.moodFade); lastMood = mood; } // D6: the ambient bed follows the phase
     Director.atmosphere(dt, { piratesAlive: Pirates.state().filter(function (q) { return q.hp > 0; }).length,
       failLamp: function (minDist, share) { return Look.failLamp(player.x, player.z, minDist, share, seen); }, alarm: falseAlarm }); // D6: lamps fail out of sight, far-off sounds
-    var rl = Weapons.state().reloading > 0; if (rl && !wasReloading) onNoise('reload', CONFIG.noise.reload); wasReloading = rl; // R356: reloading is heard at 4 m
+    var rl = Weapons.state().reloading > 0; if (rl && !wasReloading) onNoise('reload', CONFIG.noise.reload * (statFx().quietMul || 1)); // 2026-11-29: Dexterity, quieter (R1979)
+    wasReloading = rl; // R356: reloading is heard at 4 m
     clearedMark(sp); // 2026-11-28 (Laurent): rooms you walked into are cleared, no Pirate batch spawns there (CONFIG.director.cleared)
     if (run.hub && window.QuestRaid && QuestRaid.reach) QuestRaid.reach(sp); // 2026-11-28: quest subtasks "get to the room" (Reach goals)
     // Pirates (2026-11-13): sense, move, loot, fight; spawn at 7:00 then every 7 to 10 minutes (CONFIG.pirates)
@@ -3534,7 +3536,7 @@
     // (2026-11-19: the walk-over ammo pickups are gone: the map's ammo spots are loose floor items, picked up with F)
 
     // Containers: the open one reveals an item about every second [FIXED]
-    if (Loot.update(dt, openBox)) { Sfx.reveal(); onNoise('search', CONFIG.noise.search); InvUI.render(); if (Loot.searched(openBox)) run.searched++; }
+    if (Loot.update(dt, openBox)) { Sfx.reveal(); onNoise('search', CONFIG.noise.search * (statFx().quietMul || 1)); /* 2026-11-29: Dexterity, quieter (R1979) */ InvUI.render(); if (Loot.searched(openBox)) run.searched++; }
     if (openBox && !Loot.searched(openBox)) { // sound pass 2: rummaging repeats until the last item shows
       var RM = CONFIG.audio.foley.rummage;
       run.rummageT = (run.rummageT || 0) - dt;
@@ -3698,7 +3700,7 @@
         run.hold = 0; run.cut = 0;
         if (a.interactHeld) {
           var PR = CONFIG.doors.pry, el0 = d.state.pry || 0, at = { x: d.def.x, z: d.def.z, spaces: [d.def.a, d.def.b] };
-          var pk = DoorRules.pryStep(d.state, dt, CONFIG.doors, Doors.sideOf(d, sp ? sp.id : null)), el = pk * PR.time;
+          var pk = DoorRules.pryStep(d.state, dt * (statFx().pryMul || 1), CONFIG.doors, Doors.sideOf(d, sp ? sp.id : null)), el = pk * PR.time;
           var hv = pryHeave(el), c0 = el0 / PR.grindEvery, c1 = el / PR.grindEvery;
           Weapons.prying(hv, pk);
           if (Math.floor(c1) !== Math.floor(c0) || el0 === 0) Sfx.from(at).doorGrind(1, PR.grindEvery * 0.7); // each heave: the panels grind on their track
@@ -3857,9 +3859,22 @@
     return got;
   }
   // The ticks: 1 HP a stack every 3 s, straight off health (armour skipped [CLAUDE]); no hurt slow unless CONFIG.bleed.hurtSlow
+  // 2026-11-29 (Health, R1975): Bleed stacks wear off sooner (decayEvery / bleedFadeMul), cached per stat set
+  var bleedEased = { fx: null, base: null, cfg: null };
+  function bleedCfg() {
+    var fx = statFx(), B = CONFIG.bleed;
+    if (!(fx.bleedFadeMul > 0) || fx.bleedFadeMul === 1) return B;
+    if (bleedEased.fx !== fx || bleedEased.base !== B) { var o = {}; for (var q in B) o[q] = B[q]; o.decayEvery = B.decayEvery / fx.bleedFadeMul; bleedEased = { fx: fx, base: B, cfg: o }; }
+    return bleedEased.cfg;
+  }
+  // 2026-11-29 (Health, R1975): meds and food heal more (a copy of the med with heal x healMul; a full heal stays full)
+  function statHeal(m) {
+    var k = statFx().healMul; if (!m || m.full || !(m.heal > 0) || !(k > 0) || k === 1) return m;
+    var o = {}; for (var q in m) o[q] = m[q]; o.heal = m.heal * k; return o;
+  }
   function bleedStep(dt) {
     var b = player.bleed; if (!b || state !== 'playing') return;
-    var loss = BleedRules.step(b, CONFIG.bleed, dt);
+    var loss = BleedRules.step(b, bleedCfg(), dt);
     if (!(loss > 0) || god || player.hp <= 0) return;
     var hh = player.hurtHit; blame('bleed');
     if (HealthRules.damage(player, loss, false, true) > 0) { run.damageTaken += loss; run.bledHp = (run.bledHp || 0) + loss; hurtFlash = Math.min(1, hurtFlash + CONFIG.bleed.flash); }
@@ -3999,13 +4014,16 @@
     // where the bite comes from, in the player's view (forward = -z at yaw 0): side > 0 = from the right, front > 0 = from ahead
     var fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     var side = -(dx * rx + dz * rz) / d, front = -(dx * fx + dz * fz) / d;
-    biteKicks.push({ t: 0, side: side, front: front, ax: dx / d, az: dz / d, sign: Math.random() < 0.5 ? -1 : 1 });
+    // 2026-11-29: Health shakes less (R1975), and Precision on top while aiming down sights (R1980)
+    var fx = statFx(), vw = Weapons.view && Weapons.view(), aimK = vw && vw.userData ? Math.max(0, Math.min(1, vw.userData.aimFrac || 0)) : 0;
+    var km = (fx.shakeMul == null ? 1 : fx.shakeMul) * (1 - aimK * (1 - (fx.aimFlinchMul == null ? 1 : fx.aimFlinchMul)));
+    biteKicks.push({ t: 0, side: side, front: front, ax: dx / d, az: dz / d, sign: Math.random() < 0.5 ? -1 : 1, mul: km });
     if (biteKicks.length > B.maxKicks) biteKicks.shift();
   }
   function biteOffset() {
     var B = CONFIG.player.biteHit, o = { pitch: 0, yaw: 0, roll: 0, x: 0, z: 0 };
     biteKicks.forEach(function (k) {
-      var env = Math.exp(-k.t * B.decay) * Math.cos(k.t * B.freq * 2 * Math.PI);
+      var env = Math.exp(-k.t * B.decay) * Math.cos(k.t * B.freq * 2 * Math.PI) * (k.mul == null ? 1 : k.mul);
       o.pitch += env * B.pitch * (k.front >= 0 ? 1 : -1);        // a bite from ahead snaps the head up, from behind down
       o.yaw += env * B.yaw * k.side;                             // the head turns away from a bite at the side
       o.roll += env * B.roll * (Math.abs(k.side) > 0.2 ? -Math.sign(k.side) : k.sign);

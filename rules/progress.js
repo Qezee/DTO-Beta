@@ -8,22 +8,69 @@ var ProgressRules = (function () {
   function bonus(per, n, stack) { n = n || 0; return stack === 'multiply' ? Math.pow(per, n) : 1 + (per - 1) * n; }
 
   // What the six stats do in the raid (R987). spreadMul < 1 tightens the spread (Precision divides it).
+  // 2026-11-29 stat review (R1975 to R1980): the side effects of H.statsSide. more(): +share a point (1 + share x n, or share+1 ^ n
+  // when stacking multiplies); less(): -share a point, never under H.sideMin.
+  function more(share, n, stack) { return bonus(1 + (share || 0), n, stack); }
+  function less(H, share, n, stack) {
+    n = n || 0; share = share || 0;
+    var v = stack === 'multiply' ? Math.pow(1 - share, n) : 1 - share * n;
+    return Math.max(H.sideMin == null ? 0.1 : H.sideMin, v);
+  }
   function effects(H, stats) {
-    var s = stats || {}, P = H.statsPer, st = H.statStack;
+    var s = stats || {}, P = H.statsPer, st = H.statStack, S = H.statsSide || {};
+    var sh = S.hp || {}, ss = S.speed || {}, se = S.endurance || {}, sg = S.strength || {}, sd = S.dexterity || {}, sp = S.precision || {};
     return {
       hpMax: H.statsBase.hpMax + P.hp * (s.hp || 0),
       staminaMax: H.statsBase.stamina + P.endurance * (s.endurance || 0),
       speedMul: bonus(P.speed, s.speed, st),          // walk, sprint and crouch speed
       meleeMul: bonus(P.strength, s.strength, st),    // melee damage
-      throwMul: bonus(P.strength, s.strength, st),    // maximum throw distance
+      throwMul: S.strength ? more(sg.throwDist, s.strength, st) : bonus(P.strength, s.strength, st), // maximum throw distance
       reloadMul: bonus(P.dexterity, s.dexterity, st), // reload speed (animation and sound follow)
-      lootMul: bonus(P.dexterity, s.dexterity, st),   // looting speed
+      lootMul: S.dexterity ? more(sd.loot, s.dexterity, st) : bonus(P.dexterity, s.dexterity, st), // looting speed
       spreadMul: 1 / bonus(P.precision, s.precision, st),
-      recoilMul: precisionRecoil(H.precisionRecoil, s.precision) // 2026-11-29: every gun's recoil x this
+      recoilMul: precisionRecoil(H.precisionRecoil, s.precision), // 2026-11-29: every gun's recoil x this
+      // Health
+      bleedFadeMul: more(sh.bleedFade, s.hp, st),     // Bleed stacks wear off this many times as fast
+      healMul: more(sh.heal, s.hp, st),               // meds and food heal x this
+      shakeMul: less(H, sh.biteShake, s.hp, st),      // the view's jolt when hit x this
+      // Speed
+      swimMul: more(ss.swim, s.speed, st),            // swim speed x this
+      wadeSlowMul: less(H, ss.wade, s.speed, st),     // Shallow water's slowdown x this
+      accelMul: more(ss.accel, s.speed, st),          // acceleration x this
+      // Endurance
+      regenDelayMul: less(H, se.regenDelay, s.endurance, st), // the wait before stamina refills x this
+      regenRateMul: more(se.regenRate, s.endurance, st),      // stamina refill rate x this
+      emptyPenaltyMul: less(H, se.emptyEase, s.endurance, st), // the empty-bar penalties x this (1 = as configured, 0 = none)
+      // Strength
+      pryMul: more(sg.pry, s.strength, st),           // prying speed x this
+      shoveMul: more(sg.shove, s.strength, st),       // melee shove distance x this
+      heavyRecoverMul: 1 / more(sg.heavyRecover, s.strength, st), // the heavy weapons' recover phase time x this
+      heavy: sg.heavy || [],
+      // Dexterity
+      swapMul: more(sd.swap, s.dexterity, st),        // weapon swap and draw speed x this
+      useMul: more(sd.use, s.dexterity, st),          // meds, Batteries and food use speed x this
+      quietMul: less(H, sd.quiet, s.dexterity, st),   // reload and looting noise radius x this
+      // Precision
+      aimSwayMul: less(H, sp.aimSway, s.precision, st), // sway while aiming down sights x this
+      aimFlinchMul: less(H, sp.aimFlinch, s.precision, st) // the jolt when hit while aiming x this (on top of shakeMul)
     };
   }
 
-  // 2026-11-29 (Laurent): Precision takes R.perPoint off the recoil a point, never under R.min (reached at 10 points)
+  // The empty-stamina penalties eased by Endurance: each penalty's gap to "no penalty" x k (k = emptyPenaltyMul)
+  function easedStamina(cfg, fx) {
+    if (!fx) return cfg;
+    var k = fx.emptyPenaltyMul == null ? 1 : fx.emptyPenaltyMul, o = {};
+    for (var key in cfg) o[key] = cfg[key];
+    o.regenDelay = cfg.regenDelay * (fx.regenDelayMul == null ? 1 : fx.regenDelayMul);
+    o.regenPerSec = cfg.regenPerSec * (fx.regenRateMul == null ? 1 : fx.regenRateMul);
+    o.emptyMeleeDamage = 1 - (1 - cfg.emptyMeleeDamage) * k;
+    o.emptyMeleeTime = 1 + (cfg.emptyMeleeTime - 1) * k;
+    o.emptySprintFactor = 1 - (1 - cfg.emptySprintFactor) * k;
+    o.emptyJumpSpeed = 1 - (1 - cfg.emptyJumpSpeed) * k;
+    return o;
+  }
+
+  // 2026-11-29 (Laurent): Precision takes R.perPoint off the recoil a point, never under R.min (R1981: 5% a point)
   function precisionRecoil(R, n) { if (!R) return 1; return Math.max(R.min, 1 - R.perPoint * (n || 0)); }
 
   function toNext(H, level) { return H.xp.levelCost * level; }
@@ -131,6 +178,6 @@ var ProgressRules = (function () {
     return { loadout: lo, lost: lost, rescued: rescued, resetCharacter: false };
   }
 
-  return { STATS: STATS, bonus: bonus, effects: effects, toNext: toNext, flatten: flatten, raidXp: raidXp, addXp: addXp,
+  return { STATS: STATS, bonus: bonus, effects: effects, easedStamina: easedStamina, toNext: toNext, flatten: flatten, raidXp: raidXp, addXp: addXp,
     spend: spend, freshCharacter: freshCharacter, death: death };
 })();

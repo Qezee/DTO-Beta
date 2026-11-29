@@ -211,7 +211,13 @@ var Hub = (function () {
     function val(k, ef) {
       return k === 'hp' ? ef.hpMax + ' HP' : k === 'endurance' ? ef.staminaMax + ' stamina' : k === 'precision' ? Math.round(100 * (1 - ef.recoilMul)) + '% less recoil' : x2({ speed: ef.speedMul, strength: ef.meleeMul, dexterity: ef.reloadMul, precision: ef.spreadMul }[k]);
     }
-    var WHAT = { hp: 'health', endurance: 'stamina bar', speed: 'walk, sprint and crouch speed', strength: 'melee damage and throw distance', dexterity: 'reload and looting speed', precision: 'gun recoil (down to a tenth at 10 points) and bullet spread' };
+    // 2026-11-29 stat review (R1975 to R1981): each line names the main effect, then the side effects (numbers in CONFIG.hub.statsSide)
+    var WHAT = { hp: 'health; Bleeds wear off sooner, meds and food heal more, hits shake you less',
+      endurance: 'stamina bar; refills sooner and faster, an empty bar hurts less',
+      speed: 'walk, sprint and crouch speed; swim faster, less slowed in water, full speed sooner',
+      strength: 'melee damage and throw distance; pry doors faster, shove further, Axe and Hammer recover faster',
+      dexterity: 'reload and looting speed; swap weapons and use meds and food faster, quieter reloads and looting',
+      precision: 'gun recoil and bullet spread; less sway and a smaller jolt when hit while aiming' };
     // Laurent's wireframe (2026-11-20): left, the name and level box over the character figure; middle, STATS (two small boxes,
     // the points and +, then the stat); right, the record. NAME is typed when the save is made (R1012); the figure is a placeholder.
     var rows = ProgressRules.STATS.map(function (k) {
