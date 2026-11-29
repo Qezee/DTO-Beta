@@ -197,7 +197,22 @@ var Weapons = (function () {
       var gk = 1 + CONFIG.weaponModels.motion.plasmaFlash * ud.slideT;
       ud.glows.forEach(function (o) { o.material.emissiveIntensity = o.material.userData.base * gk; });
     }
-    if (P.pilot) P.pilot.scale.setScalar(1 + (Math.random() - 0.5) * 2 * M.pilotFlicker + (flameT > 0 ? 0.25 : 0));
+    if (P.pilot) { // the pilot light's flicker; the Furnace (2026-11-28, CONFIG.anim.furnace) also: heat, sputters, lights up on the draw, goes out for a reload
+      var FA = cfg.napalm && CONFIG.anim.furnace, pf = 1 + (Math.random() - 0.5) * 2 * M.pilotFlicker + (flameT > 0 ? (FA ? FA.firing : 0.25) : 0);
+      if (FA) {
+        pf += heat * FA.heatPilot;
+        if (ud.sputT > 0) { ud.sputT -= dt; pf += FA.sputterSize * Math.max(0, ud.sputT) / 0.12; } else if (Math.random() < FA.sputter * dt) ud.sputT = 0.12;
+        ud.drawT = (ud.drawT == null ? 9 : ud.drawT) + dt; // ViewAnim.reset sets it to 0 on every draw
+        if (ud.drawT < FA.drawLight) { var dl = ud.drawT / FA.drawLight; pf *= dl < 0.35 ? 0.02 : dl < 0.48 ? 0.7 : dl < 0.6 ? 0.05 : dl; } // stutters alight
+        var RT = CONFIG.anim.viewmodel.reload.guns.furnace, RTt = RT && RT.times;
+        if (r > 0 && RTt) {
+          if (r >= RTt.out && !ud.vented && P.tank) { ud.vented = true; if (window.NapalmFX) NapalmFX.puff(P.tank.getWorldPosition(new THREE.Vector3()), FA.ventPuff, FA.ventSize); }
+          if (r >= RTt.out && r < RTt.seat) pf = 0.02;                                                    // no fuel: out
+          else if (r >= RTt.seat) pf += FA.relightPop * Math.max(0, 1 - (r - RTt.seat) * CombatRules.reloadDuration(cfg) / 0.3); // relights with a pop
+        } else ud.vented = false;
+      }
+      P.pilot.scale.setScalar(Math.max(0.001, pf));
+    }
     var span = ud.hip.distanceTo(ud.aim), a = span > 0 ? 1 - Math.min(1, view.position.distanceTo(ud.aim) / span) : 0;
     ud.aimFrac = a;
     if (window.AttachModels) AttachModels.showDot(ud.gun, a * (1 - cantE())); // canted (2026-11-28): the dot is off the eye // 2026-11-17: the Red Dot's dot shows once you aim through it
@@ -251,6 +266,7 @@ var Weapons = (function () {
     if (window.ClimbHands && window.Hands) climbRigs = ClimbHands.build(camera); // 2026-11-28: both hands on the ledge during a pull-up
     if (window.Watch) Watch.build(camera); // 2026-11-18: the raised wrist watch (diegetic UI)
     flashLight = new THREE.PointLight(0xffc070, 0, 9); camera.add(flashLight); flashLight.position.set(0, 0, -0.6);
+    if (window.NapalmFX) NapalmFX.init(scene); // 2026-11-28: the Furnace's napalm spray (world space)
     makeFlareLights(); // 2026-11-26: the stuck flares' fixed light pool
 
     // Flame cone for the Torch and Furnace (in front of the camera, walls clip it)
@@ -309,6 +325,7 @@ var Weapons = (function () {
     var base = CombatRules.weaponDef(CONFIG.weapons, id), s = { id: id, base: base, cfg: base, mods: null, view: views[id], state: null, attach: undefined, tipOn: CONFIG.attachments.gunLight.startOn !== false, bat: FlashRules.create(), sbat: FlashRules.create() }; // sbat: the Apex Sight's battery (2026-11-28)
     if (base.multiAmmo) { s.hydra = HydraRules.create(); s.base = base = HydraRules.cfgFor(CONFIG.weapons, null); attach = undefined; } // 2026-11-21 the Hydra (no attachments, R1124)
     s.attach = attachCopy(attach); s.mods = AttachRules.mods(CONFIG.attachments, s.attach); s.cfg = AttachRules.effective(CONFIG.attachments, base, s.attach);
+    builtInLaser(s); // 2026-11-28: the Beluga's laser
     if (lightsOff && s.mods && s.mods.light) s.tipOn = false; // 2026-11-27 (Fear Factor): a gun's flashlight starts off this raid
     return s;
   }
@@ -420,6 +437,7 @@ var Weapons = (function () {
   function refit(s) {
     var A = CONFIG.attachments;
     s.attach = attachCopy(s.attach); s.mods = AttachRules.mods(A, s.attach); s.cfg = AttachRules.effective(A, s.base, s.attach);
+    builtInLaser(s);
     var st = s.state; if (!st) return;
     st.reloading = 0;
     if (s.cfg.magSize && st.mag > s.cfg.magSize) {
@@ -441,6 +459,9 @@ var Weapons = (function () {
   // 2026-11-21 (Laurent): the Laser Tip: a red dot where the gun points. R1079 (Laurent): a real laser sight, out of the lens on the gun (the Laser Tip,
   // or the laser on an XLS-6 Red Laser); then (Laurent, same day) zeroed on the centre of fire, see below. (CONFIG.attachments.laser.mode)
   var laserSpr = null, lzO = new THREE.Vector3(), lzD = new THREE.Vector3(), lzQ = new THREE.Quaternion();
+  // 2026-11-28 (Laurent, the Beluga: "Built-in laser sight"): a gun whose config has laserBuiltIn always has a laser, with no Tactical
+  // item; it leaves from the lens in the gun model (userData.laserLens) and needs no battery [CLAUDE]. Y turns it on and off as a Laser Tip's.
+  function builtInLaser(s) { if (s && s.base && s.base.laserBuiltIn) { s.mods = s.mods || {}; s.mods.laser = true; } }
   function laserStep(s, ctx, w) {
     var L = CONFIG.attachments.laser, on = !!(s.mods && s.mods.laser && s.tipOn !== false && !(s.attach && s.attach.lightCharge !== undefined && s.attach.lightCharge <= 0) && // 2026-11-22: out with its battery
  !holstered && s.view.visible && s.cfg.family !== 'melee' && ctx && ctx.origin && switchT <= 0 &&
@@ -462,7 +483,7 @@ var Weapons = (function () {
     if (h.dist >= L.range) { laserSpr.visible = false; return; }
     var d = Math.max(0, h.dist - 0.03), dist = h.dist;
     lzO.set(O.x + D.x * d, O.y + D.y * d, O.z + D.z * d); // the centre of fire
-    var lens = L.mode === 'zeroed' && window.AttachModels ? AttachModels.laserLens(s.view.userData.gun) : null;
+    var lens = L.mode === 'zeroed' && window.AttachModels ? AttachModels.laserLens(s.view.userData.gun) || (s.base.laserBuiltIn && s.view.userData.gun && s.view.userData.gun.userData.laserLens) || null : null;
     if (lens) {
       s.view.updateMatrixWorld(true); lens.getWorldPosition(lzD);
       var vx = lzO.x - lzD.x, vy = lzO.y - lzD.y, vz = lzO.z - lzD.z, vl = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
@@ -879,6 +900,28 @@ var Weapons = (function () {
   }
   // Where the muzzle is in the world this frame: the gun model's muzzle in the camera's space (the viewmodel hangs off the
   // camera), placed with the current view direction (the camera's own matrix is a frame old)
+  // ---- 2026-11-28 (Laurent): the Furnace's napalm spray (src/anim/napalm-fx.js, CONFIG.napalm). Runs every frame so blobs in
+  // flight finish when you stop or switch. heat (0..1) builds while it fires and cools after (the nozzle smokes, the pilot
+  // glows hotter: animateModel). The eye light rides the middle of the stream while it burns.
+  var heat = 0, napLight = null, napM = new THREE.Vector3(), napA = new THREE.Vector3(), napW = new THREE.Vector3();
+  function napalmStep(s, cfg, mode, dt, ctx) {
+    var FA = CONFIG.anim.furnace, on = !!cfg.napalm && flameT > 0 && mode === 'cone', ud = s.view.userData, mz = null, aim = null, wm = Infinity;
+    heat = on ? Math.min(1, heat + dt / FA.heatUp) : Math.max(0, heat - dt / FA.heatDown);
+    if (cfg.napalm && ud.model && ud.parts && ud.parts.muzzle) { s.view.updateMatrixWorld(true); mz = ud.parts.muzzle.getWorldPosition(napM); }
+    if (on && mz && ctx.origin && ctx.dir) { // aim the stream from the nozzle at what the crosshair is on (a wall, the floor, or the cone's reach)
+      var d = ctx.dir, o = ctx.origin, fh = flameHit(ctx, d, cfg.range), reach = Math.min(cfg.range, fh.wallD, floorDist(ctx, d));
+      aim = napA.set(o.x + d.x * reach, o.y + d.y * reach, o.z + d.z * reach);
+      if (fh.wallD < cfg.range && fh.wallD <= reach + 0.01) wm = mz.distanceTo(aim);
+    }
+    napLight = NapalmFX.update(dt, { firing: on, muzzle: mz, aim: aim, wallD: wm, floorY: ctx.feetY != null ? ctx.feetY : null, heat: heat });
+    var N = CONFIG.napalm;
+    if (napLight && N.lightAlong > 0) {
+      napW.copy(napLight.pos); camera.worldToLocal(napW);
+      flashLight.position.set(0, 0, -0.6).lerp(napW, N.lightAlong);
+      flashLight.distance = Math.max(flashLight.distance, N.lightDistance); flashLight.color.setHex(N.lightColour);
+      flashLight.intensity = Math.max(flashLight.intensity, N.lightIntensity * napLight.intensity);
+    } else flashLight.position.set(0, 0, -0.6);
+  }
   function muzzleFrom(s, ctx) {
     var o = ctx.origin, d = ctx.dir, ud = s.view.userData, lx = 0.12, ly = -0.12, lz = -0.5;
     if (ud.model && ud.parts && ud.parts.muzzle) {
@@ -1916,6 +1959,7 @@ var Weapons = (function () {
       flame.material.color.setHex(cfg.flame !== undefined ? cfg.flame : mode === 'cone' ? 0xff7a20 : 0x9fc0ff); // flame: the Plasma Welder's blue (2026-11-21)
       flame.material.opacity = 0.18 + Math.random() * 0.14;
       flashLight.intensity = 1.2;
+      if (cfg.napalm && window.NapalmFX) flame.visible = false; // 2026-11-28: drawn as a napalm spray instead (napalmStep)
     } else flame.visible = false;
     var rings = view.userData.rings;
     for (var i = 0; i < rings.length; i++) {
@@ -1961,6 +2005,7 @@ var Weapons = (function () {
     vu.streaming = (flameT > 0 && (mode === 'stream' || mode === 'cone')) || cutT > 0; // Torch / Furnace firing this frame, or the Torch cutting a lock (2026-11-16)
     vu.chargeFrac = charge >= 0 && cfg.chargeTime ? Math.min(1, charge / cfg.chargeTime) : 0; // Coil charging
     a.sprintK = sprintK; a.walkK = walkK; a.runPhase = ctx.runPhase || 0; a.move = ctx.move; a.bashU = swing > 0 ? 1 - swing : -1; // sprint pose and gun-butt strike
+    vu.heat = cfg.napalm ? heat : 0; // the Furnace's heat (napalmStep): more push while it burns
     var va = vu.va, off = va ? ViewAnim.update(view, w, cfg, dt, a) : null; // sway, recoil, firing shake, reloads, sprint, gun-butt
     if (vu.fx) { // Round 48: the flash drives the eye light (colour per weapon)
       var FL = MuzzleFX.update(view, dt, vu.streaming);
@@ -1968,6 +2013,7 @@ var Weapons = (function () {
       if (FL) { flashLight.color.setHex(FL.colour); flashLight.intensity = FL.intensity * (ML.mult[cfg.family] || 1) + (ignitePop > 0 ? ML.ignite * ignitePop / 0.15 : 0); } // R371: a stronger flash of light
       else flashLight.intensity = 0;
     }
+    if (window.NapalmFX) napalmStep(s, cfg, mode, dt, ctx);
     var newReload = va && va.R, newRecoil = va && CONFIG.anim.viewmodel.recoil[va.id];
     var rl = w.reloading > 0 && !newReload ? Math.sin(Math.PI * (1 - w.reloading / CombatRules.reloadDuration(cfg))) : 0;
     view.rotation.set(rl * 0.9 + (flashT > 0 && !newRecoil ? 0.12 : 0), 0, rl * 0.3);

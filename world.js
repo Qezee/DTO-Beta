@@ -206,7 +206,7 @@ var World = (function () {
     var dw = CONFIG.doors.width, dh = CONFIG.doors.height;
     var group = new THREE.Group();
     var solids = [];
-    var lintels = []; // wall above each door: blocks shots, not movement
+    var lintels = [], overDoor = false; // wall above each door: blocks shots (and since 2026-11-28 the player's movement: overDoor ones, walkLintels)
     var spaces = LevelGraph.byId(level);
     merge = LOOK ? {} : null;
     // Glass windows on room edges (BluuPrints walls, 2026-11-16), found per edge line
@@ -394,7 +394,7 @@ var World = (function () {
           wall(e, cursor, c - hw, 0, sp.h, true);
           cursor = c + hw;
           if (dr.seam && !dr.opening) return; // an open stretch inside a shaped room: no wall, lintel or sign
-          wall(e, c - hw, c + hw, dr.h || dh, sp.h, false); // lintel above the door
+          overDoor = true; wall(e, c - hw, c + hw, dr.h || dh, sp.h, false); overDoor = false; // lintel above the door
           if (dr.wall) return; // a door punched through a BluuPrints wall: no sign (both sides are the same room)
           if (!CONFIG.doors.signs) return; // 2026-11-18 (Laurent): no labels over the doors
           // Sign above the door, showing where it leads
@@ -451,7 +451,7 @@ var World = (function () {
             addBox(group, 0.06, 0.08, len, lowerOff, panelY + lh + 0.04, mid, sm.trim);
           }
           if (solid) solids.push({ minX: off - t / 2, maxX: off + t / 2, minZ: a, maxZ: b, top: y1, mat: 'wall', edge: true }); // edge: a room's own wall (F4: never a free-standing obstacle, however short)
-          else lintels.push({ minX: off - t / 2, maxX: off + t / 2, minY: y0, maxY: y1, minZ: a, maxZ: b, mat: 'wall' });
+          else lintels.push({ minX: off - t / 2, maxX: off + t / 2, minY: y0, maxY: y1, minZ: a, maxZ: b, mat: 'wall', overDoor: overDoor || undefined });
         } else {
           addBox(group, len, hgt, t, mid, ym, off, sm.wall);
           if (e.bulk && y0 >= 0) bulkFace(e, a, b, y0, y1);
@@ -461,7 +461,7 @@ var World = (function () {
             addBox(group, len, 0.08, 0.06, mid, panelY + lh2 + 0.04, lowerOff, sm.trim);
           }
           if (solid) solids.push({ minX: a, maxX: b, minZ: off - t / 2, maxZ: off + t / 2, top: y1, mat: 'wall', edge: true });
-          else lintels.push({ minX: a, maxX: b, minY: y0, maxY: y1, minZ: off - t / 2, maxZ: off + t / 2, mat: 'wall' });
+          else lintels.push({ minX: a, maxX: b, minY: y0, maxY: y1, minZ: off - t / 2, maxZ: off + t / 2, mat: 'wall', overDoor: overDoor || undefined });
         }
       }
 
@@ -659,7 +659,7 @@ var World = (function () {
         });
       }
       if (b.block) solids.push({ minX: bx.minX, maxX: bx.maxX, minZ: bx.minZ, maxZ: bx.maxZ, top: b.y1, mat: 'wall' });
-      else lintels.push({ minX: bx.minX, maxX: bx.maxX, minY: b.y0, maxY: b.y1, minZ: bx.minZ, maxZ: bx.maxZ, mat: 'wall' });
+      else lintels.push({ minX: bx.minX, maxX: bx.maxX, minY: b.y0, maxY: b.y1, minZ: bx.minZ, maxZ: bx.maxZ, mat: 'wall', overDoor: true }); // map-loader: a free-standing wall's only non-blocking box is the lintel over a doorway in it
     });
     // 2026-11-23 (Laurent R1386, HUB nook): a round porthole in a wall's square hole (map-loader portholes): a plate the wall's
     // thickness with a round hole, a bolted ring on the room side, a thicker ring outside, and clear glass. The wall over and under
@@ -910,7 +910,13 @@ var World = (function () {
     // 2026-11-23 (Laurent: gun stuck in low ready on the Crew Quarters stairs): from the floor under it, so a solid in a sunk room starts
     // at the sunk floor; from 0 its box was upside down (0 to -3 m) and filled the stairwell and the room above its props for shots and the gun
     var shotBoxes = solids.filter(function (b) { return !b.rail && !b.hole; }).map(function (b) { return { minX: b.minX, maxX: b.maxX, minY: Math.min(LevelGraph.floorAt(level, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2), b.top), maxY: b.top, minZ: b.minZ, maxZ: b.maxZ, mat: b.mat, soft: b.soft, fuelCan: b.fuelCan }; }).concat(lintels); // 2026-11-20: !hole: a sunk room's floor marker has no top; as a shot box it stopped some sloped shots and sight lines at 0 m
-    return { group: group, solids: solids, shotBoxes: shotBoxes, lamps: lamps, batch: batch };
+    // 2026-11-28 (Laurent: no going through the wall over a doorway): the lintels as boxes the player walks against, hanging from
+    // its underside (the doorway's top) to the wall's top. It stops you only once your feet are CONFIG.player.lintelReach m under its
+    // underside or higher (feetFrom, PropRules.blocks): climbed up beside the door, never on an ordinary jump through it.
+    // The player's movement only (game.js walkNear): Pirates, Astropods and the map tools keep the solids list without them
+    var reach = (CONFIG.player && CONFIG.player.lintelReach) || 1.0;
+    var walkLintels = lintels.filter(function (b) { return b.overDoor; }).map(function (b) { return { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, feetFrom: b.minY - reach, top: b.maxY, mat: 'wall', lintel: true, noGrab: true }; });
+    return { group: group, solids: solids, shotBoxes: shotBoxes, lamps: lamps, batch: batch, lintels: walkLintels };
   }
   function batchOn() {
     var B = LK && LK.batch;

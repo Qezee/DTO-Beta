@@ -21,6 +21,7 @@ var PropRules = (function () {
   function blocks(s, feetY, step, ai) {
     if (s.active === false) return false;
     if (typeof s.bottom === 'number' && feetY + BODY <= s.bottom) return false;
+    if (typeof s.feetFrom === 'number' && feetY < s.feetFrom) return false; // 2026-11-28: the wall over a doorway (world.js walkLintels): only feet this high or higher
     if (typeof s.top !== 'number') return true;
     var up = s.stepUp > step ? s.stepUp : step;
     if (ai && s.aiStepUp > up) up = s.aiStepUp;

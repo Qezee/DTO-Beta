@@ -257,7 +257,7 @@ var Centipedes = (function () {
   function startClimb(c) {
     var h = headFrame(c), sp = spaceAt(h.p.x, h.p.z) || spaceById(c.space);
     var K = c.K, r = 0.5 * K, f = h.f.clone(); f.y = 0; if (f.lengthSq() < 1e-4) f.set(1, 0, 0); f.normalize();
-    var b = CentipedeAnim.path(new V3(h.p.x, 0, h.p.z), f, new V3(0, 1, 0));
+    var b = CentipedeAnim.path(new V3(h.p.x, h.p.y, h.p.z), f, new V3(0, 1, 0)); // from the floor it lies on (2026-11-28: raised floors)
     if (!sp) { c.script = b.fwd(1).build(); c.scriptS = 0; c.mode = 'climb'; return; }
     // 2026-11-18: any wall of the outline (a slanted piece's slanted walls too); n points out of the room
     var cand = SpaceShape.edges(sp).map(function (e) { return { d: (h.p.x - e.ax) * e.nx + (h.p.z - e.az) * e.nz, n: new V3(-e.nx, 0, -e.nz), e: e }; });
@@ -288,7 +288,11 @@ var Centipedes = (function () {
     var s0 = sHead(c) - c.L - 0.5;
     c.fallSrc = c.trail.filter(function (fr) { return fr.s >= s0; }).map(function (fr) { return frame(fr.p, fr.f, fr.u, fr.s); });
     var h = surfY(headFrame(c).p.x, headFrame(c).p.z, headFrame(c).p.y);
-    c.fallTop = h; c.fallH = Math.max(0.2, h - 2 * c.yc); c.fallTime = Math.sqrt(2 * c.fallH / C().anim.fall); c.fallT = 0;
+    // 2026-11-28 (Laurent: the Centipede went invisible when it dropped on him): it falls to the floor under where it lands, a raised
+    // floor or stair step too (The RIG's Office is on a 3.2 m raised floor; it used to land at 0, under that floor, out of sight)
+    var at = target || headFrame(c).p;
+    c.fallFloor = LevelGraph.standBelow(LEVEL, at.x, at.z, h - 0.5);
+    c.fallTop = h; c.fallH = Math.max(0.2, h - c.fallFloor - 2 * c.yc); c.fallTime = Math.sqrt(2 * c.fallH / C().anim.fall); c.fallT = 0;
     c.fallShift = new V3();
     if (target && c.coilCentre) c.fallShift.set(target.x - c.coilCentre.x, 0, target.z - c.coilCentre.z);
     c.mode = 'fall'; c.fallDead = !!dead; c.landed = false;
@@ -302,12 +306,12 @@ var Centipedes = (function () {
   }
   // On landing the body becomes a floor path (back up): the same bones, no jump (see CentipedeAnim.place)
   function land(c) {
-    // Ceiling frames land at y = 2 yc with the back down; flipped (roll PI) the bones are at yc. As a floor path
-    // (p.y = 0, back up) the bones sit in the same places. Frames that were on a wall are laid flat.
+    // Ceiling frames land at y = floor + 2 yc with the back down; flipped (roll PI) the bones are at floor + yc. As a floor path
+    // (p.y = the floor, c.fallFloor; back up) the bones sit in the same places. Frames that were on a wall are laid flat.
     var fr = fallFrames(c, 1), UP = new V3(0, 1, 0), lastF = new V3(0, 0, 1);
     c.trail = fr.map(function (q) {
       var f = q.f.clone(); f.y = 0; if (f.lengthSq() < 1e-4) f.copy(lastF); f.normalize(); lastF.copy(f);
-      return frame(new V3(q.p.x, 0, q.p.z), f, UP, q.s);
+      return frame(new V3(q.p.x, c.fallFloor || 0, q.p.z), f, UP, q.s);
     });
     c.mode = 'floor'; c.floorT = 0; c.landed = true; c.rear = 0;
     var n = c.trail.length; c.turnSgn = -1;
@@ -354,11 +358,11 @@ var Centipedes = (function () {
       var best = null, bd = 1e9;
       Astropods.all().forEach(function (p) {
         if (!(p.hp > 0) || p.mode === 'burrow' || p.mode === 'dead' || !CentipedeRules.isPrey(C0, 'astropod', p.size) || !Astropods.nearFloor(p)) return;
-        var dx = p.x - hp.x, dy = 0.4 - hp.y, dz = p.z - hp.z, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        var py = (p.y || 0) + 0.4, dx = p.x - hp.x, dy = py - hp.y, dz = p.z - hp.z, dd = Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (dd > C0.sight.range || dd > bd) return;
         var hl = Math.hypot(hf.x, hf.z), pl2 = Math.hypot(dx, dz);
         if (!CentipedeRules.sees(C0, dd, hl > 1e-3 && pl2 > 0.5 ? (hf.x * dx + hf.z * dz) / (hl * pl2) : 1, true)) return;
-        if (!ctx.los(hp.x, hp.y, hp.z, p.x, 0.4, p.z)) return;
+        if (!ctx.los(hp.x, hp.y, hp.z, p.x, py, p.z)) return;
         best = p; bd = dd;
       });
       if (best) o.seesPrey = { id: best.id, size: best.size, pod: best };

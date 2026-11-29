@@ -122,10 +122,33 @@ var ViewAnim = (function () {
     va.active = true; va.lastU = -1; // below 0 so an event at u = 0 (the Flare's 'open') still fires
   }
   function reset(view) {
+    view.userData.drawT = 0; // 2026-11-28: the gun was just drawn (the Furnace's pilot lights up, weapons.js animateModel)
     var va = view.userData.va; if (!va) return;
+    va.fOn = false; va.fRamp = 0;
     va.active = false; va.env = 0; va.cur = pose(va.restPos.clone(), va.restQ.clone(), 0);
     va.sw = { x: 0, vx: 0, y: 0, vy: 0 }; va.as = null; va.rec = { z: 0, vz: 0, y: 0, vy: 0, p: 0, vp: 0, r: 0, vr: 0, w: 0, vw: 0 };
   }
+  // 2026-11-28 (Laurent: the Furnace's animations worthy of its epic status; numbers CONFIG.anim.furnace). Called each frame
+  // from the recoil step with the recoil springs r: the frame the flame lights gives the springs a hard shove (back, muzzle
+  // up, a roll); while it burns a low rumble builds (an offset returned, not a spring, so it never drifts) and the push grows
+  // with the heat; the frame it stops the gun sinks forward and dips. Returns { push, p, w, r, y }.
+  function furnaceMotion(va, ud, r, K, dt) {
+    var F = CONFIG.anim.furnace; if (!F) return null;
+    var on = !!ud.streaming, imp = Math.sqrt(K.stiffness) * 2.1, sgn = Math.random() < 0.5 ? -1 : 1;
+    if (on && !va.fOn) { r.vz += F.surge.back * imp; r.vp += F.surge.pitch * imp; r.vr += sgn * F.surge.roll * imp; emit('ignite', va.id); }
+    if (!on && va.fOn) { r.vz -= F.release.forward * imp; r.vp += F.release.pitch * imp; emit('flameOut', va.id); }
+    va.fOn = on;
+    var R = F.rumble, want = on ? 1 : 0;
+    va.fRamp = (va.fRamp || 0) + Math.max(-dt * 3 / R.ramp, Math.min(dt / R.ramp, want - (va.fRamp || 0)));
+    va.fPh = ((va.fPh || 0) + dt * R.freq * Math.PI * 2) % (Math.PI * 200);
+    var k = va.fRamp * va.fRamp * (3 - 2 * va.fRamp), ph = va.fPh;
+    return {
+      push: on ? R.pressure * (ud.heat || 0) : 0,
+      p: k * R.pitch * Math.sin(ph * 1.0 + 0.3), w: k * R.yaw * Math.sin(ph * 0.73 + 1.1),
+      r: k * R.roll * Math.sin(ph * 0.61 + 2.0), y: k * R.lift * Math.sin(ph * 1.9)
+    };
+  }
+
   function kick(view, scale) {
     var va = view.userData.va, K = va && C().recoil[va.id]; if (!K) return;
     var w = Math.sqrt(K.stiffness) * 2.1 * (scale || 1), rnd = function (a) { return a * (0.5 + Math.random() * 0.5) * (Math.random() < 0.5 ? -1 : 1); };
@@ -453,6 +476,8 @@ var ViewAnim = (function () {
       var shake = 0, push = 0;
       if (K.hold && ud.streaming) { shake = K.hold.shake; push = K.hold.push; }
       if (K.charge && ud.chargeFrac > 0) shake = K.charge * ud.chargeFrac * ud.chargeFrac;
+      var FM = va.id === 'furnace' ? furnaceMotion(va, ud, r, K, dt) : null; // 2026-11-28: ignition surge, rumble, release
+      if (FM) push += FM.push;
       if (shake > 0) {
         var j = shake * Math.sqrt(K.stiffness) * Math.sqrt(dt * 60), rj = function () { return (Math.random() - 0.5) * 2 * j; };
         r.vz += rj() * 0.5; r.vy += rj() * 0.3; r.vp += rj() * 6; r.vr += rj() * 4; r.vw += rj() * 4;
@@ -462,6 +487,7 @@ var ViewAnim = (function () {
       var am = (1 - aimF) + aimF * CV.recoil.aimScale;
       ud.rig.position.set(0, r.y * am, r.z);
       ud.rig.rotation.x += r.p * am; ud.rig.rotation.y += r.w * am; ud.rig.rotation.z += r.r * am;
+      if (FM) { ud.rig.rotation.x += FM.p * am; ud.rig.rotation.y += FM.w * am; ud.rig.rotation.z += FM.r * am; ud.rig.position.y += FM.y * am; }
     }
 
     // ---- 2026-11-12: sprint pose, gun-butt strike, impact jolt ----

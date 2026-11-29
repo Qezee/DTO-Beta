@@ -80,13 +80,16 @@ var Doors = (function () {
     return inside / n;
   }
   function slideFits(def, w, lo, share, off) {
-    var hz = slideHalf(lo.look), s0 = w / 2 + 0.04, f;
-    if (lo.look === 'stacked') f = Math.min(spanShare(def, s0, 0.75 * w + 0.03, hz, off), spanShare(def, -0.75 * w - 0.03, -s0, hz, off));
-    else if (lo.dir) f = lo.dir > 0 ? spanShare(def, s0, 1.5 * w + 0.02, hz, off) : spanShare(def, -1.5 * w - 0.02, -s0, hz, off);
-    else f = Math.min(spanShare(def, s0, w, hz, off), spanShare(def, -w, -s0, hz, off));
+    // 2026-11-28 (Laurent: some RIG door panels still stuck out): m: the open panel's end must sit this far inside a wall; a panel
+    // that stopped flush with a wall's end (an open corner) or with the next room's far wall face showed its end edge
+    var hz = slideHalf(lo.look), s0 = w / 2 + 0.04, m = CONFIG.doors.slideEndIn != null ? CONFIG.doors.slideEndIn : 0.05, f;
+    if (lo.look === 'stacked') f = Math.min(spanShare(def, s0, 0.75 * w + 0.03 + m, hz, off), spanShare(def, -0.75 * w - 0.03 - m, -s0, hz, off));
+    else if (lo.dir) f = lo.dir > 0 ? spanShare(def, s0, 1.5 * w + 0.02 + m, hz, off) : spanShare(def, -1.5 * w - 0.02 - m, -s0, hz, off);
+    else f = Math.min(spanShare(def, s0, w + m, hz, off), spanShare(def, -w - m, -s0, hz, off));
     return share ? f : f > 0.999;
   }
   function ceilOver(def, level) { var c = 1e9; (level.spaces || []).forEach(function (sp) { if ((sp.id === def.a || sp.id === def.b) && sp.h) c = Math.min(c, sp.h); }); return c; }
+  function wallTopOver(def, level) { var c = 0; (level.spaces || []).forEach(function (sp) { if ((sp.id === def.a || sp.id === def.b) && sp.h) c = Math.max(c, (sp.base || 0) + sp.h); }); return c || 1e9; } // the top of the wall a door stands in
   function roomBeside(def, level, w) {
     var t = CONFIG.level.wallThickness, ax = def.axis === 'x', c = ax ? def.z : def.x, at = ax ? def.x : def.z, plus = 1e9, minus = 1e9;
     (level.spaces || []).forEach(function (sp) {
@@ -363,9 +366,13 @@ var Doors = (function () {
       scene.add(g);
 
       var half = w / 2, th = t + 0.05;
+      // 2026-11-28 (Laurent: you could jump through doors over the top): the wall above a doorway (its lintel) stops shots, not
+      // movement, so a shut door's box now runs up to the wall's top (the higher ceiling of its two rooms), not just the panels' top;
+      // with feet above 2.6 m (a ledge grab from a crate beside it) you used to walk over the door through the wall
+      var ctop = Math.max(base + h, wallTopOver(def, level));
       var collider = def.axis === 'x'
-        ? { minX: def.x - th, maxX: def.x + th, minZ: def.z - half, maxZ: def.z + half, top: base + h, active: true }
-        : { minX: def.x - half, maxX: def.x + half, minZ: def.z - th, maxZ: def.z + th, top: base + h, active: true };
+        ? { minX: def.x - th, maxX: def.x + th, minZ: def.z - half, maxZ: def.z + half, top: ctop, noGrab: true, active: true }
+        : { minX: def.x - half, maxX: def.x + half, minZ: def.z - th, maxZ: def.z + th, top: ctop, noGrab: true, active: true };
 
       list.push({ def: def, w: w, h: h, base: base, look: lk.look, move: built.move, windows: built.windows || null, state: withMap(DoorRules.create(def)), group: g, panels: panels, lightMat: lightMat, collider: collider, lastPanel: -1, holo: holo, faces: faces, exitScr: exitScr, marks: style, panel: panel, phase: phaseOf(def.id) });
       if (mergeOn()) foldDoor(list[list.length - 1]);

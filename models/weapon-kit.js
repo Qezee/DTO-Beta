@@ -522,6 +522,19 @@ var WeaponKit = (function () {
       g.fillText('CAUTION. DO NOT OPEN.', 1, h - 2);
     }, rand);
   };
+  // 2026-11-28 (the Beluga, Laurent's pictures show stencilled words on the housing): its name, and LASER over the button
+  DECAL.belugaName = function (hex, rand) {
+    return canvasDecal(160, 32, function (g, w, h) {
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = 'bold 30px "DIN Condensed", "Arial Narrow", Arial, sans-serif';
+      g.fillText('BELUGA', w / 2, h - 4);
+    }, rand);
+  };
+  DECAL.belugaLaser = function (hex, rand) {
+    return canvasDecal(96, 20, function (g, w, h) {
+      g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = 'bold 18px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      g.fillText('LASER', w / 2, h - 3);
+    }, rand);
+  };
   DECAL.radiation = function (hex, rand) {
     return canvasDecal(24, 24, function (g, w, h) {
       var c = w / 2; g.fillStyle = '#fff';

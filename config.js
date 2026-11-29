@@ -123,6 +123,7 @@ var CONFIG = {
     gravity: 13,             // m/s²
     radius: 0.35,            // collision size
     stepTolerance: 0.05,     // m: a box whose top is this close to your feet doesn't block you (no automatic step-up)
+    lintelReach: 1.0,        // m [CLAUDE] 2026-11-28: the wall over a doorway stops you once your feet are within this of its underside (climbed up beside the door), never on an ordinary jump (peak 0.81 m; lowest doorway 2.1 m)
     nearSolids: 4,           // m [CLAUDE] 2026-11-24 performance: each frame the player's step and push-out read only the solids within this of you (a frame's move is well under 1 m)
     weaponNear: true,        // [CLAUDE] 2026-11-24 performance part 5: the low-ready check and the Torch's floor fire read only the boxes near them (game.js weaponNear); false = the whole list, to compare
     headClearance: 0.15,     // m above the eye: top of the head, for hitting the ceiling when jumping
@@ -412,6 +413,7 @@ var CONFIG = {
     // frame and status lights and one per material for each sliding panel (batch.js StaticBatch.fold); the look is the same.
     // Holograms and the airlock screen stay apart (shown and hidden). false or address ?doormerge=0: every part on its own.
     mergeParts: true,
+    slideEndIn: 0.05,  // m (2026-11-28): an open panel's end must reach this far inside a wall, or the door takes another look (doors.js slideFits) [CLAUDE]
     frameLip: 0.01,    // m (2026-11-26): door frames reach this far past the wall's cut ends and the wall rail, so their faces never share a plane (they flickered) [CLAUDE]
     looks: {
       pool: ['split', 'hex', 'bunker', 'window'],
@@ -708,7 +710,7 @@ var CONFIG = {
       bodyDamage: 12, headMultiplier: 1,            // per tick, to every Astropod in the cone
       range: 12, coneAngle: 30,                     // m (A3: 9); degrees, full width; needs a clear line to the Astropod
       recoilPitch: 0.001, recoilYaw: 0.002, adsTime: 0.6,
-      noise: 'flamer',
+      noise: 'flamer', napalm: true,                // 2026-11-28: drawn as a napalm spray (CONFIG.napalm), not the cone
       patchRadius: 1.8, patchTime: 4.0, patchDps: 25  // lingering fire, as for the Torch
     },
     flare: {
@@ -2553,6 +2555,31 @@ var CONFIG = {
   },
 
   // ---- Lingering fire (Torch, Furnace patches) [Laurent, 2026-11-11]: fire on walls too, a fire model and animation
+  // ---- Napalm spray (2026-11-28, Laurent: "see the fire coming out of its muzzle when the trigger is pulled, like a spray of
+  // napalm"): the Furnace's flame drawn as burning blobs flying out of the nozzle (src/anim/napalm-fx.js). Weapons with
+  // napalm: true in CONFIG.weapons draw it instead of the see-through cone; the damage is still the cone. [CLAUDE: every number]
+  napalm: {
+    maxBlobs: 260, maxSmoke: 120, texSize: 16, // pools; px per sprite texture (crisp pixels)
+    rate: 110,            // blobs per second out of the nozzle (the first moment of a burst: twice as many, 1.6x as wide)
+    speed: 18,            // m/s a blob leaves at (x its kind's speed range); about 0.8 s to the cone's 12 m with drag
+    spread: 7,            // degrees off the aim line (half angle; most blobs near the middle); the damage cone is 30 full
+    nozzleJitter: 0.016,  // s: each frame's blobs are spread along this much of their first flight, so the stream has no gaps
+    emberShare: 0.25,     // share of blobs that also throw an ember
+    // per kind: speed [min, max] x speed, life s [min, max], size m [at the nozzle, at the end], gravity m/s2, drag /s
+    blob:  { speed: [0.75, 1.05], life: [0.55, 0.8], size: [0.06, 1.3], gravity: 4.5, drag: 1.1, alpha: 0.4, grow: 1.6, churn: 2.5, swell: [3.0, 0.45] }, // grow: size follows u^grow (swells late); churn: m/s2 of random roll (billowing); swell: [m, share] in flight it reaches this share of its full size over the first m, so the stream reads as a rope
+    ember: { speed: [0.6, 1.2], life: [0.6, 1.1], size: [0.035, 0.05], gravity: 7, drag: 0.6 },
+    drip:  { speed: [0.8, 1.6], life: [0.5, 0.8], size: [0.05, 0.16], gravity: 9.8, drag: 0.5, after: 0.45, rate: 22 }, // after: s the nozzle dribbles after letting go; rate: drops/s
+    splash: { cling: 0.9, grow: 1.35, sag: 0.12, smoke: 0.35 }, // a blob that meets a wall or the floor: s it keeps burning, size x, m/s it slides down a wall, chance of smoke
+    // colour over a blob's life: [u, colour, alpha], u 0 at the nozzle .. 1 gone
+    colours: [[0, 0xffe6a0, 1.0], [0.08, 0xffa83a, 1.0], [0.3, 0xf2661a, 0.95], [0.6, 0xb8300c, 0.75], [0.85, 0x581206, 0.45], [1, 0x200402, 0]],
+    smoke: { life: 1.5, rise: 0.9, drift: 0.5, drag: 1.4, alpha: 0.5, dark: 0x120e0c, grey: 0x4a4744,
+             fromBlob: 0.18, blobSize: 1.3,                                  // share of burnt-out blobs that leave dark smoke; its size x the blob's
+             afterHeat: 2.5, nozzleRate: 14, nozzleSize: 0.12, nozzleLife: 1.2, nozzleRise: 0.35 }, // after a burst: s of nozzle smoke at full heat
+    lightFull: 40,        // blobs (weighted by how fresh) for the full flame light; the light rides the middle of the stream
+    lightAlong: 1.0,      // the eye light moves to the stream's middle while it burns (1), or stays at the gun (0)
+    lightIntensity: 1.3, lightColour: 0xff7a28, lightDistance: 14 // the flame light at full
+  },
+
   // (src/models/fire.js), must not hide too much, and every enemy is afraid of it. Numbers are Claude defaults (D-log).
   fire: {
     flareFloorY: 0.04,       // m: a flare shot at the floor sticks this high (2026-11-12, Laurent: flares stick to the floor; height CLAUDE)
@@ -3456,7 +3483,7 @@ var CONFIG = {
 
     // Stats (copied from the player's, R262)
     maxHp: 50,               // HP (player 50): the fallback for a type with no hpByType entry
-    hpByType: { rat: 75, seeker: 75, bandit: 75, hunter: 100, raider: 125, mercenary: 100, exMarine: 125, rogue: 200 }, // 2026-11-28 [FIXED: Laurent; second pass, was 60/60/60/80/100/80/100/150] (Marine = exMarine; Raider leaders are Raiders)
+    hpByType: { rat: 80, seeker: 80, bandit: 80, hunter: 120, raider: 150, mercenary: 120, exMarine: 150, rogue: 250 }, // 2026-11-28 [FIXED: Laurent; third pass, was 75/75/75/100/125/100/125/200, first 60/60/60/80/100/80/100/150] (Marine = exMarine; Raider leaders are Raiders)
     armourLevel: 0,          // Armour Level of body and head (player 0): ballistic pellets are not halved
     radius: 0.35,            // m, collision size
     eyeHeight: 1.6,          // m
@@ -6317,6 +6344,24 @@ var CONFIG = {
   // ---- Round 43: Astropod animation (src/anim/astropod-anim.js). Phase 4: procedural insect motion (R177, R178) ----
   anim: {
     // ---- 2026-11-11: first-person gun motion (src/anim/viewmodel-anim.js). Laurent: reloads with working hands
+    // ---- 2026-11-28 (Laurent: "polish all of the Furnace's animations so it's worthy of its epic status"): Furnace-only motion
+    // on top of the shared sway, walk, sprint and reload (viewmodel-anim.js furnaceMotion; weapons.js animateModel). [CLAUDE: every number]
+    furnace: {
+      // Ignition: the first moment of a burst shoves the gun back and lifts the muzzle (the pressure hits), then it settles into the hold
+      surge: { back: 0.035, pitch: 0.07, roll: 0.03 },          // spring impulses (m, rad) on the frame the flame lights
+      // Holding the trigger: a heavy low rumble (on top of the hold push and shake in recoil.furnace), building over ramp s
+      rumble: { freq: 3.1, pitch: 0.006, yaw: 0.005, roll: 0.012, lift: 0.0025, ramp: 0.5, pressure: 0.008 }, // pressure: m more push back at full heat
+      // Letting go: the gun sinks forward and down as the pressure drops, a small overshoot back
+      release: { forward: 0.022, pitch: -0.045 },
+      // Heat (0..1): builds over heatUp s of fire, cools over heatDown s; the pilot glows bigger and brighter with it
+      heatUp: 4.0, heatDown: 5.0, heatPilot: 0.6,
+      // The pilot light: the face glow. idle flicker in CONFIG.weaponModels.motion.pilotFlicker; sputter: chance per s of a quick flare
+      sputter: 0.35, sputterSize: 0.35, firing: 0.35,           // firing: size x while the flame runs
+      drawLight: 0.45,                                          // s after the gun comes up: the pilot lights with a stutter (dark first)
+      // Reload: the pilot goes out when the tank comes off (reload share out) and relights with a pop when the new one seats (seat);
+      // a puff of vapour where the tank leaves
+      ventPuff: 5, ventSize: 0.16, relightPop: 0.5
+    },
     // (Ballistic first), lag-behind sway, gun-only Ballistic recoil (camera kick numbers in CONFIG.weapons unchanged) ----
     viewmodel: {
       // Mouse sway (every gun): the gun trails the turn, rolls into it, springs back with a small overshoot.
@@ -7841,7 +7886,7 @@ CONFIG.centipedes = {
     twitch: { on: true, hz: 11, legs: 0.07, antennae: 0.3, fangs: 0.35, burstRate: 0.9 }
   },
   // Behaviour (C2, rules/centipede.js). Tags give the source; [CLAUDE] numbers are placeholders.
-  hp: 280,                    // 2026-11-27 (Laurent): double the health pool (was 140, R487)
+  hp: 140,                    // 2026-11-28 (Laurent): back to 140 (R487); the 2026-11-27 doubling to 280 undone (Manglers keep theirs)
   dps: 30,                    // HP per second while it bites or squeezes [R494]
   armour: { body: 2, head: 0 }, // Armour Level of the plates and of the head (weak spot) [R513]
   penetration: 1,             // of its bite [R513]
@@ -8826,6 +8871,64 @@ CONFIG.weaponLike.carbineQ = 'carbine'; CONFIG.weaponAnim.carbineQ = 'carbine';
 (function () {
   var M = CONFIG.attachments.mounts.carbine, fwd = { parent: 'root', at: [0, 0.078, -0.172], riser: 0.016, hide: 'rearSight' };
   ['P', 'Q'].forEach(function (o) { var m = {}; for (var k in M[o]) m[k] = M[o][k]; m.redDot = fwd; m.hoverdot = fwd; m.apex = fwd; M[o] = m; });
+})();
+
+// 2026-11-28 (Laurent: "an epic High Caliber weapon with this look", three reference pictures; answers the same day): the BELUGA (named the Raptor first; renamed Beluga the same day, Laurent: "Change the name for Beluga"). An Epic
+// Heavy Rounds gun built on the Military Carbine ("Carbine, but stronger"): like: 'carbine' (select fire single / full auto, its animation,
+// reload, magazine, sound, recoil tables), more damage per hit and a little steadier [CLAUDE numbers]. A laser sight built into its housing
+// ("Built-in laser sight"): always fitted, out of the lens in the housing's front face, Y turns it on and off as a Laser Tip's; it needs no
+// battery and gives no hip-recoil cut [CLAUDE]. Hand placed only ("Hand placed only"): in no random roll or shop, like the Plasma guns
+// (CONFIG.loot.handPlacedOnly); in the Epic weapon list so a hand-placed one, a loot pool or a trader can still name it.
+// Model: src/models/beluga.js, looks A (red bakelite) and B (brown bakelite) in the weapon viewer; C Orca in game (Laurent's pick, "Keep C"; B before); C, D, E added the same day.
+// Attachments: Sight on the housing's top rail, Muzzle, Stock and Mag as the Carbine; no Tactical item (the laser is built in) and no
+// Foregrip (its own front grip) [CLAUDE].
+Object.assign(CONFIG.weaponModels.colours, {
+  belugaBlued: 0x2b2e33,     // A: worn blued steel (picture 3)
+  belugaRed: 0x7c2418,       // A: red bakelite furniture (picture 3's red, no wood)
+  belugaTapeBone: 0xc8c0a8,  // A: bone-white tape on the magazine and the stock
+  belugaBlack: 0x1c1d1f,     // B: blackened steel (pictures 1 and 2)
+  belugaBrown: 0x5e3119,     // B: dark brown bakelite furniture (pictures 1 and 2's colour, no wood)
+  belugaTapeOlive: 0x666547, // B: olive tape
+  belugaButton: 0xb3201a,    // the red button on the housing
+  belugaLaser: 0xff3020,     // the laser lens (glows)
+  belugaStencil: 0xd8d6cf,   // stencilled words and the dial's pointer
+  belugaOrcaWhite: 0xdedcd6, // C Orca (2026-11-28): white polymer furniture [CLAUDE shade]
+  belugaTapeBlack: 0x1a1a1b, // C Orca: black tape
+  belugaWhitePaint: 0xd6d6d0, // D all white: white painted steel [CLAUDE shade]
+  belugaStencilDark: 0x2a2b2d, // D: dark stencils and pointer on the white
+  belugaOrcaRed: 0x9c1f1a    // E Orca black and red: red polymer furniture [CLAUDE shade]
+});
+CONFIG.weaponModels.budget.beluga = 4600; // an AK under a big housing (A and B 4,490); the Carbine's 3,500, the Hydra's 5,000 [CLAUDE]
+CONFIG.weapons.beluga = { name: 'BELUGA', like: 'carbine', laserBuiltIn: true,
+  bodyDamage: 52, headMultiplier: 4,      // Carbine 42: 2 body hits and a bit; a head hit kills [CLAUDE]
+  recoilPitch: 0.04, recoilYaw: 0.01, spreadHip: 2.3, spreadAim: 0.25, // Carbine 0.045 / 0.012 / 2.5 / 0.3: a little steadier [CLAUDE]
+  falloffStart: 40, falloffEnd: 80, falloffMin: 0.8, range: 110 };     // Carbine 35 / 70 / 0.8 / 100 [CLAUDE]
+CONFIG.weaponLike.beluga = 'carbine'; CONFIG.weaponAnim.beluga = 'carbine';
+(function () {
+  var A = CONFIG.attachments, L = CONFIG.loot, WM = CONFIG.weaponModels, V = WM.views;
+  // the view: held like the Carbine; aimed from the housing's iron sights (0.152 x 0.85), a little closer to the eye like looks P and Q
+  V.beluga = { model: 'BelugaModel', option: 'C', // C Orca [FIXED: Laurent 2026-11-28, "Keep C"; was B]
+                scale: 0.85, hip: [0.12, -0.155, -0.24], aim: [0, -0.1292, -0.22], yaw: 0, pitch: 0 };
+  // mounts (both looks share the shape): the Carbine P's magazine and stock places; the Sight on the top rail; the Muzzle at the brake's end
+  var m = { sight: { parent: 'root', at: [0, 0.1485, -0.235], riser: 0 },
+    muzzle: { parent: 'root', at: [0, 0.045, -0.712], r: 0.0145 }, stock: { parent: 'root', at: [0, 0.03, 0.05], len: 0.285, hide: 'stock' },
+    magwell: { parent: 'mag', at: [0, -0.169, -0.1605], w: 0.028, d: 0.05, rot: 0.56 }, drumwell: { parent: 'mag', at: [0, 0.01, -0.105] } };
+  A.mounts.beluga = { A: m, B: m, C: m, D: m, E: m };
+  // every other per-weapon table keyed 'carbine' gets a 'beluga' copy (objects only), as the Marine Carbine's
+  var seen = [];
+  (function walk(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o) || seen.indexOf(o) >= 0) return;
+    seen.push(o);
+    if (o !== CONFIG.weapons && Object.prototype.hasOwnProperty.call(o, 'carbine') && o.beluga === undefined) o.beluga = o.carbine;
+    for (var k in o) if (k !== 'beluga') walk(o[k]);
+  })(CONFIG);
+  A.weapons.push('beluga');
+  var noFit = ['foregrip']; // its own front grip
+  for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.fits.indexOf('carbine') >= 0 && d.slot !== 'tactical' && noFit.indexOf(it) < 0 && d.fits.indexOf('beluga') < 0) d.fits.push('beluga'); }
+  L.weaponsByRarity.epic.push('beluga');
+  L.realWeapons.push('beluga');
+  L.handPlacedOnly.push('weapon:beluga');
+  CONFIG.weaponTest.loadout.push('beluga');
 })();
 
 // 2026-11-22 (Laurent): Map Rules, per-map settings for the final maps (Registree: tools/registree.html, rules/map-rules.js). Written by the

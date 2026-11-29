@@ -3011,6 +3011,18 @@
       "bulkhead",
       "pocketShotgun"
      ]
+    },
+    {
+     "id": "rr5",
+     "x": -11.95,
+     "z": -22.275,
+     "w": 1.2,
+     "d": 0.15,
+     "h": 1.85,
+     "facing": "n",
+     "weapons": [
+      "beluga"
+     ]
     }
    ]
   }

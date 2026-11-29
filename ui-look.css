@@ -229,6 +229,8 @@ body.invUp:not(.invHolo) #hud.minimal #hpBox { display: grid; } /* version A: th
   opacity: 0; transition: opacity 0.2s; }
 #ammoWord.on { opacity: 1; }
 #ammoWord.empty { color: var(--red); border-color: rgba(224,80,60,0.7); }
+/* 2026-11-28 (Laurent): with the minimal HUD the quick slots sit bottom right (18 px up, 34 px tall), so the ammo check word goes above them */
+#hud.minimal #ammoWord { right: 18px; bottom: 62px; }
 /* version B: the inventory as a hologram projected from the watch (lower left) */
 body.invHolo #inv { background: radial-gradient(ellipse at 18% 96%, rgba(var(--uiR),0.12), rgba(4,3,2,0.12) 50%, rgba(4,3,2,0.25)); }
 body.invHolo #inv .invPanel { background: rgba(14,10,4,0.48); box-shadow: 0 0 18px rgba(var(--uiR),0.22), inset 0 0 30px rgba(var(--uiR),0.06);

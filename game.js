@@ -1,6 +1,6 @@
 // Main loop and game states: menu → playing ⇄ paused → extracted → menu.
 (function () {
-  var renderer, scene, camera, solids = [], shotBoxes = [], spacesById;
+  var renderer, scene, camera, solids = [], shotBoxes = [], lintelBoxes = [], spacesById;
   var ledgeLines = null, ledgeOn = false, ledgeT = 0, fallDebug = false, floorSeen = null; // v1.67 debug: grabbable edges, fall toasts
   var state = 'menu', padTarget = '', debugOpen = false, noLock = false, god = false, noSpawn = false, ring = null, deadT = 0, hurtFlash = 0, fireFlash = 0, shockFlash = 0, lastRun = null, biteFlash = 0, biteKicks = []; // biteFlash / biteKicks: Feedback Round 01 #5 (R324)
   var biteChunks = []; // 2026-11-16: bite damage waiting to land with the hits of its bite sound: { t: s left, dmg, pod }
@@ -118,6 +118,7 @@
     var built = buildWorld();
     solids = built.solids;
     shotBoxes = built.shotBoxes;
+    lintelBoxes = built.lintels || []; // 2026-11-28: the wall over each doorway, for the player's movement only (walkNear)
     addShaftColliders(); // F3 (v1.67): the shaft's walls, the hole, its rim and the ledges under it
     if (LEVEL.hub && CONFIG.hubWalk && CONFIG.hubWalk.look) for (var hk in CONFIG.hubWalk.look) { var hv = CONFIG.hubWalk.look[hk]; if (hv && typeof hv === 'object') for (var hk2 in hv) { if (hv[hk2] && typeof hv[hk2] === 'object') Object.assign(CONFIG.look[hk][hk2], hv[hk2]); else CONFIG.look[hk][hk2] = hv[hk2]; } else CONFIG.look[hk] = hv; } // 2026-11-22 walkable HUB: lit warm (R1185)
     Look.init(renderer, scene, camera, built.lamps);
@@ -2548,7 +2549,7 @@
     var fls = LevelGraph.floorList(LEVEL);
     floorGroups = {}; LEVEL.propFloors = []; LEVEL.bays = []; LEVEL.shelves = []; LEVEL.lootTops = []; LEVEL.planters = []; LEVEL.tomatoSpots = []; /* planters: 2026-11-26, the ones that can burn (planter-fire.js); tomatoSpots: their Feral Tomato spots (loot.js) */ // lootTops (2026-11-19): loose loot spots on desks, tables, piles, counters // S5 (2026-11-18): floors on props (the shuttle's bay and ramp), filled by World.build
     if (fls.length < 2) { var one = World.build(scene, LEVEL); batchInfo = one.batch; return one; }
-    var out = { solids: [], shotBoxes: [], lamps: [] };
+    var out = { solids: [], shotBoxes: [], lamps: [], lintels: [] };
     batchInfo = { from: 0, to: 0, cells: 0 };
     fls.forEach(function (fl) {
       var sub = {}; Object.keys(LEVEL).forEach(function (k) { sub[k] = LEVEL[k]; });
@@ -2558,7 +2559,7 @@
       var b = World.build(scene, sub);
       floorGroups[fl] = b.group;
       if (b.batch && batchInfo) { batchInfo.from += b.batch.from; batchInfo.to += b.batch.to; batchInfo.cells += b.batch.cells; } else batchInfo = null;
-      out.solids = out.solids.concat(b.solids); out.shotBoxes = out.shotBoxes.concat(b.shotBoxes); out.lamps = out.lamps.concat(b.lamps);
+      out.solids = out.solids.concat(b.solids); out.shotBoxes = out.shotBoxes.concat(b.shotBoxes); out.lamps = out.lamps.concat(b.lamps); out.lintels = out.lintels.concat(b.lintels || []);
       out.group = out.group || b.group;
     });
     return out;
@@ -2921,8 +2922,11 @@
   }
   function walkNear(list) {
     var M = CONFIG.player.nearSolids || 4; walkBuf.length = 0;
-    return ixNear(walkIx, list, player.x - M, player.z - M, player.x + M, player.z + M, walkBuf, false);
+    ixNear(walkIx, list, player.x - M, player.z - M, player.x + M, player.z + M, walkBuf, false);
+    if (lintelBoxes.length) ixNear(lintelIx, lintelBoxes, player.x - M, player.z - M, player.x + M, player.z + M, walkBuf, false); // 2026-11-28: the walls over doorways
+    return walkBuf;
   }
+  var lintelIx = boxIx(2);
 
   // 2026-11-20 (Laurent, R930 to R938): the smoke field. The player's cigarette and every smoking Pirate's (R936), as circles
   // (SmokeRules.circles); y = the smoker's floor + field.losY for the walls check. Astropods and Moths read it (CONFIG.smoking.field).
@@ -4414,6 +4418,7 @@
     cutFx: function () { return CutFX.info(); },
     cutProgress: function () { return { door: run.cutDoor, t: +run.cut.toFixed(2) }; },
     teleport: teleport,
+    lintels: function () { return lintelBoxes; }, // 2026-11-28: the walls over doorways the player walks against (debug)
     placeAt: function (x, z) { player.x = x; player.z = z; player.vx = player.vz = 0; }, // tests: stand at a point (e.g. next to a container)
     hazards: function () { return Hazards.state(); },
     power: function (v) { if (v !== undefined) { Power.set(v); applyPower(); } return Power.state(); }, // brief v0.57 fusebox
