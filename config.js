@@ -2959,7 +2959,7 @@ var CONFIG = {
       safe: {'master': ['valuable:coffee', 'valuable:liquor', 'valuable:ledPicture', 'valuable:waterBottle', 'storage:keyWallet', 'upgrade:holoScreen', 'valuable:drinkingGlass'], 'add': {'residential': ['valuable:sunAmulet', 'valuable:plushie', 'valuable:superEpsis', 'valuable:dietEpsis', 'valuable:per4m'], 'medical': ['med:prime:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:epic:instant', 'med:antibiotics', 'med:bloodSample', 'med:surgeryTools', 'med:prime:overTime']}},
       stash: {'master': ['valuable:contraband', 'weapon:torchPirate', 'grenade:flameGrenade', 'ammo:fuel', 'ammo:shells', 'weapon:muncher', 'weapon:flare', 'ammo:flare:blue', 'ammo:flare:green', 'ammo:flare', 'ammo:flare:white', 'ammo:flare:yellow', 'ammo:shells:slug', 'storage:metalCase', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock']},
       fridge: {'master': ['valuable:flask', 'valuable:rationCrackers', 'valuable:blueEpsis', 'valuable:liteEpsis', 'valuable:mre', 'valuable:redEpsis', 'valuable:waterBottle', 'valuable:foodPaste', 'valuable:utensil'], 'add': {'medical': ['med:bloodSample']}},
-      weaponRack: {'master': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:smg', 'weapon:rifle', 'weapon:bullpup']}, // 2026-11-28 (Laurent): the Marine Carbine left the Security rack pool; it comes only from the Ex-Marine's drop
+      weaponRack: {'master': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:bellow', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:smg', 'weapon:rifle', 'weapon:bullpup']}, // 2026-11-28 (Laurent): the Marine Carbine left the Security rack pool; it comes only from the Ex-Marine's drop
       floorLoot: {'master': ['valuable:flask', 'ammo:light', 'ammo:heavy', 'med:common:overTime', 'med:common:bandage', 'upgrade:batteries', 'upgrade:bolts', 'upgrade:brokenHolo', 'valuable:cigarette', 'weapon:shiv', 'ammo:shells', 'light:scavLight', 'valuable:rationCrackers', 'valuable:pillBottle', 'valuable:rags', 'upgrade:fuelCanister'], 'add': {'medical': ['med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet']}},
       shelfLoot: {'master': ['valuable:ledPicture', 'ammo:light', 'ammo:heavy', 'upgrade:batteries', 'upgrade:brokenHolo', 'valuable:liquor'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:surgeryTools'], 'engineering': ['upgrade:multitool', 'upgrade:bolts', 'upgrade:lightstick', 'upgrade:metalPlates', 'upgrade:fuelCanister', 'weapon:pipe', 'upgrade:wires', 'upgrade:sealingGel', 'upgrade:electricPanel', 'upgrade:toolbox'], 'residential': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle'], 'admin': ['valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:book', 'valuable:coffee', 'valuable:per4m', 'valuable:superEpsis'], 'bridge': ['valuable:flask', 'valuable:cigarette', 'valuable:pillBottle', 'valuable:liteEpsis', 'valuable:foodPaste', 'valuable:rags', 'valuable:rationCrackers', 'valuable:utensil', 'valuable:blueEpsis', 'valuable:drinkingGlass', 'valuable:mre', 'valuable:redEpsis', 'valuable:dietEpsis', 'valuable:springStick', 'valuable:waterBottle', 'valuable:book', 'valuable:coffee', 'valuable:soilJar', 'valuable:per4m', 'valuable:plushie', 'valuable:superEpsis', 'valuable:bookAstropod', 'valuable:sunAmulet', 'storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'storage': ['storage:leatherPouch', 'storage:blackBag', 'storage:keyWallet', 'storage:metalCase', 'storage:rookBag', 'storage:largeCase'], 'security': ['weapon:p9', 'weapon:simplePistol', 'weapon:whisper', 'weapon:smg', 'weapon:carbine', 'weapon:pocketShotgun', 'weapon:bullpup', 'weapon:rifle', 'attachment:ergoGrip', 'attachment:flashHider', 'attachment:foregrip', 'attachment:choke', 'attachment:compensator', 'attachment:elbowLock', 'attachment:extClip', 'attachment:extMag', 'attachment:fastClip', 'attachment:fastMag', 'attachment:redDot', 'attachment:hoverdot', 'attachment:laserTip', 'attachment:lightStock', 'attachment:apex', 'attachment:drumMag', 'attachment:longsight', 'attachment:predator', 'attachment:suppressor', 'attachment:silencer', 'attachment:xls6RedLaser']}, 'remove': {'security': ['upgrade:batteries', 'upgrade:brokenHolo', 'valuable:ledPicture']}},
       deskLoot: {'master': ['valuable:flask', 'valuable:drinkingGlass', 'storage:leatherPouch', 'storage:keyWallet', 'storage:metalCase', 'ammo:light', 'ammo:heavy', 'ammo:fuel', 'ammo:shells', 'valuable:liteEpsis', 'upgrade:brokenHolo'], 'add': {'medical': ['med:common:overTime', 'med:common:bandage', 'med:common:instant', 'med:uncommon:instant', 'med:uncommon:overTime', 'med:uncommon:tourniquet', 'med:rare:injector', 'med:rare:instant', 'med:rare:overTime', 'med:rare:hemoband', 'med:testTubes', 'med:antibiotics', 'med:bloodSample', 'med:epic:instant', 'med:epic:overTime', 'med:epic:coagulant', 'med:surgeryTools', 'med:prime:instant', 'med:prime:overTime']}},
@@ -3582,6 +3582,9 @@ var CONFIG = {
     groups: { raider: 'raider', exMarineSquad: 'exMarine' },
     firstSpawnAt: 300,       // s into the run: first batch at about minute 5 [FIXED: R356, was 7:00 (R342)]
     gap: [420, 600],         // s between spawns, random each time: 7 to 10 minutes (R257)
+    // 2026-11-28 (Laurent: "Make 10 Rogues spawn on Ring Station at raid start"): this many Pirates spawn at once when the raid begins
+    // (types rolled from typeWeights, under maxAlive, out of your sight like every batch); 0 = none. The timed batches above still follow.
+    startCount: 0,
     typeWeights: { rat: 1, bandit: 1, seeker: 1, hunter: 1, rogue: 1, mercenary: 1, raider: 0.5, exMarine: 1, exMarineSquad: 0.5 }, // R343: types equally likely, Raider groups at half (D5: the odds that a batch IS one Raider group; the other batches draw their members from the others). 2026-11-17 (R565): Rogue and Mercenary join at equal odds, 1 unit each, Mercenaries alone
     // D5 (R356): a batch is 2 to 3 Pirates at separate out-of-sight spots, or one Raider group. A batch bigger than the free slots
     // spawns what fits, at least minSize, else it waits (retryDelay). The gap between batches stays 7 to 10 minutes. [CLAUDE: spacing, minSize]
@@ -6173,7 +6176,8 @@ var CONFIG = {
       tankDrop: 0.14,                                // Furnace: the tank comes off this far during the reload
       charmSwing: 2.5, pilotFlicker: 0.12,           // charm kick on a shot (rad); pilot light size flicker
       breakTurn: 0.95,                               // Flare Gun: the barrel folds muzzle-down this far (rad) when it breaks open (Round 47: breech up)
-      plasmaFlash: 2.5 },                            // Round 41: plasma parts glow this much brighter for a moment on a shot
+      plasmaFlash: 2.5,                              // Round 41: plasma parts glow this much brighter for a moment on a shot
+      gaugeRate: 10 },                               // 1/s a gun's ammo gauge needle eases toward the rounds left (the Vulcan-4, 2026-11-29) [CLAUDE]
     // ---- Round 48: muzzle flashes (src/anim/muzzle-fx.js), one kind per weapon; all additive, on the weapon layer ----
     // kind: star (Ballistic: a front burst and two side flames), suppressed (a small dim puff), jet (Torch: a blue core
     // at the nozzle, while firing), fireball (Furnace: billowing fire at the nozzle, while firing), flare (a red pop),
@@ -8899,7 +8903,8 @@ Object.assign(CONFIG.weaponModels.colours, {
   belugaOrcaRed: 0x9c1f1a    // E Orca black and red: red polymer furniture [CLAUDE shade]
 });
 CONFIG.weaponModels.budget.beluga = 4600; // an AK under a big housing (A and B 4,490); the Carbine's 3,500, the Hydra's 5,000 [CLAUDE]
-CONFIG.weapons.beluga = { name: 'BELUGA', like: 'carbine', laserBuiltIn: true,
+CONFIG.weapons.beluga = { name: 'ORCA', // renamed Orca 2026-11-28 (Laurent: "Change the Beluga's name to the Orca"); id stays 'beluga' for saves and maps
+  like: 'carbine', laserBuiltIn: true,
   bodyDamage: 52, headMultiplier: 4,      // Carbine 42: 2 body hits and a bit; a head hit kills [CLAUDE]
   recoilPitch: 0.04, recoilYaw: 0.01, spreadHip: 2.3, spreadAim: 0.25, // Carbine 0.045 / 0.012 / 2.5 / 0.3: a little steadier [CLAUDE]
   falloffStart: 40, falloffEnd: 80, falloffMin: 0.8, range: 110 };     // Carbine 35 / 70 / 0.8 / 100 [CLAUDE]
@@ -8931,6 +8936,100 @@ CONFIG.weaponLike.beluga = 'carbine'; CONFIG.weaponAnim.beluga = 'carbine';
   CONFIG.weaponTest.loadout.push('beluga');
 })();
 
+// 2026-11-28 (Laurent: "Make a new pistol, that uses a Light Round, that is the same model as the Whisper, but without a integrated silencer,
+// and has no limit to its rate of fire (still single fire), and is called the Bellow"; answers the same day: "Common, like Whisper",
+// "A bit stronger", "Yes, a muzzle slot", "I will provide the sound"). The BELLOW: like: 'whisper' (Light Rounds, 10-round clip, reload,
+// animation, hand places); single fire as fast as you click (fireInterval 0.05 s only stops one click counting twice [CLAUDE]);
+// loud (noise 'gunshot', the supersonic crack, a bright flash); 26 a body hit (Whisper 22), head x2.5 [CLAUDE numbers].
+// Model: the Whisper's in-game look (A with the Variation X detail) without its can, a short bare barrel and thread cap in its place
+// (WhisperModel option XN, models/whisper.js look N + variation-x.js). Muzzle slot: Suppressor, Silencer, Compensator, Flash Hider at the
+// thread cap; every other Whisper attachment fits too. Common: random rolls, the Weapon Rack pool, the Old Man sells and buys it as the
+// Whisper. Sound: Laurent's file (2026-11-28, freesound_community-9mm-pistol-shoot-short-reverb-7152.mp3) cut to assets/audio/gun-bellow.mp3, `gunBellow`.
+CONFIG.weapons.bellow = { name: 'BELLOW', like: 'whisper', noise: 'gunshot',
+  fireInterval: 0.05,                       // Whisper 0.4: no real limit, one shot a click [FIXED: "no limit", still single fire]
+  bodyDamage: 26, headMultiplier: 2.5 };    // Whisper 22 / x2.5: a bit stronger [CLAUDE numbers; FIXED: "A bit stronger"]
+CONFIG.weaponLike.bellow = 'whisper'; CONFIG.weaponAnim.bellow = 'whisper';
+// 2026-11-28 (Laurent: "Make the Bellow Navy Blue instead of green"): its frame, grip, guard and magazine base painted navy (the Whisper's olive drab parts)
+CONFIG.weaponModels.colours.bellowNavy = 0x1f2a44; // navy blue paint [CLAUDE shade]
+(function () {
+  var A = CONFIG.attachments, L = CONFIG.loot, WM = CONFIG.weaponModels, AU = CONFIG.audio, VM = CONFIG.anim.viewmodel;
+  // the Whisper's per-weapon handling tables (the weaponLike pass ran earlier in this file)
+  [CONFIG.gunFeel.shake, L.weaponGrid, VM.sway.weight, VM.idle.weight, VM.recoil, VM.reload.guns, VM.lowReady.kind, VM.sprint.kind, CONFIG.ammoCheck.guns]
+    .forEach(function (t) { if (t && t.bellow === undefined && t.whisper !== undefined) t.bellow = t.whisper; });
+  // loud: the Slate-1's muzzle flash, not the Whisper's suppressed one
+  WM.muzzle.guns.bellow = WM.muzzle.guns.simplePistol;
+  AU.realGun.weapons.bellow = Object.assign({}, AU.realGun.weapons.simplePistol);     // the synth shot while the recording decodes (as the Slate-1's)
+  // [FIXED: Laurent 2026-11-28, his file] the recording has its own short reverb, so it keeps more of its tail and gets less of the ship's
+  // room than the Slate-1 (len 0.9, room 0.8) [CLAUDE: shaping]
+  AU.sampleGun.weapons.bellow = Object.assign({}, AU.sampleGun.weapons.simplePistol, { s: 'gunBellow', len: 1.1, fade: 0.3, room: 0.5 });
+  AU.foley.crack.guns.bellow = AU.foley.crack.guns.simplePistol; // the supersonic crack on top, as loud as the Slate-1's (the Whisper has none)
+  if (AU.sampleDry && AU.sampleDry.guns) AU.sampleDry.guns.bellow = AU.sampleDry.guns.whisper;
+  // the view: the Whisper's (same grip and sight line), the XN look
+  var wv = WM.views.whisper;
+  WM.views.bellow = { model: 'WhisperModel', option: 'XN', scale: wv.scale, hip: wv.hip.slice(), aim: wv.aim.slice(), yaw: wv.yaw, pitch: wv.pitch };
+  // mounts: the Whisper's, plus the Muzzle at the thread cap (bore y 0.026, cap front z -0.152, r 0.0078)
+  var wm = A.mounts.whisper.A, m = {};
+  for (var k in wm) m[k] = wm[k];
+  m.muzzle = { parent: 'root', at: [0, 0.026, -0.152], r: 0.0078 };
+  A.mounts.bellow = { XN: m };
+  A.weapons.push('bellow');
+  var muzzles = ['suppressor', 'silencer', 'compensator', 'flashHider'];
+  for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.fits.indexOf('bellow') < 0 && (d.fits.indexOf('whisper') >= 0 || muzzles.indexOf(it) >= 0)) d.fits.push('bellow'); }
+  // Common, like the Whisper
+  L.weaponsByRarity.common.push('bellow');
+  L.realWeapons.push('bellow');
+  // the Weapon Rack container pool lists it beside the Whisper ('weapon:bellow' in its master list above)
+  CONFIG.weaponTest.loadout.push('bellow');
+  var om = CONFIG.hub.stock.traders.oldMan;
+  om.sells['weapon:bellow'] = { chance: 100, rolls: 2, always: false, price: 4 }; // as the Whisper
+  om.buys['weapon:bellow'] = { price: 2 };
+})();
+
+// 2026-11-29 (Laurent: "Let's make a Fuel Cell weapon that looks like the reference image, that uses the Fuel Cell model for its cylinder
+// magazine, and shoot orange tracer bullets that cause the same burn effect than fire"; two reference pictures; answers the same day:
+// "Vulcan-4", "Rare, random rolls", "Full auto, 60 rounds"). The VULCAN-4: a full-auto gun that loads Fuel Cells. family 'fuel', so:
+// its tracers are the Fuel orange (CONFIG.gunFeel.tracer.colour.fuel), every hit on an Astropod sets it alight as fire does (Armour 1 and
+// red for CONFIG.astropods.fireDebuff.time, game.js onHit), Penetration is the Fuel family's (CONFIG.penetration.family.fuel), and the
+// spent Fuel Cell drops on a reload. One Fuel Cell (60 units, CONFIG.loot.cellSize.fuel) fills it: 60 rounds, 1 unit a round [FIXED].
+// Built on the Gremlin (like: 'bullpup': full auto, 800 a minute, its animation, recoil and sound tables) [CLAUDE]. Head x1: the Fuel rule
+// (no head bonus on Fuel weapons, A3 r2 Q5) [CLAUDE: asked]. Rare [FIXED]: Rare weapon rolls and the Weapon Rack pool, no shop [FIXED].
+// Model: src/models/vulcan.js (VulcanModel), looks A (Fuel Cell at its own size) and B (a long cell) in the weapon viewer.
+// Attachments [CLAUDE]: Sight on the dust cover and a Tactical item on the handguard; no Mag (the Fuel Cell), Muzzle, Stock or Foregrip.
+Object.assign(CONFIG.weaponModels.colours, { vulcanBlack: 0x1c1d20 }); // blackened steel (both pictures) [CLAUDE shade]
+CONFIG.weaponModels.budget.vulcan = 3600; // the Gremlin's class [CLAUDE]
+CONFIG.weapons.vulcan = { name: 'VULCAN-4', like: 'bullpup', family: 'fuel', ammo: 'fuel', fireMode: 'auto',
+  magSize: 60, ammoPerRound: 1,          // one Fuel Cell = 60 rounds [FIXED]
+  reloadTime: 2.4, fireInterval: 0.075,  // the Gremlin's 800 a minute: a cell lasts 4.5 s of fire [CLAUDE]
+  bodyDamage: 20, headMultiplier: 1,     // Gremlin 30 x4; less a round, but each hit burns (Armour 1) [CLAUDE numbers]
+  falloffStart: 18, falloffEnd: 45, falloffMin: 0.6, range: 70,
+  recoilPitch: 0.028, recoilYaw: 0.012, recoilRecover: 6, spreadHip: 3.0, spreadAim: 0.8, adsTime: 0.3 }; // [CLAUDE]
+CONFIG.weaponLike.vulcan = 'bullpup'; CONFIG.weaponAnim.vulcan = 'bullpup';
+(function () {
+  var A = CONFIG.attachments, L = CONFIG.loot, WM = CONFIG.weaponModels, VM = CONFIG.anim.viewmodel;
+  var TOP = 0.097, SC = 0.85; // the model's sight line (rear notch, front post) and the view's scale
+  WM.views.vulcan = { model: 'VulcanModel', option: 'A', scale: SC, hip: [0.12, -0.16, -0.26], aim: [0, -TOP * SC, -0.25], yaw: 0, pitch: 0 }; // A, true size [FIXED: Laurent 2026-11-29, "Use the true size version"]
+  var m = { sight: { parent: 'root', at: [0, 0.078, -0.05], riser: 0.016 }, laser: { parent: 'root', at: [0.0235, 0.046, -0.3], side: true } };
+  A.mounts.vulcan = { A: m, B: m };
+  // the reload: the Gremlin's ('rifle': the magazine straight down, rack the handle when empty), the handle where this model has it
+  var rg = VM.reload.guns.bullpup, r = {};
+  for (var k in rg) r[k] = rg[k];
+  r.rack = [0.03, 0.047, -0.132];
+  VM.reload.guns.vulcan = r;
+  // every other per-weapon table keyed 'bullpup' gets a 'vulcan' copy (objects only), as the Beluga's from the Carbine
+  var seen = [];
+  (function walk(o) {
+    if (!o || typeof o !== 'object' || Array.isArray(o) || seen.indexOf(o) >= 0) return;
+    seen.push(o);
+    if (o !== CONFIG.weapons && Object.prototype.hasOwnProperty.call(o, 'bullpup') && o.vulcan === undefined) o.vulcan = o.bullpup;
+    for (var k2 in o) if (k2 !== 'vulcan') walk(o[k2]);
+  })(CONFIG);
+  A.weapons.push('vulcan'); // every Sight fits
+  for (var it in A.items) { var d = A.items[it]; if (Array.isArray(d.fits) && d.slot === 'tactical' && d.fits.indexOf('bullpup') >= 0 && d.fits.indexOf('vulcan') < 0) d.fits.push('vulcan'); }
+  L.weaponsByRarity.rare.push('vulcan');
+  L.realWeapons.push('vulcan');
+  L.pools.weaponRack.master.push('weapon:vulcan');
+  CONFIG.weaponTest.loadout.push('vulcan');
+})();
 // 2026-11-22 (Laurent): Map Rules, per-map settings for the final maps (Registree: tools/registree.html, rules/map-rules.js). Written by the
 // tool's Config block; only the values changed for a map are listed, by CONFIG path. Applied when the map loads (map-loader.js).
 // ?rules=draft in the game's address plays with the tool's unsaved draft in this browser instead (tests).
@@ -8959,6 +9058,7 @@ CONFIG.mapRules = {
       'spawn.baseInterval': 45,
       'spawn.firstAt': 10,
       'pirates.maxAlive': 10,
+      'pirates.startCount': 10, // 2026-11-28 (Laurent): 10 Rogues at raid start
       // 2026-11-28 (Laurent: "0 Astropods and 0 Roaches, only Rogues"): no Astropod spawns and no Roaches on Ring Station
       'spawn.maxAlive': 0,
       'roaches.rules.count': 0

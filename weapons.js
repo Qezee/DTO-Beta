@@ -191,6 +191,13 @@ var Weapons = (function () {
         P.round.traverse(function (o) { if (o.isMesh && /plastic/.test(o.name)) o.material = WeaponKit.material('plastic', fc); }); // the colour is in the texture
       }
     }
+    // 2026-11-29 (Laurent, the Vulcan-4: "make the gauge show the ammo left"): a model with a 'gauge' pivot and userData.gaugeSweep turns its
+    // needle by the rounds left (empty -sweep, full +sweep, rotation.y = -angle), easing at CONFIG.weaponModels.motion.gaugeRate a second
+    var gsw = P.gauge && ud.gun && ud.gun.userData.gaugeSweep;
+    if (gsw && cfg.magSize) {
+      var gTo = -gsw + 2 * gsw * Math.max(0, Math.min(1, w.mag / cfg.magSize)), gNow = -P.gauge.rotation.y;
+      P.gauge.rotation.y = -(gNow + (gTo - gNow) * Math.min(1, dt * (M.gaugeRate || 10)));
+    }
     var gt = glowTint(w, cfg); // 2026-11-21: the glowing parts take the colour of the Plasma Charge loaded (blue regular)
     if ((ud.tint || 0) !== gt) { ud.tint = gt; ud.glows.concat(ud.rings).forEach(function (o) { if (o.userData.mats) o.material = tintMat(o, gt); }); }
     if (ud.glows.length) { // Round 41: plasma parts flare on a shot, then settle

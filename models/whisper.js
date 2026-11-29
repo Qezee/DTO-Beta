@@ -17,7 +17,11 @@ var WhisperModel = (function () {
     B: { name: 'B. Issue slide', motif: 'Chevrons',
       note: 'Square slide pistol with a screw-on suppressor and tall sights to see over it. Motif: raised chevrons pointing forward on the slide and down both grip panels.' },
     C: { name: 'C. Shrouded', motif: 'Octagon and vent holes',
-      note: 'One eight-sided olive shroud over the receiver and suppressor, a top rail, a side cocking knob. Motif: the octagon section with a row of round vent holes.' }
+      note: 'One eight-sided olive shroud over the receiver and suppressor, a top rail, a side cocking knob. Motif: the octagon section with a row of round vent holes.' },
+    // 2026-11-28 (Laurent: the Bellow, "the same model as the Whisper, but without a integrated silencer"): look A with the can taken off,
+    // a short bare barrel with a thread cap in its place (a Muzzle attachment screws on there). Used in game as XN (variation-x.js).
+    N: { name: 'N. Issue tube, no can (Bellow)', motif: 'Issue band',
+      note: 'The Bellow (2026-11-28): look A without the integral suppressor; a short bare barrel and thread cap out of the receiver; navy blue paint in place of the olive drab (Laurent, same day).' }
   };
 
   // Grip outline: the P-9's (back line 17 degrees from vertical), so P9Model.grip() fits every option
@@ -25,18 +29,19 @@ var WhisperModel = (function () {
   var PANEL = [[0.037, -0.006], [-0.003, -0.006], [0.023, -0.095], [0.066, -0.093]]; // side panels, inset
 
   function common(b, o) {
+    var F = o.frame || 'od'; // 2026-11-28: the Bellow's frame is navy ('bellowNavy'), the Whisper's olive drab
     b.pivot('trigger', 'root', [0, -0.006, -0.026]);
     b.pivot('mag', 'root', [0, -0.05, 0.03]);
     b.pivot('muzzle', 'root', [0, o.boreY, o.muzzleZ]);
     b.add('trigger', 'steel', 'steel', K.profile([[0.004, 0.0], [0.0, -0.012], [0.003, -0.022], [0.007, -0.022], [0.005, -0.012], [0.008, 0.0]], 0.006, 0.001));
     b.add('mag', 'steel', 'black', K.box(0.02, 0.1, 0.032, 0.002), [0, 0, 0.005], [-0.29, 0, 0]);
-    b.add('mag', 'paint', 'od', K.box(0.032, 0.009, 0.052, 0.002), [0, -0.058, 0.019], [-0.07, 0, 0]); // magazine base
+    b.add('mag', 'paint', F, K.box(0.032, 0.009, 0.052, 0.002), [0, -0.058, 0.019], [-0.07, 0, 0]); // magazine base
     // Grip: olive frame with black polymer panels on both sides (total width 0.032, the hands fit 0.033)
-    b.add('root', 'paint', 'od', K.profile(GRIP, 0.026, 0.0025));
+    b.add('root', 'paint', F, K.profile(GRIP, 0.026, 0.0025));
     b.add('root', 'polymer', 'black', K.profile(PANEL, 0.032, 0.002));
     // Squared guard (as the P-9 B)
-    b.add('root', 'paint', 'od', K.box(0.012, 0.007, 0.06, 0.0015), [0, -0.036, -0.036]);
-    b.add('root', 'paint', 'od', K.box(0.012, 0.032, 0.008, 0.0015), [0, -0.022, -0.066]);
+    b.add('root', 'paint', F, K.box(0.012, 0.007, 0.06, 0.0015), [0, -0.036, -0.036]);
+    b.add('root', 'paint', F, K.box(0.012, 0.032, 0.008, 0.0015), [0, -0.022, -0.066]);
   }
   // A point on the grip's centre line at height y (the grip leans back as it goes down)
   function gripZ(y) { return 0.017 + 0.29 * -y; }
@@ -49,10 +54,10 @@ var WhisperModel = (function () {
   function bore(b, pivot, y, z, r) { b.add(pivot, 'polymer', 'black', K.cyl(r, 0.003, 8), [0, y, z], null, { noWear: true }); }
 
   // ---- A. Issue tube: round receiver running straight into an integral suppressor ----
-  function optionA() {
+  function optionA(noCan) {
     var b = K.builder(), Y = 0.026;
     b.pivot('slide', 'root', [0, 0, 0]); // the bolt at the back of the receiver
-    common(b, { boreY: Y, muzzleZ: -0.312 });
+    common(b, { boreY: Y, muzzleZ: noCan ? -0.152 : -0.312, frame: noCan ? 'bellowNavy' : 'od' });
     // Receiver tube and top rib with sights
     b.add('root', 'steel', 'black', K.cyl(0.0135, 0.125, 10), [0, Y, -0.0175]);
     b.add('root', 'steel', 'black', K.box(0.008, 0.006, 0.118, 0.001), [0, 0.0415, -0.018]);
@@ -64,7 +69,17 @@ var WhisperModel = (function () {
     b.add('slide', 'steel', 'steel', K.cyl(0.0105, 0.026, 8), [0, Y, 0.055]);
     b.add('slide', 'steel', 'steel', K.box(0.032, 0.008, 0.009, 0.0015), [0, Y + 0.004, 0.062]);
     // Lower frame under the receiver
-    b.add('root', 'paint', 'od', K.profile([[0.046, 0.002], [0.046, 0.016], [-0.08, 0.016], [-0.08, 0.004], [-0.068, -0.008], [-0.012, -0.008]], 0.024, 0.002));
+    b.add('root', 'paint', noCan ? 'bellowNavy' : 'od', K.profile([[0.046, 0.002], [0.046, 0.016], [-0.08, 0.016], [-0.08, 0.004], [-0.068, -0.008], [-0.012, -0.008]], 0.024, 0.002));
+    if (noCan) {
+      // The Bellow (2026-11-28): no can. The receiver's front collar, a short bare barrel, a thread cap, the bore
+      b.add('root', 'steel', 'steel', K.cyl(0.0145, 0.008, 12), [0, Y, -0.084]);
+      b.add('root', 'steel', 'black', K.cyl(0.0068, 0.062, 10), [0, Y, -0.117]);
+      b.add('root', 'steel', 'steel', K.cyl(0.0078, 0.008, 10), [0, Y, -0.148]);
+      bore(b, 'root', Y, -0.1515, 0.0035);
+      // Motif: the issue band (one wide, one thin) on the receiver's front collar side of the tube
+      b.add('root', 'paint', 'stencil', K.cyl(0.0138, 0.008, 10), [0, Y, -0.066], null, { noWear: true });
+      b.add('root', 'paint', 'stencil', K.cyl(0.0138, 0.003, 10), [0, Y, -0.056], null, { noWear: true });
+    } else {
     // Integral suppressor: collar, can, front cap, bore
     b.add('root', 'steel', 'steel', K.cyl(0.0172, 0.008, 12), [0, Y, -0.084]);
     b.add('root', 'paint', 'black', K.cyl(0.0165, 0.215, 12), [0, Y, -0.195]);
@@ -73,12 +88,13 @@ var WhisperModel = (function () {
     // Motif: the issue band (one wide, one thin) on the can, the magazine base and a grip plate
     b.add('root', 'paint', 'stencil', K.cyl(0.0169, 0.012, 12), [0, Y, -0.268], null, { noWear: true });
     b.add('root', 'paint', 'stencil', K.cyl(0.0169, 0.004, 12), [0, Y, -0.252], null, { noWear: true });
+    }
     b.add('mag', 'paint', 'stencil', K.box(0.0325, 0.003, 0.053, 0.0006), [0, -0.0545, 0.0188], [-0.07, 0, 0]);
     [1, -1].forEach(function (sx) {
       b.add('root', 'paint', 'stencil', K.box(0.0012, 0.009, 0.026, 0.0004), [sx * 0.0162, -0.022, gripZ(-0.022) + 0.004], [-0.29, 0, 0]);
       b.add('root', 'paint', 'stencil', K.box(0.0012, 0.003, 0.026, 0.0004), [sx * 0.0162, -0.033, gripZ(-0.033) + 0.004], [-0.29, 0, 0]);
     });
-    return finish(b, 'whisper-A');
+    return finish(b, noCan ? 'whisper-N' : 'whisper-A');
   }
 
   // ---- B. Issue slide: square slide, screw-on suppressor, chevrons ----
@@ -145,7 +161,7 @@ var WhisperModel = (function () {
     return g;
   }
 
-  var made = { A: optionA, B: optionB, C: optionC };
+  var made = { A: function () { return optionA(false); }, B: optionB, C: optionC, N: function () { return optionA(true); } };
   return {
     make: function (id) { return (made[id] || optionA)(); },
     grip: function () { return P9Model.grip(); }, // same grip outline and origin as the P-9

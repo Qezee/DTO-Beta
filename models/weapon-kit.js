@@ -526,7 +526,7 @@ var WeaponKit = (function () {
   DECAL.belugaName = function (hex, rand) {
     return canvasDecal(160, 32, function (g, w, h) {
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = 'bold 30px "DIN Condensed", "Arial Narrow", Arial, sans-serif';
-      g.fillText('BELUGA', w / 2, h - 4);
+      g.fillText('ORCA', w / 2, h - 4); // was BELUGA (renamed Orca 2026-11-28)
     }, rand);
   };
   DECAL.belugaLaser = function (hex, rand) {

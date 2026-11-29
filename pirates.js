@@ -170,6 +170,7 @@ var Pirates = (function () {
         if (fresh && PB && spawnSt.spawned > 0 && spawnSt.next - ctx.t > PB.inMax && !anyNear(PB.ifNoneWithin, rd)) { spawnSt.next = inT; spawnSt.near = PB.near || 0; lastSpawn = 'Peak: next batch brought in'; }
       }
     }
+    if (!spawnSt.startDone) { spawnSt.startDone = true; if (C.startCount > 0) startSpawn(C, ctx); } // 2026-11-28: the raid-start batch
     var units = PirateSpawn.units(C, list);
     if (!PirateSpawn.due(spawnSt, C, { t: ctx.t, units: units })) return;
     // D5 (R356): a batch of 2 to 3 at separate out-of-sight spots, or one Raider group; what does not fit under the cap is dropped (at least minSize, else it waits)
@@ -191,6 +192,22 @@ var Pirates = (function () {
     if (rd) spawnSt.next = ctx.t + (spawnSt.next - ctx.t) / rd.rate;
     var names = batch.map(function (t, i) { return t + (t === 'raider' ? ' group' : '') + ' in ' + (spots[i] ? spots[i].space : '?'); });
     lastSpawn = 'batch of ' + batch.length + ' (' + names.join(', ') + ') at ' + Math.round(ctx.t) + ' s';
+  }
+
+  // 2026-11-28 (Laurent): C.startCount Pirates at once when the raid begins, each at its own out-of-sight spot (batch.minSpacing apart)
+  function startSpawn(C, ctx) {
+    var types = PirateSpawn.startBatch(C, Math.random), seenFn = function (s) { return ctx.seen(s.x, 0.5, s.z); }, spots = [], n = 0;
+    var pool = SpawnRules.notCleared(cands, ctx.cleared);
+    types.forEach(function (type) {
+      for (var k = 0; k < C.batch.tries * 4; k++) {
+        var spot = SpawnRules.pick(C.spawn, pool, ctx.player, false, seenFn, Math.random);
+        if (!spot) break;
+        if (spots.some(function (q) { return dist2(q.x, q.z, spot.x, spot.z) < C.batch.minSpacing; })) continue;
+        spots.push(spot); n += spawn(type, spot.x, spot.z, {}).length;
+        return;
+      }
+    });
+    lastSpawn = 'raid start: ' + spots.length + ' of ' + types.length + ' (' + n + ' Pirates)';
   }
 
   // D8: is a living Pirate within `walk` m of walking from you (rd.dist: the director's walking distance from your space)

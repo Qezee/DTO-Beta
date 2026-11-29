@@ -128,20 +128,23 @@ var VariationX = (function () {
   });
 
   // Whisper (look A, issue tube): receiver tube r 0.0135 at y 0.026, can r 0.0165 from z -0.088 to -0.3
-  reg(typeof WhisperModel !== 'undefined' && WhisperModel, 'A', 'a short ribbed rail on the top rib, receiver screws and a ring seam, knurled bolt ears, three bands and a vented front cap on the can, pads and screws on the grip panels, a mag release button, a lanyard ring.', function (s) {
+  // 2026-11-28: the same layer on look N (the Bellow, no can) as key XN, without the can's bands and vented cap
+  function whisperX(s, noCan) {
     var x = s(), b = x.b, Y = 0.026, i;
     rail(b, 'root', 0.043, 0.022, -0.05, 0.01, 'black'); // tops at 0.0495, under the sight line
     [1, -1].forEach(function (sd) { [0.03, -0.05].forEach(function (z) { b.add('root', 'steel', 'steel', K.cyl(0.002, 0.0015, 6), [sd * 0.0138, Y + 0.004, z], SIDE); }); });
     b.add('root', 'polymer', 'polymer', K.cyl(0.0137, 0.0008, 10), [0, Y, -0.03], null, { noWear: true });
     [1, -1].forEach(function (sd) { b.add('slide', 'steel', 'steel', K.cyl(0.0055, 0.006, 8), [sd * 0.017, Y + 0.004, 0.062], SIDE); }); // knurled ear caps
-    [-0.12, -0.16, -0.2].forEach(function (z) { b.add('root', 'steel', 'steel', K.cyl(0.0168, 0.0025, 12), [0, Y, z]); });
-    for (i = 0; i < 6; i++) { var a = i * PI / 3; b.add('root', 'polymer', 'polymer', K.box(0.0025, 0.0025, 0.006), [Math.cos(a) * 0.0145, Y + Math.sin(a) * 0.0145, -0.296], null, { noWear: true }); }
+    if (!noCan) [-0.12, -0.16, -0.2].forEach(function (z) { b.add('root', 'steel', 'steel', K.cyl(0.0168, 0.0025, 12), [0, Y, z]); });
+    if (!noCan) for (i = 0; i < 6; i++) { var a = i * PI / 3; b.add('root', 'polymer', 'polymer', K.box(0.0025, 0.0025, 0.006), [Math.cos(a) * 0.0145, Y + Math.sin(a) * 0.0145, -0.296], null, { noWear: true }); }
     gripPads(b, 0.0166, ['polymer', 'black']);
     screws(b, 'root', 0.0162, [[-0.02, 0.012], [-0.085, 0.04]], 0.0018);
     b.add('root', 'steel', 'black', K.cyl(0.0035, 0.004, 8), [-0.0145, -0.008, -0.012], SIDE);                         // mag release
     lanyard(b, 'root', -0.108, 0.064);
-    return x.done('whisper-X');
-  });
+    return x.done(noCan ? 'whisper-XN' : 'whisper-X');
+  }
+  reg(typeof WhisperModel !== 'undefined' && WhisperModel, 'A', 'a short ribbed rail on the top rib, receiver screws and a ring seam, knurled bolt ears, three bands and a vented front cap on the can, pads and screws on the grip panels, a mag release button, a lanyard ring.', function (s) { return whisperX(s, false); });
+  reg(typeof WhisperModel !== 'undefined' && WhisperModel, 'N', 'the Whisper X detail without the can (the Bellow, 2026-11-28).', function (s) { return whisperX(s, true); }, 'XN', 'XN. Bellow (Variation X, no can)');
 
   // Flare Pistol (look C, orange plastic): frame block at z 0.033, barrel r 0.021 on the barrel pivot (hinge at the grip end)
   reg(typeof FlareModel !== 'undefined' && FlareModel, 'C', 'a ribbed top sight rib and a front blade, three moulded rings and a steel crown on the barrel, a steel break latch and screws on the frame, a white warning plate, pads on the grip.', function (s) {

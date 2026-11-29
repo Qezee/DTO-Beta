@@ -46,6 +46,13 @@ var PirateSpawn = (function () {
     var fit = types.slice(0, Math.max(0, free)), need = C.test ? 1 : C.batch.minSize;
     return fit.length >= need ? fit : null;
   }
+  // 2026-11-28 (Laurent): the raid-start batch, C.startCount Pirates rolled from typeWeights; a group costs its cap units, and the
+  // whole batch stays under maxAlive. Returns the types ([] when startCount is 0).
+  function startBatch(C, rand) {
+    var want = Math.min(C.startCount || 0, C.maxAlive), out = [], used = 0, tries = 0;
+    while (used < want && tries++ < 200) { var t = rollType(C, rand), c = cost(C, t); if (used + c > want) continue; out.push(t); used += c; }
+    return out;
+  }
   // Is a spawn due? ctx: { t, units }. The timer holds at the cap; a spawn happens as soon as a slot frees.
   function due(st, C, ctx) { return C.enabled && ctx.t >= st.next && ctx.units < C.maxAlive; }
   // After a spawn: the next gap (random, R257). In test mode the short test gap
@@ -105,5 +112,5 @@ var PirateSpawn = (function () {
     return out;
   }
 
-  return { create: create, units: units, cost: cost, groupOf: groupOf, isGroup: isGroup, rollType: rollType, rollBatch: rollBatch, fitBatch: fitBatch, due: due, spawned: spawned, failed: failed, loadout: loadout, groupSpots: groupSpots, rollAttach: rollAttach, attachRarity: attachRarity };
+  return { create: create, units: units, cost: cost, groupOf: groupOf, isGroup: isGroup, rollType: rollType, rollBatch: rollBatch, fitBatch: fitBatch, startBatch: startBatch, due: due, spawned: spawned, failed: failed, loadout: loadout, groupSpots: groupSpots, rollAttach: rollAttach, attachRarity: attachRarity };
 })();
