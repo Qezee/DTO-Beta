@@ -5,7 +5,7 @@
 // Shape (CONFIG.hub.stock once it is put in the game; STOCKroom's draft until then):
 //   { restockMin: 8,                         // a raid restocks the traders only if its timer reached this many minutes
 //     traders: { <traderId>: {
-//       sells: { <item key>: { chance: 0..100, rolls: 1, always: false, price: 0, lock: '<flag>' | 'quest:<id>' (optional) } },
+//       sells: { <item key>: { chance: 0..100, rolls: 1, always: false, price: 0, lock: '<flag>' | 'quest:<id>' | 'open' (optional) } },
 //       buysAll: true, buyPrice: 0,          // buys any item at buyPrice (items in `buys` override it)
 //       buys: { <item key>: { price: 0, no: false } },         // no: true = refuses this item; an item it sells and has no
 //                                                              // entry here is bought at half its sell price (R1010)
@@ -39,6 +39,7 @@ var StockRules = (function () {
   function locked(t, key, gate) {
     if (!gate || !t) return false;
     var e = entryOf(t, key);
+    if (e && e.lock === 'open') return false; // 2026-11-28 (Laurent): 'open' = on the shelf from the start, whatever its rarity's lock
     if (e && e.lock) return !opened(String(e.lock), gate);
     if (!t.locks) return false;
     var f = lockOf(t, gate.rarityOf ? gate.rarityOf(key) : null);

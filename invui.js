@@ -786,13 +786,14 @@ var InvUI = (function () {
     InvRules.remove(g0, nw);
     if (!InvRules.place(g, nw, sp.x, sp.y, d.rot)) { InvRules.place(g0, nw, x0, y0, r0); deny(); }
   }
+  // 2026-11-28 (Laurent: a weapon dragged from its slot onto the stash did nothing unless it was put in the grid first): the item
+  // goes straight from its slot into the stash at that spot (first free stash spot if it does not fit there), never through your
+  // grid, so a full grid no longer blocks it. fn(to) is the slot's take-off with a { fn } placement (game.js slotOut).
   function slotToStash(fn, sp, d) {
-    var before = InvRules.allItems(inv).slice();
-    if (!fn()) return;
-    var nw = InvRules.allItems(inv).filter(function (o) { return before.indexOf(o) < 0; })[0]; if (!nw) return;
-    var g0 = InvRules.gridOf(inv, nw) || inv, x0 = nw.x, y0 = nw.y, r0 = nw.rot;
-    InvRules.remove(g0, nw);
-    if (!InvRules.place(st, nw, sp.x, sp.y, d.rot) && !InvRules.autoAdd(st, nw, CONFIG.loot.stackLimit)) { InvRules.place(g0, nw, x0, y0, r0); toast('STASH FULL'); deny(); }
+    fn({ fn: function (x) {
+      if (InvRules.place(st, x, sp.x, sp.y, d.rot) || InvRules.autoAdd(st, x, CONFIG.loot.stackLimit)) return true;
+      toast('STASH FULL'); return false; // the slot's take-off plays the deny and puts it back
+    } });
   }
 
   // Double-click / double tap A on an item in your grid or the worn grid: use a med, take a weapon, equip a light or armour
@@ -1736,7 +1737,7 @@ var InvUI = (function () {
       h.changed(); render(); return;
     }
     if (slotAnywhere(e, d, ssp)) { h.changed(); render(); return; } // 2026-11-27: gear off its slot into a Storage item, an open case or the container
-    if (d.from === 'gear' && d.moved && ssp.inside) { slotToStash(function () { return h.unequipGear(); }, ssp, d); h.changed(); render(); return; } // HUB H3
+    if (d.from === 'gear' && d.moved && ssp.inside) { slotToStash(function (to) { return h.unequipGear(to); }, ssp, d); h.changed(); render(); return; } // HUB H3
     if (d.from === 'gear' && d.moved && h.gearToWeapon) { // 2026-11-22 (Laurent): the equipped light dropped on a weapon (its WEAPON slot, an attachment box, or a weapon in your grid) mounts on it
       var go1 = overAtt(e), gh1 = overHand(e), gg1 = gridSpot(e, d), gw1 = gg1.inside ? InvRules.itemAt(inv, gg1.cx, gg1.cy) : null;
       var gt = go1 ? (attOk(it, go1.w, go1.att) ? { slot: go1.w } : false) : gh1 >= 0 ? (attOk(it, gh1) ? { slot: gh1 } : false) : gw1 && gw1.kind === 'weapon' ? { item: gw1 } : null;
@@ -1759,7 +1760,7 @@ var InvUI = (function () {
       else if (floorOk(e)) h.unequipGear('floor');
       h.changed(); render(); return;
     }
-    if (headZ(d.from) && d.moved && ssp.inside) { var hzs = d.from; slotToStash(function () { return h[HEADZ[hzs].un](); }, ssp, d); h.changed(); render(); return; } // 2026-11-21 HUB H3
+    if (headZ(d.from) && d.moved && ssp.inside) { var hzs = d.from; slotToStash(function (to) { return h[HEADZ[hzs].un](to); }, ssp, d); h.changed(); render(); return; } // 2026-11-21 HUB H3
     if (headZ(d.from)) { // 2026-11-21: a worn helmet or mask, like the armour
       var hsp = gridSpot(e, d), un = h[HEADZ[d.from].un];
       if (!d.moved) un();
@@ -1767,7 +1768,7 @@ var InvUI = (function () {
       else if (floorOk(e)) un('floor');
       h.changed(); render(); return;
     }
-    if (d.from === 'armour' && d.moved && ssp.inside) { slotToStash(function () { return h.unequipArmour(); }, ssp, d); h.changed(); render(); return; } // HUB H3
+    if (d.from === 'armour' && d.moved && ssp.inside) { slotToStash(function (to) { return h.unequipArmour(to); }, ssp, d); h.changed(); render(); return; } // HUB H3
     if (d.from === 'armour') { // R410: the worn armour, like the flashlight
       var asp = gridSpot(e, d);
       if (!d.moved) h.unequipArmour();
@@ -1775,7 +1776,7 @@ var InvUI = (function () {
       else if (floorOk(e)) h.unequipArmour('floor');
       h.changed(); render(); return;
     }
-    if (d.from === 'bag' && d.moved && ssp.inside) { slotToStash(function () { return h.unequipBag(); }, ssp, d); h.changed(); render(); return; } // HUB H3
+    if (d.from === 'bag' && d.moved && ssp.inside) { slotToStash(function (to) { return h.unequipBag(to); }, ssp, d); h.changed(); render(); return; } // HUB H3
     if (d.from === 'bag') { // R419: the worn Storage item, like the armour; it never goes into its own grid
       var bsp = gridSpot(e, d);
       if (!d.moved) h.unequipBag();
@@ -1784,7 +1785,7 @@ var InvUI = (function () {
       else if (wornSpot(e, d).inside) deny();
       h.changed(); render(); return;
     }
-    if (d.from === 'keys' && d.moved && ssp.inside) { slotToStash(function () { return h.unequipWallet(); }, ssp, d); h.changed(); render(); return; }
+    if (d.from === 'keys' && d.moved && ssp.inside) { slotToStash(function (to) { return h.unequipWallet(to); }, ssp, d); h.changed(); render(); return; }
     if (d.from === 'keys') { // 2026-11-28: the worn Keycard Wallet, like the bag; never into its own grid
       var ksp = gridSpot(e, d);
       if (!d.moved) h.unequipWallet();
@@ -1825,7 +1826,7 @@ var InvUI = (function () {
         var mvS = h.detachFrom(d.slot.w, d.slot.att);
         if (mvS && !h.attachTo({ item: stashWeapon(ssp) }, mvS, 'inv')) h.attachTo({ slot: d.slot.w }, mvS, 'inv');
       }
-      else if (ssp.inside) slotToStash(function () { return h.detachFrom(d.slot.w, d.slot.att); }, ssp, d); // 2026-11-22 (Laurent, R1313): into the stash at that spot
+      else if (ssp.inside) slotToStash(function (to) { return h.detachFrom(d.slot.w, d.slot.att, to); }, ssp, d); // 2026-11-22 (Laurent, R1313): into the stash at that spot
       else if ((onto0 && onto0.w !== d.slot.w) || (hw0 >= 0 && hw0 !== d.slot.w)) { // onto the other weapon: off this one, onto that one
         var tw = onto0 ? onto0.w : hw0;
         if (!attOk(it, tw, onto0 && onto0.att)) deny();
@@ -1846,7 +1847,7 @@ var InvUI = (function () {
       var sw = ssp.inside ? stashWeapon(ssp) : null; // 2026-11-22 (Laurent, R1314): onto a weapon right in the stash
       if (sw && sw !== it) { dropAttach(d, { item: sw }); h.changed(); render(); return; }
     }
-    if (d.from === 'hand' && d.moved && ssp.inside) { slotToStash(function () { return h.stowWeapon(d.slot); }, ssp, d); h.changed(); render(); return; } // HUB H3
+    if (d.from === 'hand' && d.moved && ssp.inside) { slotToStash(function (to) { return h.stowWeapon(d.slot, to); }, ssp, d); h.changed(); render(); return; } // HUB H3
     if (d.from === 'hand') { // R411: a weapon out of its slot: into the grid at that spot, or on the floor; a click does nothing
       var wsp = gridSpot(e, d);
       if (d.moved && wsp.inside) { if (!InvRules.canPlace(inv, it, wsp.x, wsp.y, d.rot)) deny(); else h.stowWeapon(d.slot, { x: wsp.x, y: wsp.y, rot: d.rot }); }

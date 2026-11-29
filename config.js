@@ -1455,6 +1455,7 @@ var CONFIG = {
             'grenade:nailGrenade': { chance: 100, rolls: 2, always: false, price: 4 }, // Nail Grenade
             'grenade:flameGrenade': { chance: 100, rolls: 2, always: false, price: 4 }, // Flame Grenade
             'grenade:noiseGrenade': { chance: 100, rolls: 2, always: false, price: 3 }, // Noise Grenade
+            'upgrade:multitool': { chance: 100, rolls: 1, always: true, price: 10, lock: 'open' }, // Multitool: 2026-11-28 (Laurent) sold from the start of the game; 'open' = past his Rare lock (rules/stock.js). Always and 10 Bolts (the Scrapper's price) [CLAUDE]
             // 2026-11-28 (Laurent): a Storage item this trader gives as a quest reward is on the shelf, always, for 400 Bolts once that quest is done (lock: rules/stock.js)
             'storage:rookBag': { chance: 100, rolls: 1, always: true, price: 12, lock: 'quest:improvisedPlumber' }, // Rook Bag (Improvised Plumber); 2026-11-28 (Laurent, R1947): the Matron's price, 12, not 400
             'storage:craftsman': { chance: 100, rolls: 1, always: true, price: 400, lock: 'quest:improvisedSecurity' }, // Craftsman (Improvised Security)
