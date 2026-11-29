@@ -43,12 +43,14 @@ var HealthRules = (function () {
 
   // Damage: the extra bars drain first, then the worn armour's layer (R413 b, p.armourHp), then health.
   // contact: true for Astropod contact damage (the Prime shield blocks it). skipArmour: true = the layer is not touched.
-  function damage(p, n, contact, skipArmour) {
+  // plate (2026-11-29): a number = the plate loses that much on top of health taking all of n (armour tiers); undefined = the old soak
+  function damage(p, n, contact, skipArmour, plate) {
     if (contact && p.shieldT > 0) return 0;
     var fromExtra = Math.min(p.extra, n);
     p.extra -= fromExtra;
     var rest = n - fromExtra;
-    if (!skipArmour && p.armourHp > 0) { var fromArmour = Math.min(p.armourHp, rest); p.armourHp -= fromArmour; rest -= fromArmour; }
+    if (!skipArmour && p.armourHp > 0 && plate !== undefined) p.armourHp = Math.max(0, p.armourHp - plate);
+    else if (!skipArmour && p.armourHp > 0) { var fromArmour = Math.min(p.armourHp, rest); p.armourHp -= fromArmour; rest -= fromArmour; }
     p.hp = Math.max(0, p.hp - rest);
     if (n > 0) p.hurtHit = true; // the game turns this into the hurt slow (CONFIG.player.hurtSlow)
     return n;

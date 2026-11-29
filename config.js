@@ -1033,7 +1033,12 @@ var CONFIG = {
   // Penetration >= Armour Level: full damage; below: half [FIXED]. Armour is never damaged [FIXED].
   penetration: {
     family: { fuel: 1, plasma: 2, melee: 0 },  // [FIXED]; ballistic weapons set their own (R45)
-    belowFactor: 0.5                          // damage multiplier when Penetration < Armour Level [FIXED]
+    belowFactor: 0.5,                         // old rule, used only if `tiers` is missing (and by bites: Astropod contact, eggs)
+    // 2026-11-29 (Laurent): armour tiers, by Penetration minus Armour Level. hit = x the damage that reaches health, plate = x the damage the
+    // armour plate loses (the plate no longer soaks: health takes `hit`, the plate loses `plate` of the raw damage). Level 0 = no armour.
+    // below[0] = 1 under, below[1] = 2 under, below[2] = 3 or more under. Melee and head hits ignore armour.
+    tiers: { above: { hit: 1, plate: 1 }, equal: { hit: 0.8, plate: 1 },
+      below: [{ hit: 0.6, plate: 0.8 }, { hit: 0.4, plate: 0.6 }, { hit: 0.2, plate: 0.4 }] }
   },
 
   // Laurent's 10 weapon picks. Every run starts with the P-9 only (R38). Test key M (was L until 2026-11-21; test only, not in the
@@ -10101,3 +10106,48 @@ CONFIG.audio.sampleFx.whiz.alt = [{ s: 'whizBullet', vol: 0.8, len: 0.99, fade: 
   { s: 'whizBy', vol: 0.8, len: 0.66, fade: 0.3, hp: 250 }]; // 2026-11-29 (Laurent): his whizz-by, a third take
 CONFIG.audio.sampleHits.mats.pirate.alt = [{ s: 'hitFleshB', vol: 1.0, len: 0.64, fade: 0.2 },
   { s: 'hitFleshC', vol: 1.0, len: 0.455, fade: 0.15 }]; // 2026-11-29 (Laurent): his second bullet impact, a third take
+
+// ---- 2026-11-29 (Laurent): balance pass from his edited sheets (balance/weapons-ranged-2026-11-29.csv, enemies-2026-11-29.csv).
+// Only the numbers his sheet changed. Weapons that copy another (`like`) get the value set on themselves so a base change cannot leak.
+(function () {
+  var W = CONFIG.weapons;
+  function set(id, o) { for (var k in o) W[id][k] = o[k]; }
+  set('torch', { penetration: 0 }); set('torchPirate', { penetration: 0 });
+  set('welder', { penetration: 1 });                                  // keeps its 1 (it copies the Torch)
+  set('basilisk', { penetration: 0 });
+  set('muncher', { headMultiplier: 1, penetration: 0 });
+  set('bulkhead', { headMultiplier: 1, penetration: 0 });
+  set('whisper', { bodyDamage: 16, headMultiplier: 2 });
+  set('furnace', { bodyDamage: 16, magSize: 60, penetration: 0 });
+  set('smg', { bodyDamage: 20, headMultiplier: 2, penetration: 0 });
+  set('pulse', { bodyDamage: 20, headMultiplier: 2 });
+  set('vulcan', { penetration: 0 });
+  set('pocketShotgun', { bodyDamage: 20, headMultiplier: 1, penetration: 0 });
+  set('arc', { bodyDamage: 20, headMultiplier: 1.5 });
+  set('simplePistol', { bodyDamage: 20, headMultiplier: 2, magSize: 11, penetration: 0 });
+  set('blaster', { bodyDamage: 24 });
+  set('bellow', { bodyDamage: 24, headMultiplier: 2, penetration: 0 });
+  set('raptor', { bodyDamage: 24 });
+  set('bullpup', { bodyDamage: 24, headMultiplier: 2, penetration: 1 });
+  set('carbine', { bodyDamage: 30, headMultiplier: 2.5, penetration: 1 });
+  set('carbineQ', { bodyDamage: 30, headMultiplier: 2.5, penetration: 1 });
+  set('coil', { magSize: 6, penetration: 2 });
+  set('beluga', { bodyDamage: 45, headMultiplier: 3, penetration: 2 }); // keeps its 2 (it copies the Carbine)
+  set('flare', { bodyDamage: 50, headMultiplier: 1.5, penetration: 0 });
+  set('pulseCannon', { bodyDamage: 50, headMultiplier: 2, magSize: 4 });
+  set('p9', { bodyDamage: 50 });
+  set('t00b', { headMultiplier: 2.5 });
+  set('rifle', { magSize: 4 });
+  // Enemies: Rat, Seeker, Bandit 75 HP; Astropods have no head armour; Stalker 140 HP, Armour 1 body and head (data only, no Stalker fight code yet)
+  CONFIG.pirates.hpByType.rat = 75; CONFIG.pirates.hpByType.seeker = 75; CONFIG.pirates.hpByType.bandit = 75;
+  CONFIG.astropods.size.headArmour.level = 0;
+  CONFIG.stalkers.hp = 140; CONFIG.stalkers.armour = { body: 1, head: 1 };
+})();
+
+// ---- 2026-11-29 (Laurent): armour plate HP from his sheet (balance/armour-2026-11-29.csv). Levels unchanged. Pirates wear the same
+// plates (Bandit, Hunter, Raider pirateArmour1; Rogue pirateArmour2; Mercenary, Ex-Marine armourUncommon), so they follow.
+(function () {
+  var S = CONFIG.armour.stats;
+  S.armourCommon.hp = 30; S.armourUncommon.hp = 45; S.armourRare.hp = 60; S.armourEpic.hp = 75; S.armourPrime.hp = 100;
+  S.pirateArmour1.hp = 50; S.pirateArmour2.hp = 60;
+})();

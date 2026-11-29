@@ -226,7 +226,22 @@ var CombatRules = (function () {
   // Melee (bare or a melee weapon) ignores armour altogether (Laurent, after Round 14)
   function ignoresArmour(src) { return !!src && (src.family === 'melee' || src.ignoresArmour === true); }
   // Damage after armour: unchanged if Penetration >= Armour Level, otherwise x belowFactor (half) [FIXED]
-  function armoured(dmg, pen, level, belowFactor) { return pen >= level ? dmg : dmg * belowFactor; }
+  // 2026-11-29 (Laurent): armour tiers. gap = Penetration - Armour Level. Above: full damage through, the plate takes it all. Equal: x0.8
+  // through, the plate takes it all. Below by 1, 2, 3: x0.6, x0.4, x0.2 through and the plate takes x0.8, x0.6, x0.4 (CONFIG.penetration.tiers).
+  // Level 0 = no armour: always full. With no tiers in the config the old rule (pen >= level full, else x belowFactor) is used.
+  function armourTier(pen, level) {
+    var T = typeof CONFIG !== 'undefined' && CONFIG.penetration && CONFIG.penetration.tiers;
+    if (!(level > 0)) return { hit: 1, plate: 1 };
+    if (!T) return { hit: pen >= level ? 1 : (CONFIG.penetration.belowFactor || 0.5), plate: 1 };
+    var gap = pen - level;
+    if (gap > 0) return T.above;
+    if (gap === 0) return T.equal;
+    return T.below[Math.min(T.below.length, -gap) - 1];
+  }
+  function armoured(dmg, pen, level, belowFactor) {
+    if (typeof CONFIG !== 'undefined' && CONFIG.penetration && CONFIG.penetration.tiers) return dmg * armourTier(pen, level).hit;
+    return pen >= level ? dmg : dmg * belowFactor;
+  }
 
   // Contact damage stacks [FIXED]: n touching Astropods each deal perSec.
   function contactDamage(n, perSec, dt) { return n * perSec * dt; }
@@ -460,7 +475,7 @@ var CombatRules = (function () {
     weaponDef: weaponDef, spreadDir: spreadDir, castAll: castAll, centre: centre, chainTargets: chainTargets, coneTargets: coneTargets,
     castSoft: castSoft, castThrough: castThrough, createWeapon: createWeapon, fire: fire, startReload: startReload, sprintCancel: sprintCancel, step: step, addAmmo: addAmmo,
     falloff: falloff, gunDamage: gunDamage, meleeDamage: meleeDamage, contactDamage: contactDamage,
-    reloadDuration: reloadDuration, toggleSelect: toggleSelect, selectOf: selectOf, selectModes: selectModes, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
+    reloadDuration: reloadDuration, toggleSelect: toggleSelect, selectOf: selectOf, selectModes: selectModes, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, armourTier: armourTier, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
     raySphere: raySphere, rayBox: rayBox, cast: cast,
     kindsOf: kindsOf, syncRounds: syncRounds, loadRounds: loadRounds, nextKind: nextKind, ammoCfg: ammoCfg,
     blooms: blooms, bloomShot: bloomShot, bloomStep: bloomStep, moveSpread: moveSpread, coneDeg: coneDeg, crouchRecoil: crouchRecoil, pullDown: pullDown

@@ -3839,13 +3839,13 @@
   // Furnace) 'fire', else 'hit' (red). hitTint adds k to that glow
   function tintOf(wd) { return wd && wd.hurtTint ? wd.hurtTint : wd && wd.family === 'fuel' ? 'fire' : 'hit'; }
   function hitTint(wd, k) { var t = tintOf(wd); if (t === 'shock') shockFlash = Math.min(1, shockFlash + k); else if (t === 'fire') fireFlash = Math.min(1, fireFlash + k); else hurtFlash = Math.min(1, hurtFlash + k); }
-  function hurtByPirate(dmg, from, part, how) { // how: 'melee' for a blow (always red)
+  function hurtByPirate(dmg, from, part, how, plate) { // how: 'melee' for a blow (always red)
     if (part === 'head') { if (playerHeadLevel(from) > 0) Sfx.helmetHit(1, true); else Sfx.fleshHead(1); } // 2026-11-21 (Laurent): a round on your helmet clanks (heard from inside it); on a bare head (or the bare part of it), the flesh headshot. God mode too
     if (god || dmg <= 0) return;
     blame(from && from.type ? 'pirate:' + (from.type === 'raider' && from.leader ? 'raiderLeader' : from.type) : 'pirate');
     var hp0 = player.hp, pwd = from && from.wd;
     if (how === 'melee') bleedHit(hp0, dmg, null, 'pirateMelee', from, 'melee'); // 2026-11-28 Bleeds: a blow 1 in 4 (rolled after the damage below)
-    if (HealthRules.damage(player, dmg, false, part === 'head' && CONFIG.armour.headshotsIgnore) > 0) { run.damageTaken += dmg; var hwd = how === 'melee' ? null : from && from.wd, tinted = tintOf(hwd) !== 'hit'; hitTint(hwd, 0.5 + (tinted ? CONFIG.player.biteHit.flash : 0)); biteHit(from, tinted); Sfx.hitBody('gun'); } // TODO sound: a player-hit-by-bullet cue // tinted: the hit flash's share goes to its colour, so it is as strong as the red
+    if (HealthRules.damage(player, dmg, false, part === 'head' && CONFIG.armour.headshotsIgnore, plate) > 0) { run.damageTaken += dmg; var hwd = how === 'melee' ? null : from && from.wd, tinted = tintOf(hwd) !== 'hit'; hitTint(hwd, 0.5 + (tinted ? CONFIG.player.biteHit.flash : 0)); biteHit(from, tinted); Sfx.hitBody('gun'); } // TODO sound: a player-hit-by-bullet cue // tinted: the hit flash's share goes to its colour, so it is as strong as the red
     if (how === 'melee') bleedRoll(hp0); else if (!(pwd && pwd.fireMode === 'stream')) { bleedHit(hp0, dmg, pwd, 'pirate', from, 'gun'); bleedRoll(hp0); } // a flame stream is a drain: never (R1924)
   }
   // ---- 2026-11-28 (Laurent): Bleeds (CONFIG.bleed, rules/bleed.js). An enemy hit that took health (R1925: not one the armour layer

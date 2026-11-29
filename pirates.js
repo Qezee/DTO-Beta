@@ -1648,8 +1648,9 @@ var Pirates = (function () {
       var lvl = ctx.playerArmour ? ctx.playerArmour() : CONFIG.player.armourLevel; // R412: the worn armour's level
       lvl = CombatRules.armourLevel({ body: lvl, head: lvl }, part, false, 0, CONFIG.armour.headshotsIgnore); // 2026-11-16: a head hit ignores it
       if (part === 'head' && ctx.playerHead) lvl = ctx.playerHead(p); // 2026-11-21 (R1105): your helmet or mask, on the part this shot lands
-      dmg = CombatRules.armoured(dmg, CombatRules.penetration(wd, P2), lvl, P2.belowFactor);
-      ctx.hurtPlayer(dmg, p, part);
+      var tier = CombatRules.armourTier(CombatRules.penetration(wd, P2), lvl), raw = dmg; // 2026-11-29: the plate loses tier.plate of the raw damage, health takes tier.hit
+      dmg = raw * tier.hit;
+      ctx.hurtPlayer(dmg, p, part, undefined, lvl > 0 && part !== 'head' ? raw * tier.plate : undefined);
       stats.shotHits = (stats.shotHits || 0) + 1; stats.dmgToYou = (stats.dmgToYou || 0) + dmg; // 2026-11-18: the run report
     } else if (t.pod) {
       if (wd.podDamageMult && kind === 'gun') dmg *= wd.podDamageMult;
@@ -1677,9 +1678,10 @@ var Pirates = (function () {
     var head = part === 'head' && CONFIG.armour.headshotsIgnore, lvl = p.armourHp > 0 && !head ? p.armourLvl : C.armourLevel; // 2026-11-17: worn armour (Mercenary)
     var helm = part === 'head' && p.helmetId ? helmetLevel(p, hf) : 0; // 2026-11-21 (R1105, R1106): its helmet, face or skull
     if (helm > 0) lvl = Math.max(head ? 0 : lvl, helm);
-    if (!CombatRules.ignoresArmour(src)) dmg = CombatRules.armoured(dmg, CombatRules.penetration(src, P2), lvl, P2.belowFactor);
+    var raw = dmg, tier = CombatRules.ignoresArmour(src) ? { hit: 1, plate: 1 } : CombatRules.armourTier(CombatRules.penetration(src, P2), lvl);
+    dmg = raw * tier.hit; // 2026-11-29 (Laurent): armour tiers: health takes tier.hit of the damage and the plate loses tier.plate of it, both (no soak)
     var soak = 0, hpBefore = p.hp;
-    if (p.armourHp > 0 && !head) { soak = Math.min(p.armourHp, dmg); p.armourHp -= soak; dmg -= soak; } // its layer takes the hit first, as yours
+    if (p.armourHp > 0 && !head && !CombatRules.ignoresArmour(src)) { soak = Math.min(p.armourHp, raw * tier.plate); p.armourHp -= soak; }
     p.hp -= dmg; p.hurtT = 0.3; p.slowT = C.hurtSlow.time;
     if (dmg > 0) bleedRoll(p, kind, src, byActor); // 2026-11-28 Bleeds: only a hit that took health (R1925)
     var byYou = !!(byActor && env.ctx && byActor === env.ctx.player);
