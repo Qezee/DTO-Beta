@@ -2077,7 +2077,9 @@ var CONFIG = {
                   { kind: 'mark', map: 'ring-station', rooms: ['ccc'], text: 'Mark the Communication Control Centre', was: 5 },
                   { kind: 'reach', map: 'ring-station', rooms: ['cc'], or: { marks: ['cc'] }, text: 'Get to the Command Center' },
                   { kind: 'mark', map: 'ring-station', rooms: ['cc'], text: 'Mark the Command Center', was: 6 }],
-          rewards: { xp: 50, credits: 10 } }
+          // 2026-11-29 (Laurent: "The Strix shouldn't be found in any loot pool, but be offered as a reward for finishing the Quest
+          // Rogue Signal"): the Strix with the quest's other rewards.
+          rewards: { xp: 50, credits: 10, items: [{ item: 'weapon:strix', count: 1 }] } }
       ],
       // 2026-11-27 (Fear Factor): nightVision true = Night Vision (the Darksights) counts as a flashlight too (R1577, Laurent: "yes"); toast: the
       // line shown once when a light comes on in a raid such a quest wanted dark (after the quest's name)
@@ -2531,6 +2533,7 @@ var CONFIG = {
     // Bio-class drop when slain [Laurent: about 20%, more and better from bigger ones, less and low rarity from smaller ones]
     bio: {
       chance: [0.10, 0.20, 0.30], // drop chance at 0.8 (smallest non-tiny), at s = 1, at the largest (linear in between)
+      milestone: { kills: 100, item: 'broodGland' }, // 2026-11-29 (Laurent): the 100th Astropod slain in a single raid (tiny ones count, Manglers do not) always drops this Bio item, on top of the normal roll
       tinyChance: 0,         // tiny ones (s < size.tinyBelow) never drop Bio [Laurent, 2026-11-10]
       tilt: 2,               // rarity weight x tilt^(rank x size), rank 0 = Common .. 4 = Prime; size -1 smallest .. +1 largest
       lowOnlyBelow: 0.9,     // smaller than this: only these rarities can drop...
@@ -9990,7 +9993,29 @@ Object.assign(CONFIG.weaponModels.colours, {
   basiliskRed: 0xb3201a,     // Basilisk: the red guard bar, bands and ring
   basiliskGlow: 0xff7a1e,    // Basilisk: the fins glowing in the shroud's face ('ember')
   basiliskPad: 0x2a2a2a,     // Basilisk: the grip's square pads
-  basiliskCable: 0x3a5a8a    // Basilisk: the blue cable over the top
+  basiliskCable: 0x3a5a8a,   // Basilisk: the blue cable over the top
+  // Raptor looks C to F (2026-11-29, Laurent's concept sheet of four rifles) [CLAUDE shades from the sheet]
+  arOlive: 0x4a5a3a,      // C: the olive body
+  arGreen: 0x3cc43c,      // C: the bright green magazine and foregrip
+  arBlack: 0x2a2b2c,      // the dark lower, rail, sights, stock frames
+  arGreyLight: 0x8e9294,  // the light grey top cover
+  arGreyDark: 0x3e4143,   // D, F: shroud and barrels, optics
+  arSilver: 0xc4c8cc,     // the bolt in its window, the charging knob
+  arBrown: 0xa8622c,      // D: the sheet's brown stock and grip, as bakelite (no wood)
+  arTan: 0xd6c08a,        // E: tan handguard, grip and stock
+  arMud: 0x6e5a36,        // E: the brown lower
+  arBrownShroud: 0x7a6236, // E: the brown twin shroud
+  arWhite: 0xe6e6e0,      // E straps, F's barrel band
+  arRed: 0xd83c26,        // red marks, F's receiver block, laser lens
+  arOrange: 0xc8541e,     // F: the orange magazine
+  // Raptor G and H (2026-11-30, Laurent's two-tone FDE photo) [CLAUDE shades read from the photo]
+  arBronze: 0x6b4a39,     // the bronze front: handguard, vented block, barrels
+  arSand: 0xa88866,       // the sand receiver, cover and rail
+  arSandDark: 0x8a6c50,   // H: recessed panels, logo square, stippling, magazine ribs
+  arSandPoly: 0xb89a70,   // the sand polymer magazine, grip and stock
+  arBronzeW: 0x7a5442,    // H: warmer bronze
+  arSandW: 0xb8957a,      // H: warmer rose-tan receiver
+  arSandPolyW: 0xc7a47c   // H: warmer sand polymer
 });
 CONFIG.weaponModels.budget.raptor = 3600;   // the Carbine's class [CLAUDE]
 CONFIG.weaponModels.budget.basilisk = 4600; // the shroud's fins and studs [CLAUDE]
@@ -10025,9 +10050,10 @@ CONFIG.weaponAnim.basilisk = 'pulseCannon';
   }
   // ---- Raptor ----
   var RT = 0.108, RS = 0.85; // RaptorModel.sightLine and the view's scale
-  WM.views.raptor = { model: 'RaptorModel', option: 'A', scale: RS, hip: [0.12, -0.16, -0.24], aim: [0, -RT * RS, -0.25], yaw: 0, pitch: 0 };
+  WM.views.raptor = { model: 'RaptorModel', option: 'H', // H, F's shape in the FDE loop 2 textures [FIXED: Laurent 2026-11-30, "use F, but have no base Sight"; textures looped from his photo, H the latest]
+    scale: RS, hip: [0.12, -0.16, -0.24], aim: [0, -RT * RS, -0.25], yaw: 0, pitch: 0 };
   var rm = { sight: { parent: 'root', at: [0, 0.098, -0.06], riser: 0.012 }, laser: { parent: 'root', at: [0, 0.022, -0.4] } };
-  A.mounts.raptor = { A: rm, B: rm };
+  A.mounts.raptor = { A: rm, B: rm, C: rm, D: rm, E: rm, F: rm, G: rm, H: rm }; // C to F: the long top rail (top 0.093) [CLAUDE]
   copyKey(CONFIG, 'carbine', 'raptor');
   var rc = VM.reload.guns.carbine, rr = {}; for (var k in rc) rr[k] = rc[k];
   rr.rack = [0.032, 0.06, -0.07]; VM.reload.guns.raptor = rr; // the charging handle on the right of the receiver
@@ -10150,4 +10176,117 @@ CONFIG.audio.sampleHits.mats.pirate.alt = [{ s: 'hitFleshB', vol: 1.0, len: 0.64
   var S = CONFIG.armour.stats;
   S.armourCommon.hp = 30; S.armourUncommon.hp = 45; S.armourRare.hp = 60; S.armourEpic.hp = 75; S.armourPrime.hp = 100;
   S.pirateArmour1.hp = 50; S.pirateArmour2.hp = 60;
+})();
+
+// ---- 2026-11-29 (Laurent: "Let's make a weapon concept for an Epic shotgun called the Strix. It's a semi-automatic shotgun with a 12 Shell
+// Mag."; his picture: a grey AK-style carbine with a curved tan magazine, a slotted handguard, a vertical foregrip and a skeleton stock).
+// In the game since 2026-11-29 as the Rogue Signal quest's reward only (see the end of this block); until then concept only. The STRIX: Epic [FIXED], semi-auto [FIXED], loads Shells
+// from a 12-shell magazine [FIXED], one shell a pull, swapped whole on a reload (not shell by shell). Pellets as the Bulkhead 12 (8 a
+// shell), a little tighter and faster [CLAUDE numbers]; the balance pass's Shell rule: head x1, penetration 0. Moves and reloads like
+// the Military Carbine (every 'carbine' table copied, the rack point on its own charging handle), sounds like the Pocket Shotgun (a blast,
+// no pump: every CONFIG.audio table keyed 'pocketShotgun' forced on) and its flash [CLAUDE]. Attachments [CLAUDE]: Sight (top rail),
+// Muzzle (the shell-gun list, Choke included) and Tactical (handguard side); no Mag (built in). Since 2026-11-29 (Laurent) no built-in
+// stock or foregrip: the Stock slot (every stock) and the Grip slot (the Carbine's grips) [FIXED].
+// Model: src/models/strix.js (StrixModel), looks A (the picture: grey, black, tan magazine) and B (black, tan magazine).
+Object.assign(CONFIG.weaponModels.colours, {
+  strixGrey: 0x7c7e7b,      // Strix A: the grey receiver and stock (the picture) [CLAUDE shade]
+  strixBodyBlack: 0x262729, // Strix B: black receiver and stock
+  strixBlack: 0x2b2c2b,     // Strix: the handguard, rails and foregrip
+  strixDark: 0x161718,      // Strix: grip, sights, barrel, flash hider, small parts
+  strixTan: 0x806a54,       // Strix: the tan polymer magazine
+  strixRubber: 0x121314,    // Strix: butt pad and foregrip rings
+  // looks C and D (Laurent's second picture, 2026-11-29: "using this colour scheme") [CLAUDE shades from the picture]
+  strixOlive: 0x4a4b3d,     // Strix C, D: the dark olive receiver and the handguard's front block
+  strixGreen: 0x4c6e3e,     // Strix C, D: the olive green handguard, grip and foregrip (more muted than the magazine)
+  strixMagGreen: 0x6cc250,  // Strix C, D: the bright green magazine (its rims)
+  strixMagFace: 0x54a03e,   // Strix C, D: the magazine's recessed sides, a shade darker than the rims
+  strixMagDeep: 0x3f7f33,   // Strix C, D: the notches, ribs and grooves (darker green)
+  strixStockBlack: 0x242520, // Strix C, D: the black skeleton stock (no built-in stock since 2026-11-29; kept for the record)
+  // E "Checker" (Laurent's third picture) and F "Seafoam" (his fourth), 2026-11-29 [CLAUDE shades from the pictures]
+  strixCheckBlack: 0x1f2020, // Strix E: worn black steel body, handguard, block, rail, magazine sides
+  strixCheckRim: 0x2c2d2d,   // Strix E: the magazine's rims
+  strixCheckWhite: 0xd9d6cc, // Strix E: the checkered band's white squares
+  strixBakelite: 0x5a2a1e,   // Strix E: red-brown bakelite grip (the picture's butt; no wood)
+  strixBrass: 0xb38b40,      // Strix E: rivets, charging handle knob, safety tab, trigger guard
+  strixShellRed: 0xb3392c,   // Strix E: magazine notches and floor lip (the shell caps)
+  strixSeafoam: 0x86bea5,    // Strix F: chipped seafoam paint
+  strixGunmetal: 0x3e4142,   // Strix F: rail, front block, magazine rims, rivets
+  strixStencil: 0xc8692a,    // Strix F: orange stencil marks (grooves, notches)
+  strixCopper: 0x9a5a36,     // Strix F: the copper trigger guard
+  strixRubberBlack: 0x1c1d1d // Strix F: black rubber grip
+});
+CONFIG.weaponModels.budget.strix = 4400; // the Carbine's class (3,600), raised for C and D's magazine and handguard detail [CLAUDE]
+// 2026-11-29 (Laurent: "make the Strix mechanically work like a semi-automatic Bulkhead with an increased rate of fire"): its stats are
+// the Bulkhead 12's (after the balance pass: pellets, damage, head x1, penetration 0, spread, falloff, range, recoil, shove), with a
+// 12-shell magazine swapped whole [FIXED earlier] and a shot every 0.3 s (the Bulkhead pumps every 0.8 s) [CLAUDE number]. The Bulkhead's
+// screen shake and gun kick too (shorter, to fit the faster rate) [CLAUDE]. Reload motion, sound and flash as before.
+CONFIG.weapons.strix = (function () {
+  var bh = CONFIG.weapons.bulkhead, w = {}, k;
+  for (k in bh) w[k] = bh[k];
+  delete w.shellTime; delete w.reloadMode;
+  w.name = 'STRIX';
+  w.magSize = 12; w.ammoPerRound = 1;        // a 12-shell magazine, one shell a pull [FIXED: Laurent]
+  w.reloadMode = 'mag'; w.reloadTime = 2.6;  // the magazine swapped whole, not shell by shell [CLAUDE]
+  w.fireInterval = 0.3;                      // semi-auto, faster than the Bulkhead's 0.8 [FIXED: "increased rate of fire"; number CLAUDE]
+  w.headMultiplier = 2; w.penetration = 1;   // [FIXED: Laurent 2026-11-29, "Contrary to the Bulkhead, the Strix's Pellets should have a 2x
+                                             // headshot multiplier and a base penetration of 1"] (the Bulkhead: x1, 0)
+  return w;
+})();
+CONFIG.weaponAnim.strix = 'carbine';
+(function () {
+  var A = CONFIG.attachments, WM = CONFIG.weaponModels, VM = CONFIG.anim.viewmodel, it, d, k;
+  function copyKey(root, from, to, force) { // every table under root keyed `from` gets a `to` copy (objects only), as the Raptor's block
+    var seen = [];
+    (function walk(o) {
+      if (!o || typeof o !== 'object' || Array.isArray(o) || seen.indexOf(o) >= 0) return;
+      seen.push(o);
+      if (o !== CONFIG.weapons && Object.prototype.hasOwnProperty.call(o, from) && (force || o[to] === undefined)) o[to] = o[from];
+      for (var key in o) if (key !== to) walk(o[key]);
+    })(root);
+  }
+  var ST = 0.132, SS = 0.85; // StrixModel.sightLine and the view's scale
+  WM.views.strix = { model: 'StrixModel', option: 'F', /* 2026-11-29: Laurent picked F Seafoam */ scale: SS, hip: [0.12, -0.16, -0.24], aim: [0, -ST * SS, -0.25], yaw: 0, pitch: 0 };
+  // 2026-11-29 (Laurent: "remove the base stock and the base grip, but player can equip one of the currently existing attachments"):
+  // a Stock mount on the receiver's back socket and a Grip mount on the bottom rail (A, B) or the rail under the front block (C to F)
+  function mount(fg) { return { sight: { parent: 'root', at: [0, 0.114, -0.2], riser: 0.012 }, muzzle: { parent: 'root', at: [0, 0.056, -0.627], r: 0.018 },
+    laser: { parent: 'root', at: [0.028, 0.06, -0.45], side: true }, stock: { parent: 'root', at: [0, 0.04, 0.055], len: 0.25 },
+    foregrip: { parent: 'root', at: [0, 0.009, fg] } }; }
+  var sm = mount(-0.4), sc = mount(-0.465);
+  A.mounts.strix = { A: sm, B: sm, C: sc, D: sc, E: sc, F: sc };
+  copyKey(CONFIG, 'carbine', 'strix');
+  // the Bulkhead's shot shake and gun kick (2026-11-29, "like a semi-automatic Bulkhead"), each cut to 0.28 s for a shot every 0.3 s
+  [CONFIG.gunFeel.shake, CONFIG.anim.viewmodel.recoil].forEach(function (t) { if (t.bulkhead) { var c = {}; for (var q in t.bulkhead) c[q] = t.bulkhead[q]; if (c.time > 0.28) c.time = 0.28; t.strix = c; } });
+  copyKey(CONFIG.audio, 'pocketShotgun', 'strix', true); // a shotgun blast, not the Carbine's shot
+  WM.muzzle.guns.strix = WM.muzzle.guns.pocketShotgun;   // an orange flash
+  // 2026-11-29 (Laurent: "Let's make this the Strix's shooting sound, and the second sound is the reload sound") [FIXED: which file]:
+  // the shot is his USAS-12 take (gunStrix, the blast 0.02 s in, 1.41 s with its tail); the reload his gun reload take in two cuts: the
+  // magazine out (strixMagOut, its click 0.05 s in) on the drop (out 0.07 of 2.6 s), the magazine in (strixMagIn, the slam 0.13 s in) on
+  // the seat (0.7; from empty out 0.06, seat 0.57). Cuts in src/tools/cut-shot-sounds-1129.sh, sources in assets/CREDITS.md; shaping,
+  // timing and levels [CLAUDE]. Replaces the Pocket Shotgun's shot and break-open sounds copied above. Nothing on the handle rack.
+  CONFIG.audio.sampleGun.weapons.strix = { s: 'gunStrix', vol: 1.0, rate: 1.0, len: 1.41, fade: 0.45, hp: 35, lp: 20000, lowF: 110, low: 1, midF: 2000, mid: 0, drive: 1.5, room: 1, pulse: 0 };
+  var so = { s: 'strixMagOut', vol: 0.55, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.2, fade: 0.08, hp: 80, lp: 18000 },
+    si = { s: 'strixMagIn', vol: 0.6, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.4, fade: 0.12, hp: 80, lp: 18000 };
+  CONFIG.audio.sampleReload.guns.strix = { cues: [Object.assign({ at: 0.051 }, so), Object.assign({ at: 0.65 }, si)],
+    empty: [Object.assign({ at: 0.041 }, so), Object.assign({ at: 0.52 }, si)] };
+  var rc = VM.reload.guns.carbine, rr = {}; for (k in rc) rr[k] = rc[k];
+  rr.rack = [0.034, 0.062, -0.175]; VM.reload.guns.strix = rr; // the charging handle on the right of the receiver
+  A.weapons.push('strix'); // every Sight fits
+  for (it in A.items) {
+    d = A.items[it]; if (!Array.isArray(d.fits)) continue;
+    if (d.slot === 'tactical' && d.fits.indexOf('carbine') >= 0 && d.fits.indexOf('strix') < 0) d.fits.push('strix');
+    else if (d.slot === 'muzzle' && d.fits.indexOf('bulkhead') >= 0 && d.fits.indexOf('strix') < 0) d.fits.push('strix');
+    else if (d.slot === 'grip' && d.fits.indexOf('carbine') >= 0 && d.fits.indexOf('strix') < 0) d.fits.push('strix'); // 2026-11-29: the Grip slot
+    else if (d.slot !== 'tactical' && d.slot !== 'muzzle' && d.slot !== 'sight' && d.slot !== 'grip' && d.slot !== 'stock') d.fits = d.fits.filter(function (id) { return id !== 'strix'; });
+  }
+  if (A.noMag.indexOf('strix') < 0) A.noMag.push('strix');
+  // 2026-11-29 (Laurent: "The Strix shouldn't be found in any loot pool, but be offered as a reward for finishing the Quest Rogue
+  // Signal") [FIXED]: in the game, Epic (its rarity), a real weapon, never a random roll (handPlacedOnly), in no pool, shop or test
+  // loadout; the Rogue Signal quest gives it (CONFIG.hub.quests.list rogueSignal rewards). index.html loads models/strix.js.
+  var L = CONFIG.loot;
+  L.weaponsByRarity.epic.push('strix');
+  L.realWeapons.push('strix');
+  L.handPlacedOnly.push('weapon:strix');
+  // 2026-11-29 (Laurent: "actually remove it from the range for now"): no Shooting Range rack; guns listed here are left off the range
+  // on purpose (range.test.js reads it).
+  var HR = CONFIG.hubWalk.range; HR.offRange = HR.offRange || []; if (HR.offRange.indexOf('strix') < 0) HR.offRange.push('strix');
 })();

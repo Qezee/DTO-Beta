@@ -375,6 +375,21 @@ var WeaponKit = (function () {
       });
       rustSpecks(c, 10, 1.4);
       for (var i = 0; i < 6; i++) scratch(c, c.rand() * c.n, c.rand() * c.n, (c.rand() - 0.5) * 0.8, 2 + c.rand() * 5, 0.25);
+    },
+    // 2026-11-30 (Raptor looks G and H, Laurent's photo of a two-tone FDE rifle): anodized or Cerakoted aluminium. An even satin colour,
+    // a very fine matte grain, faint mottling, soft satin sheen; wear shows as a slightly paler rub on the high spots, never bare silver,
+    // and only a little grime. Appended last so the other kinds keep their seeds.
+    anodized: function (c) {
+      var mott = noiseField(c.n, 5, c.rand), fine = noiseField(c.n, 30, c.rand);
+      var pale = c.base.map(function (v) { return Math.min(255, v * 1.1 + 14); });
+      c.each(function (x, y) {
+        var m = mott(x, y), f = fine(x, y), g = c.rand();
+        c.mul(x, y, 0.97 + (m - 0.5) * 0.06 + (g - 0.5) * 0.03); c.setS(x, y, 0.3 + (f - 0.5) * 0.08); c.setH(x, y, 0.5 + (g - 0.5) * 0.02);
+        if (m > 0.78) { c.mix(x, y, pale, (m - 0.78) * 1.6); c.mulS(x, y, 1.25); } // rubbed paler where hands and gear touch
+      });
+      grime(c, 0.18, 3);
+      for (var i = 0; i < 8; i++) { var x0 = c.rand() * c.n, y0 = c.rand() * c.n, a = (c.rand() - 0.5) * 0.5, len = 2 + c.rand() * 6;
+        for (var s = 0; s < len; s++) { var px = x0 + Math.cos(a) * s, py = y0 + Math.sin(a) * s; c.mix(px, py, pale, 0.35); c.setS(px, py, 0.45); } }
     }
   };
   // Noise with different cell counts across (u) and along (v): long patches on a bar. Tiles like noiseField.
@@ -637,7 +652,7 @@ var WeaponKit = (function () {
     var cv = c.out();
     var m = new THREE.MeshPhongMaterial({
       map: tex(cv.map, smooth), bumpMap: tex(cv.bump, true), bumpScale: V.bumpScale,
-      specularMap: tex(cv.spec, smooth), specular: V.specular, shininess: ({ cloth: 8, glove: 8, bone: 14, rusty: 14, filthy: 12, scorch: 20, ember: 4, plastic: 26, mangled: 22, wood: 16, plasma: 4, winding: 50, synth: 18, porcelain: 70, bakelite: 48, coilwire: 60, glass: 90, rustbar: 10, bluebar: 30, wornbar: 24 })[kind] || V.shininess,
+      specularMap: tex(cv.spec, smooth), specular: V.specular, shininess: ({ cloth: 8, glove: 8, bone: 14, rusty: 14, filthy: 12, scorch: 20, ember: 4, plastic: 26, mangled: 22, wood: 16, plasma: 4, winding: 50, synth: 18, porcelain: 70, bakelite: 48, coilwire: 60, glass: 90, rustbar: 10, bluebar: 30, wornbar: 24, anodized: 34 })[kind] || V.shininess,
       vertexColors: true
     });
     if (kind === 'glass') { m.transparent = true; m.opacity = W().glassOpacity || 0.3; m.depthWrite = false; m.specular = new THREE.Color(0xffffff); }

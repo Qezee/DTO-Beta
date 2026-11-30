@@ -24,7 +24,7 @@
 var Astropods = (function () {
   var scene = null, list = [], playerRef = null, nextId = 1, showHitboxes = false, showStates = false;
   var hitboxMat = null, sphereGeo = null, tmp = null, markerMats = {};
-  var stats = { spawned: 0, burrowed: 0, eaten: 0, eggs: 0 };
+  var stats = { spawned: 0, burrowed: 0, eaten: 0, eggs: 0, slain: 0 };
   var STATE_COL = { emerge: 0x808080, wander: 0xffffff, search: 0xff9a30, investigate: 0xffe040, chase: 0xff3030, contact: 0xff3030, waitDoor: 0xb050ff, burrow: 0x606060, eat: 0x40ff60 };
   var SR = SurfaceRules;
   var segs = [], segById = {}, spaceById = {}, staticSolids = [];
@@ -173,7 +173,7 @@ var Astropods = (function () {
     return p;
   }
 
-  function reset() { clear(); stats = { spawned: 0, burrowed: 0, eaten: 0, eggs: 0 }; }
+  function reset() { clear(); stats = { spawned: 0, burrowed: 0, eaten: 0, eggs: 0, slain: 0 }; }
   // ---- Manglers (M3, 2026-11-22; rules/mangler.js, CONFIG.astropods.mangler.rules) ----
   function MR() { return CONFIG.astropods.mangler.rules; }
   function ALL_OPEN() { return true; } // sound through closed doors (the buzz, a Mangler's own hearing)
@@ -1679,6 +1679,13 @@ var Astropods = (function () {
     if (typeof Loot === 'undefined') return;
     var at = p.surf === 'wall' ? SR.inwardPoint(p.seg, SR.uOf(p.seg, p.x, p.z), C.radius * p.body) : p;
     if (rarity) Loot.drop(LootRules.makeItem(L, 'bio', rarity, Math.random, null, null, sector), at.x, at.z); // only Bio found in that Sector
+    // 2026-11-29 (Laurent): the 100th Astropod slain in one raid always drops a Brood Gland (CONFIG.astropods.bio.milestone); stats reset each raid
+    var MS = C.bio.milestone;
+    if (!p.mangler) stats.slain = (stats.slain || 0) + 1; // Manglers do not count
+    if (MS && !p.mangler && stats.slain === MS.kills) {
+      var ms = LootRules.pickItem(L, 'bio:' + MS.item, 'prime', Math.random);
+      if (ms) Loot.drop(ms, at.x - 0.3, at.z - 0.2);
+    }
     // 2026-11-25 (Laurent): a Hybrid Chitin Piece from a Mangler (CONFIG.astropods.mangler.loot), set a little apart
     var ML = p.mangler && C.mangler && C.mangler.loot;
     if (ML && ML.drop && Math.random() < (ML.dropChance == null ? 1 : ML.dropChance)) {
