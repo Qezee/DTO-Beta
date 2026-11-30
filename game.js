@@ -304,8 +304,16 @@
       camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
     });
     document.addEventListener('pointerlockchange', function () {
-      if (!document.pointerLockElement && state === 'playing' && !debugOpen && !noLock && !invOpen) pause();
-      if (!document.pointerLockElement && state === 'walk' && !debugOpen && !noLock && !invOpen && !walkNoMenu && performance.now() - walkStartAt > 600) walkPause(); // walkable HUB: Esc = the settings (pause) screen (2026-11-26, Laurent; was the HUB menu)
+      var escBack = performance.now() - escResumeAt < 600; // 2026-11-30 (Laurent: Esc in the settings reopened them at once): the lock asked for as that Esc closed the menu, lost to the same Esc, is no call for the menu
+      if (!document.pointerLockElement && state === 'playing' && !debugOpen && !noLock && !invOpen && !escBack) pause();
+      if (!document.pointerLockElement && state === 'walk' && !debugOpen && !noLock && !invOpen && !walkNoMenu && !escBack && performance.now() - walkStartAt > 600) walkPause(); // walkable HUB: Esc = the settings (pause) screen (2026-11-26, Laurent; was the HUB menu)
+    });
+    // 2026-11-30: Esc closed the settings: the mouse locks again once that Esc is let go (asked for while it is down,
+    // the browser drops the lock to the same Esc); if the browser still refuses, a click on the view locks it as usual
+    window.addEventListener('keyup', function (e) {
+      if (e.code !== 'Escape' || !lockOnEscUp) return;
+      lockOnEscUp = false;
+      if ((state === 'playing' || state === 'walk') && !document.pointerLockElement && !noLock && !invOpen) { escResumeAt = performance.now(); lock(); }
     });
     renderer.domElement.addEventListener('click', function () {
       if ((state === 'playing' || state === 'walk') && !document.pointerLockElement && !noLock && !invOpen) lock();
@@ -2256,10 +2264,12 @@
     Look.setOutline(Weapons.outlineOn() && (state === 'playing' || state === 'walk'));
   }
   function pause() { if (state !== 'playing') return; state = 'paused'; walkPausedAt = performance.now(); Settings.refresh(); UI.show('pause'); } // walkPausedAt: also the raid's, so the Esc that opened it never closes it
-  function resume() {
-    if (state === 'walkPaused') { state = 'walk'; UI.show(null); document.getElementById('hud').classList.add('hidden'); if (!noLock) lock(); return; } // back to walking the ship
-    state = 'playing'; UI.show(null); if (!noLock) lock();
+  function resume(byEsc) { // byEsc (2026-11-30): closed with Esc, so the lock waits for that Esc to be let go (the keyup listener by the click one)
+    var relock = function () { if (noLock) return; if (byEsc) { lockOnEscUp = true; escResumeAt = performance.now(); } else lock(); };
+    if (state === 'walkPaused') { state = 'walk'; UI.show(null); document.getElementById('hud').classList.add('hidden'); relock(); return; } // back to walking the ship
+    state = 'playing'; UI.show(null); relock();
   }
+  var lockOnEscUp = false, escResumeAt = 0;
   // 2026-11-26 (Laurent: "When in the Hub, if player pressed Esc, it should show the settings menu"): the raid's pause screen over the ship
   function walkPause() {
     if (state !== 'walk') return;
@@ -3086,7 +3096,7 @@
     }
     if (a.inventory && state === 'hub' && walkNoMenu && LEVEL.hub && Hub.shown() && Hub.tab() === 'stash') { Hub.back(); return; } // 2026-11-26: Tab again closes the stash, back to walking the ship
     if (state === 'walk') { walkTick(dt, a); return; } // 2026-11-22 walkable HUB: its own small step (no raid systems run)
-    if (state === 'walkPaused') { if (a.pause || (a.escape && performance.now() - walkPausedAt > 400)) resume(); return; } // 2026-11-26: the settings screen over the ship; Esc (the footer's ESC RESUME) or Start goes back to walking. The wait: the Esc that opened it never closes it
+    if (state === 'walkPaused') { if (a.pause || (a.escape && performance.now() - walkPausedAt > 400)) resume(!a.pause); return; } // 2026-11-26: the settings screen over the ship; Esc (the footer's ESC RESUME) or Start goes back to walking. The wait: the Esc that opened it never closes it
     if (state === 'dead') { // the death screen stays until MAIN MENU is clicked (R15)
       deadT += dt;
       if (deadShowAt > 0) { blackout(Math.max(whip.fade, Math.min(1, deadT / deadShowAt))); if (deadT >= deadShowAt) { deadShowAt = 0; UI.show('dead'); } } // 2026-11-27: the fade, then the screen
@@ -3098,7 +3108,7 @@
       return;
     }
     if (a.pause) { if (state === 'playing') pause(); else if (state === 'paused') resume(); }
-    else if (state === 'paused' && a.escape && performance.now() - walkPausedAt > 400) resume(); // 2026-11-27 (Laurent): Esc closes the raid's settings screen too (the footer's ESC RESUME), as on the ship
+    else if (state === 'paused' && a.escape && performance.now() - walkPausedAt > 400) resume(true); // 2026-11-27 (Laurent): Esc closes the raid's settings screen too (the footer's ESC RESUME), as on the ship
     if (state !== 'playing') return;
     if (a.markSpawn && Director.markSpawn()) UI.toast('MARKED: SPAWNED ON ME');
     if (a.maxSpawn) setMaxSpawn(!Spawner.maxRate());

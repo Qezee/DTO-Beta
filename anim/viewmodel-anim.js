@@ -378,10 +378,15 @@ var ViewAnim = (function () {
     var elGrip = rig.localToWorld(va.elbow.clone()), wrist = rig.localToWorld(hl.position.clone()), el = elGrip;
     if (cam) {
       var sh = cam.localToWorld(V((va.R && va.R.shoulder) || RC.shoulder)) /* per gun: where the forearm points off the gun */, toSh = sh.sub(wrist).normalize();
-      el = elGrip.lerp(wrist.clone().addScaledVector(toSh, 0.3), Math.min(1, Math.max(c.curl, off * 12)));
+      el = elGrip.clone().lerp(wrist.clone().addScaledVector(toSh, 0.3), Math.min(1, Math.max(c.curl, off * 12)));
     }
+    // 2026-11-30 (Laurent: "The T-00B still has the bracer disappear during the entire reload animation"): a plain lookAt
+    // has its own twist, up to about 120 degrees off the grip's forearm on the long guns (T-00B, Bulkhead, Rifle ...), so
+    // the forearm rolled the bracer out of sight the moment the hand moved. Now the forearm keeps the grip's twist and only
+    // swings by the turn that takes the grip's elbow to the new one (no turn at all while the elbow stays at the grip)
     var up = new V3(0, 1, 0).applyQuaternion(rig.getWorldQuaternion(new Q()));
-    arm.up.copy(up); arm.lookAt(el);
+    arm.up.copy(up); arm.lookAt(elGrip); var q0 = arm.quaternion.clone().invert();
+    arm.lookAt(el); arm.quaternion.multiply(q0).multiply(va.armRest);
   }
 
   function update(view, w, cfg, dt, look) {
