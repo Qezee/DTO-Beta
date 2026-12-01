@@ -15,7 +15,8 @@ var PowerRules = (function () {
   function step(st, dt) { st.wait = Math.max(0, st.wait - dt); }
 
   // Does a door have power? The exit (the Extract) always does (R246)
-  function doorPowered(on, def) { return on || !!def.exit; }
+  // 2026-11-30 (Moondocks blackouts, R2043): out = a blackout, when even the Extract is dead
+  function doorPowered(on, def, out) { return on || (!!def.exit && !out); }
 
   return { create: create, flip: flip, step: step, doorPowered: doorPowered };
 })();

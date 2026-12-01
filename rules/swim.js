@@ -1,6 +1,6 @@
 // Swimming: pure logic, no graphics (2026-11-27, Depot; swim-build-plan.md W1, R1680 to R1689).
 // Deep water is a 'flood' hazard with deep: true (a BluuPrints flooded space with a Water depth, map-loader.js buildFloods).
-// Where it is at least C.minDepth over the ground under you, you swim on its surface: no diving (R1681 A).
+// Where it is at least C.minDepth over the ground under you, you swim on its surface; since 2026-11-29 you can also dive (R2008 A).
 //
 // SwimRules.deepAt(list, x, z, groundY, C)   the deep flood you would swim in at (x, z) over that ground, or null
 // SwimRules.deepFloor(list, x, z)            the deep flood at (x, z) whatever the ground (for Pirates and Astropods, R1686), or null
@@ -11,6 +11,10 @@
 // SwimRules.bob(s, target, dt, C)            the surface's hold after a fall in: s = { y, vy } eased toward target, never under target - sinkMax
 // SwimRules.strokeStep(s, dt, moving, style, C)  advance s.phase (0..1 per stroke); returns 1 when a stroke ends (a splash), else 0
 // SwimRules.reachFrom(f, C)                  the 'feet' height to hand to ClimbRules.findLedge so it finds edges up to reachAbove over the surface
+// SwimRules.diveVy(pitch, moveZ, spd, up, down, D)  target up speed under the water: forward along your look, plus Jump up / Crouch down
+// SwimRules.diveY(y, ground, fy, D)          feet height kept between the bottom (+ floorGap) and the float line
+// SwimRules.surfaced(y, fy, D)               true when a diver is back at the surface
+// SwimRules.doorInReach(eyeY, y0, h, D)      under the water: is a door from y0 to y0 + h in reach of eyes at eyeY
 var SwimRules = (function () {
   function inRect(r, x, z) { return x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1; }
   function deepFloor(list, x, z) {
@@ -47,5 +51,27 @@ var SwimRules = (function () {
     return 0;
   }
   function reachFrom(f, C) { return f.depth + C.climb.reachAbove - (CONFIG.climb ? CONFIG.climb.reach : 0.75); }
-  return { deepAt: deepAt, deepFloor: deepFloor, floatY: floatY, speed: speed, style: style, surge: surge, bob: bob, strokeStep: strokeStep, reachFrom: reachFrom };
+  // 2026-11-29 diving (R2008 A): under the water you swim where you look; Jump and Crouch swim straight up and down
+  function diveVy(pitch, moveZ, spd, up, down, D) {
+    var mz = moveZ || 0;
+    return Math.sin(pitch || 0) * mz * spd + (up ? D.vertical : 0) - (down ? D.vertical : 0) + (!up && !down && !mz ? D.drift : 0);
+  }
+  function diveY(y, ground, fy, D) { return Math.max(ground + D.floorGap, Math.min(fy, y)); }
+  function surfaced(y, fy, D) { return y >= fy - D.surfaceAt; }
+  function doorInReach(eyeY, y0, h, D) { return eyeY >= y0 - D.reachDown && eyeY <= y0 + h + D.reachUp; }
+  // 2026-11-29 (lights in deep water): a flare or light stick dropping into deep water: it falls fast through the air (airFall m/s)
+  // to the surface, then sinks at speed m/s to the bottom and stays there
+  function sinkY(y, surface, bottom, speed, dt, airFall) {
+    if (y <= bottom) return bottom;
+    var v = y > surface ? (airFall || 6) : speed, ny = y - v * dt;
+    if (y > surface && ny < surface) ny = surface - (surface - ny) * speed / (airFall || 6);
+    return Math.max(bottom, ny);
+  }
+  // a tossed stick under the water: its speed shrinks by drag (1/s), and the water holds up all but `sinkShare` of its weight
+  function waterDrag(p, dt, drag, gravity, sinkShare) {
+    var k = Math.exp(-drag * dt); p.vx *= k; p.vy *= k; p.vz *= k;
+    p.vy += gravity * (1 - sinkShare) * dt; // given back before the throw step takes off the full gravity
+    return p;
+  }
+  return { sinkY: sinkY, waterDrag: waterDrag, diveVy: diveVy, diveY: diveY, surfaced: surfaced, doorInReach: doorInReach, deepAt: deepAt, deepFloor: deepFloor, floatY: floatY, speed: speed, style: style, surge: surge, bob: bob, strokeStep: strokeStep, reachFrom: reachFrom };
 })();

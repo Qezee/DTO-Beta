@@ -483,7 +483,7 @@ var Doors = (function () {
     var col = d.def.exit ? (lm === 'green' ? P.statusOpen : lm === 'countdown' ? (Math.floor(holoT * 3) % 2 ? P.statusClosed : 0x4a1410) : lm === 'sealed' ? P.statusClosed : P.statusMoving)
       : d.state.state === 'open' ? P.statusOpen
       : d.state.state === 'closed' ? P.statusClosed : P.statusMoving;
-    var live = PowerRules.doorPowered(pw(d.def.x), d.def);
+    var live = PowerRules.doorPowered(pw(d.def.x), d.def, bOut());
     if ((d.marks === 'A' || d.marks === 'AB') && !d.def.exit && live && d.state.locked && d.state.state === 'closed') col = lampA(d);
     d.lightMat.color.setHex(live ? col : CONFIG.doors.unpoweredColour); // no power: status lights dark (CLAUDE)
     if (d.exitScr) showExit(d.exitScr, live, lm);
@@ -613,7 +613,8 @@ var Doors = (function () {
   var holoT = 0, power = true, powerFn = null; // powerFn (F2, v1.67): fn(x) -> is the floor at x powered; null = power for all
   function pw(x) { return powerFn ? powerFn(x) : power; }
   function setPower(v, fn) { power = !!v; if (fn !== undefined) powerFn = fn; list.forEach(apply); }
-  function powered(d) { return PowerRules.doorPowered(pw(d.def.x), d.def); }
+  function bOut() { return typeof Power !== 'undefined' && !!Power.out && Power.out(); } // 2026-11-30 (R2043): a blackout kills the airlocks too
+  function powered(d) { return PowerRules.doorPowered(pw(d.def.x), d.def, bOut()); }
   function update(dt, player, spaceId, onEvent, others) {
     holoT += dt;
     var op = CONFIG.doors.hologramOpacity * (0.8 + 0.2 * Math.sin(holoT * 7) * Math.sin(holoT * 2.3));
@@ -626,7 +627,7 @@ var Doors = (function () {
     if (C.fastUpdate === false) { updateOld(dt, player, spaceId, onEvent, others); return; }
     for (var n = 0, len = L.length; n < len; n++) {
       var d = L[n];
-      if (!PowerRules.doorPowered(pw(d.def.x), d.def) && !d.state.force) { apply(d); continue; } // brief v0.57, R242: no power, the door stays exactly as it is (F4, R632: an elevator arriving after a power cut still opens: state.force)
+      if (!PowerRules.doorPowered(pw(d.def.x), d.def, bOut()) && !d.state.force) { apply(d); continue; } // brief v0.57, R242: no power, the door stays exactly as it is (F4, R632: an elevator arriving after a power cut still opens: state.force)
       var ev = DoorRules.step(d.state, dt, stepCtx(d, player, spaceId, others, C, pr));
       for (var k = 0; k < ev.length; k++) onEvent(d, ev[k]);
       apply(d);
@@ -634,7 +635,7 @@ var Doors = (function () {
   }
   function updateOld(dt, player, spaceId, onEvent, others) { // the loop before part 5 (CONFIG.doors.fastUpdate false, to compare)
     list.forEach(function (d) {
-      if (!PowerRules.doorPowered(pw(d.def.x), d.def) && !d.state.force) { apply(d); return; }
+      if (!PowerRules.doorPowered(pw(d.def.x), d.def, bOut()) && !d.state.force) { apply(d); return; }
       var ctx = { cfg: CONFIG.doors, blocked: isBlocked(d, player, others, CONFIG.player.radius), playerSide: sideOf(d, spaceId) };
       var ev = DoorRules.step(d.state, dt, ctx);
       ev.forEach(function (e) { onEvent(d, e); });
@@ -658,7 +659,7 @@ var Doors = (function () {
   function stepCheck(dt, player, spaceId, others) {
     var bad = 0, n = 0, C = CONFIG.doors, pr = CONFIG.player.radius;
     list.forEach(function (d) {
-      if (!PowerRules.doorPowered(pw(d.def.x), d.def) && !d.state.force) return;
+      if (!PowerRules.doorPowered(pw(d.def.x), d.def, bOut()) && !d.state.force) return;
       n++;
       var a = Object.assign({}, d.state), b = Object.assign({}, d.state);
       var ea = DoorRules.step(a, dt, { cfg: C, blocked: isBlocked(d, player, others, pr), playerSide: sideOf(d, spaceId) });
@@ -732,10 +733,13 @@ var Doors = (function () {
   }
 
   // The door the player is looking at and close enough to use
-  function target(px, pz, yaw) {
-    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, bestD = 1e9;
+  // swimEye (2026-11-29 diving, R2009): your eye height while swimming or diving; then only a door whose height your eyes are at is in
+  // reach (a W room door 7 m under the surface is not worked from the surface). On foot it is left out and height is not checked.
+  function target(px, pz, yaw, swimEye) {
+    var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, bestD = 1e9, SD = CONFIG.swim && CONFIG.swim.dive;
     list.forEach(function (d) {
       if (d.def.elevator || d.def.fake) return; // F4: the elevator's doors are worked by its buttons (Elevator.target), never by hand; 2026-11-23: a fake airlock door is never used
+      if (typeof swimEye === 'number' && SD && typeof SwimRules !== 'undefined') { var y0 = d.def.base || 0; if (!SwimRules.doorInReach(swimEye, y0, (d.def.h || CONFIG.doors.height) - y0, SD)) return; }
       var dx = d.def.x - px, dz = d.def.z - pz, dist = Math.sqrt(dx * dx + dz * dz);
       if (dist > (CONFIG.player.doorReach || CONFIG.player.interactRange)) return;
       var dot = dist > 1e-3 ? (dx * fx + dz * fz) / dist : 1;

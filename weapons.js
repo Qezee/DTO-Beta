@@ -9,7 +9,7 @@ var Weapons = (function () {
   var pryProg = 0, pryAge = 0, pryPopT = 0, idleK = 0; // 2026-11-17 Crowbar animation pass: pry progress 0..1, s since the pry began, the pop when the door gives, idle blend (fidget)
   var cutT = 0; // 2026-11-16: > 0 while the Torch cuts a lock (Weapons.cutting(), every frame): its nozzle jet shows
   var swing = 0, meleeCd = 0, kick = 0, kickNow = 0, yawNow = 0, flashT = 0, switchT = 0;
-  var burstLeft = 0, burstT = 0, charge = -1, streamNoiseT = 0, flameT = 0, flame = null;
+  var burstLeft = 0, burstT = 0, charge = -1, streamNoiseT = 0, flameT = 0, flame = null, flameLen = 0; // flameLen: the last flame's length when cut short (under the water), 0 = its range
   var swingTime = 0; // s the current bare-melee swing animation lasts (cooldown, x stamina penalty)
   // R371 Weapon Overhaul: screen kicks running, a clock, the full-auto string (rounds in a row), its side lean, the
   // Fuel ignition light pop, whether the player aims (the shake is smaller then)
@@ -276,6 +276,7 @@ var Weapons = (function () {
 
   function init(cam, sc) {
     camera = cam; scene = sc;
+    if (typeof NailFX !== 'undefined') NailFX.init(sc); // 2026-11-29: nails stuck where the Nail Gun's shots land
     if (window.OffhandShiv && window.ShivModel) offRig = OffhandShiv.build(camera);
     if (window.Fists && window.Hands) fistRigs = Fists.build(camera);
     if (window.ClimbHands && window.Hands) climbRigs = ClimbHands.build(camera); // 2026-11-28: both hands on the ledge during a pull-up
@@ -576,6 +577,7 @@ var Weapons = (function () {
     burstLeft = 0; charge = -1; flameT = 0; cancelAttack(); lastImpact = null; dip = 0; wantReload = false;
     flares.forEach(removeFlare); flares = [];
     fires.forEach(freeFire); fires = [];
+    if (typeof NailFX !== 'undefined') NailFX.clear();
     showView();
   }
 
@@ -724,10 +726,16 @@ var Weapons = (function () {
     flares = flares.filter(function (f) {
       f.t += dt;
       if (f.t >= f.cfg.burn) { removeFlare(f); return false; }
-      // 2026-11-12 (Laurent: "Yes, water kills flares"): a flare at floor level in a puddle goes out (no more lure or burn)
       var fp = f.mesh.position;
-      var low = fp.y < CONFIG.fire.flareWaterY || (f.pod && f.pod.hp > 0 && typeof Astropods !== 'undefined' && Astropods.nearFloor(f.pod)); // on an Astropod walking through it too
-      if (fireBlocker && (low ? fireBlocker(fp.x, fp.z, 0) : fireBlocker(fp.x, fp.z, 0, fp.y))) { removeFlare(f); return false; } // shallow water (R574): any flare below its surface goes out
+      // 2026-11-29 (Laurent: flares work in Depot's deep water): in deep water a flare keeps burning; one stuck on the floor plane over
+      // the pool falls in and sinks to the bottom (CONFIG.swim.lights.sink)
+      var deep = !f.pod && typeof SwimRules !== 'undefined' && CONFIG.swim.lights && CONFIG.swim.lights.on && LEVEL && LEVEL.hazards ? SwimRules.deepFloor(LEVEL.hazards, fp.x, fp.z) : null;
+      if (deep && f.floor) {
+        var fy = SwimRules.sinkY(fp.y, deep.depth, deep.floorY + CONFIG.fire.flareFloorY, CONFIG.swim.lights.sink.flare, dt);
+        if (fy !== fp.y) { fp.y = fy; f.oy = fy; f.light.position.copy(fp); }
+      }
+      // 2026-11-29 (Laurent: "Puddles now shouldn't put Flares out either"): no water puts a flare out any more (the 2026-11-12 rule is gone);
+      // a Yellow Flare's fire patch still never lights on water (addFire's water check)
       if (f.pod && f.pod.hp > 0) {
         f.mesh.position.set(f.pod.x + f.ox, f.oy, f.pod.z + f.oz); f.light.position.copy(f.mesh.position);
         ctx.onHit({ pod: f.pod }, 'body', f.cfg.burnDps * dt, 'burn', f.cfg);
@@ -787,6 +795,9 @@ var Weapons = (function () {
     }
     return fd;
   }
+  // 2026-11-30 The Circle C3 (R2087): who lit a fire patch: the player's flame and Dragonspit ('player'), a Pirate's flame (that Pirate,
+  // Weapons.flameAt's by), else null (flares, spills, planters). Pirates read it from fireZones (a bot burnt to death: that kill's credit).
+  var fireBy = null;
   function addFire(x, z, cfg, wall, near) { // near: the height the fire came down at (deckAt)
     var F = CONFIG.fire, surf = wall ? 'wall' : 'floor', y = wall ? wall.y : deckAt(x, z, near);
     if (!LevelGraph.spaceAt(LEVEL, x, z)) return;
@@ -794,7 +805,7 @@ var Weapons = (function () {
     if (!wall && fireBlocker && fireBlocker(x, z, r)) return; // 2026-11-12: water puts out floor fire touching it
     for (var i = 0; i < fires.length; i++) {
       var f = fires[i], dx = f.x - x, dy = f.y - y, dz = f.z - z;
-      if (f.cfg === cfg && f.surf === surf && dx * dx + dy * dy + dz * dz < Math.pow(r * 0.6, 2)) { f.t = 0; return; }
+      if (f.cfg === cfg && f.surf === surf && dx * dx + dy * dy + dz * dz < Math.pow(r * 0.6, 2)) { f.t = 0; f.by = fireBy; return; }
     }
     if (fires.length >= F.maxPatches) freeFire(fires.shift());
     var pal = cfg.fireTint ? 'blue' : null, m = fireMesh(surf, pal);
@@ -803,7 +814,7 @@ var Weapons = (function () {
       m.rotation.set(0, Math.atan2(wall.nx, wall.nz), 0); // local +z = the wall's normal
     } else m.position.set(x, y + 0.03 + Math.random() * 0.01, z);
     m.scale.setScalar(r); m.visible = true;
-    fires.push({ id: ++fireSeq, pal: pal, x: x, y: y, z: z, surf: surf, nx: wall ? wall.nx : 0, nz: wall ? wall.nz : 0, r: r, t: 0, cfg: cfg, mesh: m });
+    fires.push({ id: ++fireSeq, pal: pal, x: x, y: y, z: z, surf: surf, nx: wall ? wall.nx : 0, nz: wall ? wall.nz : 0, r: r, t: 0, cfg: cfg, mesh: m, by: fireBy });
   }
   // The face of the box the point p sits on (axis-aligned boxes): { nx, ny, nz } pointing out, or null
   function faceAt(p, boxes) {
@@ -832,6 +843,9 @@ var Weapons = (function () {
     return { wallD: wallD, box: cast.box || null, hp: hp, face: faceAt(hp, nr ? nr(hp.x - 0.1, hp.z - 0.1, hp.x + 0.1, hp.z + 0.1) : ctx.boxes) };
   }
   function flameFloor(ctx, d, cfg) {
+    fireBy = ctx.by !== undefined ? ctx.by : 'player'; try { flameFloorIn(ctx, d, cfg); } finally { fireBy = null; }
+  }
+  function flameFloorIn(ctx, d, cfg) {
     var o = ctx.origin, F = CONFIG.fire, fh = flameHit(ctx, d, cfg.range), wallD = fh.wallD, dist = wallD;
     var flat = Math.sqrt(d.x * d.x + d.z * d.z) || 1;
     var floorD = floorDist(ctx, d); // aiming down: the flame reaches the floor first (2026-11-28: the floor you stand on, not 0 m)
@@ -858,7 +872,7 @@ var Weapons = (function () {
     if (!F) F = spitCfgs[key] = { fromWeapon: cfg /* 2026-11-26: quest Fire weapon kills */, family: 'fuel', range: cfg.range, patchRadius: k.patchRadius, patchDps: k.patchDps,
       patchTime: CONFIG.weapons.torch.patchTime * k.burnShare };
     var o = ctx.origin;
-    if (h.target) { var c = CombatRules.centre(h.target); addFire(c.x, c.z, F, null, c.y); return; }
+    if (h.target) { var c = CombatRules.centre(h.target); fireBy = 'player'; addFire(c.x, c.z, F, null, c.y); fireBy = null; return; }
     var floorD = floorDist(ctx, d);
     if (h.dist >= cfg.range && floorD >= cfg.range) return;
     flameFloor(ctx, d, F);
@@ -897,7 +911,7 @@ var Weapons = (function () {
   }
   // Fire areas for the Astropods' fear of fire and the player's burns: [{ x, y, z, r, surf, dps }]; id and life (1 fresh .. 0 out)
   // for the burning sound (2026-11-26, Sfx.fires)
-  function fireZones() { return fires.map(function (f) { return { id: f.id, x: f.x, y: f.y, z: f.z, r: f.r, surf: f.surf, dps: f.cfg.patchDps || 0, life: Math.max(0, 1 - f.t / f.cfg.patchTime) }; }); }
+  function fireZones() { return fires.map(function (f) { return { id: f.id, x: f.x, y: f.y, z: f.z, r: f.r, surf: f.surf, dps: f.cfg.patchDps || 0, life: Math.max(0, 1 - f.t / f.cfg.patchTime), by: f.by || null }; }); }
 
   // ---- One trigger pull (or one stream tick) ----
   // ---- Weapon Overhaul (R371 to R377): screen kick, full-auto climb, tracers and landings (CONFIG.gunFeel) ----
@@ -1004,7 +1018,8 @@ var Weapons = (function () {
     }
     var back = kind === 'surface' ? 0.01 : 0, end = { x: o.x + d.x * (dist - back), y: o.y + d.y * (dist - back), z: o.z + d.z * (dist - back) };
     if (kind === 'surface' && !n && h.box) n = boxNormal(h.box, end);
-    if (kind === 'surface' && ctx.onImpact) ctx.onImpact(end, from, pellet); // 2026-11-23: a shot landing near a timid Astropod scares it
+    if (kind === 'surface' && ctx.onImpact) ctx.onImpact(end, from, pellet);
+    if (kind === 'surface' && cfg.nailStick && typeof NailFX !== 'undefined') NailFX.stick(end, d, n); // 2026-11-29 (Laurent): the Nail Gun's nails stay where they land, 20 to 30 s // 2026-11-23: a shot landing near a timid Astropod scares it
     if (typeof BulletFX === 'undefined') return;
     BulletFX.shot(from, end, { family: cfg.family, kind: kind, mat: mat, n: n, floor: feet, by: 'player', pellet: pellet,
       colour: cfg.tracerColour, width: cfg.tracerWidth, burst: cfg.burst, armour: plated, quiet: !!cfg.noHitSound, tint: cfg.plasmaFx }); // quiet: no landing sound (2026-11-19) // R401 ammo kinds: AP green, Razor grey, Frag bigger hits
@@ -1073,19 +1088,24 @@ var Weapons = (function () {
 
   function shoot(s, ctx, charged) {
     var shockPool = function (pd, first) { // every Astropod on the floor touching this puddle takes a body hit; a bolt arcs to each
-      var cfg = s.cfg, from = first ? CombatRules.centre(first) : { x: pd.x, y: pd.depth || 0.1, z: pd.z }; // shallow water: from its surface
-      if (ctx.waterPlayer) ctx.waterPlayer(pd, cfg.bodyDamage * cfg.waterFactor); // R576: shallow water shocks you too if you wade in it
-      ctx.waterTargets(pd).forEach(function (t) {
-        if (t === first) return;
+      var wc = cfg || s.cfg, from = first ? CombatRules.centre(first) : { x: pd.x, y: pd.depth || 0.1, z: pd.z }; // shallow water: from its surface
+      var pools = ctx.waterJoined ? ctx.waterJoined(pd) : [pd], wf = wc.waterFactor != null ? wc.waterFactor : 1; // 2026-11-29 (R2014): through open doors to joined rooms of water
+      if (ctx.waterPlayer) ctx.waterPlayer(pools, wc.bodyDamage * wf); // R576, R2013: the water shocks you too if you are in it (wading, swimming or diving)
+      pools.forEach(function (pp) { ctx.waterTargets(pp).forEach(function (t) {
+        if (t === first || shocked.indexOf(t) >= 0) return;
         var c = CombatRules.centre(t);
         tracer({ x: from.x, y: from.y + 0.05, z: from.z }, c.x, c.y, c.z, pc, 0.2);
-        ctx.onHit(t, 'body', cfg.bodyDamage * cfg.waterFactor, 'chain', cfg);
+        ctx.onHit(t, 'body', wc.bodyDamage * wf, 'chain', wc);
         shocked.push(t);
-      });
+      }); });
     }, shocked = [], pc = 0x8fe0ff;
     var eyeCtx = ctx; ctx = fireCtx(s, ctx); // hip fire: from the barrel (eyeCtx keeps the view for placing the muzzle)
     // R396 to R401: the round fired (s.state.shotKind, set by CombatRules.fire) changes this shot's numbers and look
     var cfg = s.state.shotKind ? CombatRules.ammoCfg(s.cfg, s.state.shotKind) : s.cfg, mode = cfg.fireMode, o = ctx.origin;
+    // 2026-11-29 (Laurent): the Cutting Torch and Plasma Welder under the water: a much shorter flame (CONFIG.swim.flames)
+    var SF = CONFIG.swim && CONFIG.swim.flames;
+    flameLen = 0;
+    if (SF && mode === 'stream' && SF.ids.indexOf(s.id) >= 0 && ctx.waterHere && ctx.waterHere(o)) { cfg = Object.assign({}, cfg, { range: cfg.range * SF.rangeMul }); flameLen = cfg.range; }
     pc = cfg.tracerColour !== undefined ? cfg.tracerColour : 0x8fe0ff; // 2026-11-21: plasma bolts, chains and marks in the loaded Charge's colour (blue regular)
     var M = s.mods, rm = AttachRules.recoil(CONFIG.attachments, M, !!ctx.aiming); // 2026-11-21: attachments: recoil of every kick, shake and gun motion
     rm = CombatRules.crouchRecoil(rm, ctx.move && ctx.move.crouch, GF().crouch, CONFIG.attachments.recoilFloor); // 2026-11-28 (recoil review 5): crouched, x0.75
@@ -1206,12 +1226,17 @@ var Weapons = (function () {
       var tp = CombatRules.rayBox(o, d, sb); if (tp >= 0 && tp < h.dist) BulletFX.impact({ x: o.x + d.x * tp, y: o.y + d.y * tp, z: o.z + d.z * tp, kind: 'surface', mat: sb.mat || 'crate', n: boxNormal(sb, point(d, tp)), d: d, family: cfg.family, floor: ctx.feetY || 0, by: 'player', quiet: true, tint: cfg.plasmaFx }); });
     // Arc Pistol (2026-11-12): a shot that lands in a puddle before anything else shocks the whole puddle
     var shockPuddle = null;
-    if (cfg.waterShock && !h.target && ctx.waterRay) { var wr = ctx.waterRay(o, d, h.dist); if (wr) { shockPuddle = wr.puddle; h = { dist: wr.dist, target: null, part: null }; hp = point(d, h.dist); } }
+    if (cfg.waterShock && ctx.waterHere) shockPuddle = ctx.waterHere(o); // 2026-11-29 (R2017): fired under the water, the shock is in that water whatever it hits
+    if (cfg.waterShock && !shockPuddle && !h.target && ctx.waterRay) { var wr = ctx.waterRay(o, d, h.dist); if (wr) { shockPuddle = wr.puddle; h = { dist: wr.dist, target: null, part: null }; hp = point(d, h.dist); } }
     var colour = cfg.family === 'plasma' ? pc : mode === 'flare' ? (cfg.flareLight !== undefined ? cfg.flareLight : cfg.light ? cfg.light.colour : 0xff6040) : cfg.family === 'fuel' ? 0xff6040 : 0xffe6b0; // 2026-11-21: a flare's trail in its colour
     // 2026-11-12 (Laurent: "Yes, stick to floor"): a flare that reaches the floor before a wall or an Astropod sticks there
-    if (mode === 'flare' && d.y < 0) {
-      var fd = (o.y - CONFIG.fire.flareFloorY) / -d.y;
-      if (fd < h.dist && fd < cfg.range) { var fpt = point(d, fd); tracer(o, fpt.x, CONFIG.fire.flareFloorY, fpt.z, colour, 0.05); addFlare(fpt.x, CONFIG.fire.flareFloorY, fpt.z, null, cfg); return; }
+    // 2026-11-29 (Laurent: the Flare Pistol fires in the water): fired over or in deep water, the floor is the pool's bottom; a muzzle
+    // under the floor plane never sticks a flare behind you
+    var fdp = mode === 'flare' && typeof SwimRules !== 'undefined' && LEVEL && LEVEL.hazards ? SwimRules.deepFloor(LEVEL.hazards, o.x, o.z) : null;
+    var ffy = fdp ? fdp.floorY + CONFIG.fire.flareFloorY : CONFIG.fire.flareFloorY;
+    if (mode === 'flare' && d.y < 0 && o.y > ffy) {
+      var fd = (o.y - ffy) / -d.y;
+      if (fd < h.dist && fd < cfg.range) { var fpt = point(d, fd); tracer(o, fpt.x, ffy, fpt.z, colour, 0.05); addFlare(fpt.x, ffy, fpt.z, null, cfg); if (flares.length) flares[flares.length - 1].floor = true; return; } // floor: it may fall into deep water (2026-11-29)
     }
     var bfx = fx && mode !== 'flare' && !shockPuddle; // R371: tracer and landing for every Ballistic and Plasma round
     if (bfx) fxShot(cfg, ctx, from, d, h, false);
@@ -1976,6 +2001,7 @@ var Weapons = (function () {
     prevAim = !!a.aim;
     pools[cfg.ammo] = w.reserve;
     updateFlares(dt, ctx);
+    if (typeof NailFX !== 'undefined') NailFX.update(dt); // 2026-11-29 Nail Gun
     updateTrails(dt); updateRing(dt); updatePops(dt);
     updateFires(dt, ctx);
 
@@ -1986,7 +2012,7 @@ var Weapons = (function () {
     flashT -= dt; flash.visible = flashT > 0; flashLight.intensity = flashT > 0 ? 1.6 : 0;
     flameT -= dt;
     if (flameT > 0 && (mode === 'stream' || mode === 'cone')) {
-      var len = cfg.range, rad = mode === 'cone' ? Math.tan(cfg.coneAngle / 2 * Math.PI / 180) * len : 0.35;
+      var len = flameLen || cfg.range, rad = mode === 'cone' ? Math.tan(cfg.coneAngle / 2 * Math.PI / 180) * len : 0.35;
       flame.visible = true; flame.scale.set(rad, rad, len); flame.position.set(0.05, -0.1, -0.35);
       if (view.userData.model && view.userData.parts.muzzle) { // start the flame at the model's nozzle
         view.updateMatrixWorld(true); view.userData.parts.muzzle.getWorldPosition(flame.position); camera.worldToLocal(flame.position);
@@ -2188,11 +2214,11 @@ var Weapons = (function () {
     fireZones: fireZones, inFire: inFire, shake: function (id, scale) { addShake(id, scale); }, // shake: 2026-11-17, a grenade blast near you
     // R353: a Pirate's Torch leaves fire exactly as the player's: where the flame ends, and under each Astropod it hits
     flameHit: function (origin, dir, range, boxes, near) { return flameHit({ origin: origin, boxes: boxes, near: near || null }, dir, range); }, // debug (part 5 checks)
-    flameAt: function (origin, dir, cfg, boxes, near) { flameFloor({ origin: origin, boxes: boxes, near: near || null }, dir, cfg); }, // near(x0, z0, x1, z1): the boxes over a square (part 5)
+    flameAt: function (origin, dir, cfg, boxes, near, by) { flameFloor({ origin: origin, boxes: boxes, near: near || null, by: by || null }, dir, cfg); }, // by (2026-11-30): the Pirate whose flame it is // near(x0, z0, x1, z1): the boxes over a square (part 5)
     addFire: function (x, z, cfg, wall, near) { addFire(x, z, cfg, wall, near); }, // wall { y, nx, nz } (2026-11-26, planter-fire.js): a patch on a face
     flareLightCount: function () { return flareLights.length; },
     testFlare: function (x, y, z) { addFlare(x, y, z, null, CONFIG.weapons.flare); }, // debug: a red flare stuck at a point (performance checks)
-    flares: function () { return flares.map(function (f) { return { x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, t: f.t, onPod: !!f.pod, blind: f.cfg.blind || null }; }); }, // blind: White's { range, cone, time } (pirates.js blindStep)
+    flares: function () { return flares.map(function (f) { return { x: f.mesh.position.x, y: f.mesh.position.y, z: f.mesh.position.z, t: f.t, onPod: !!f.pod, blind: f.cfg.blind || null, colour: f.light ? f.light.color.getHex() : 0xff3020 }; }); }, // blind: White's { range, cone, time } (pirates.js blindStep)
     // 2026-11-21: units a dropClip reload took out of a magazine this frame, per ammo type (the game puts them back in the grid as a cell); reading clears it
     // key: the ammo type, or 'type:kind' for a cell of a special kind (2026-11-21 Plasma Charge kinds, state.returnedKind)
     takeReturned: function () {

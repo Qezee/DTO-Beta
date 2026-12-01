@@ -1,6 +1,7 @@
 // Input (keyboard, mouse, gamepad) and the first-person player controller.
 var Input = (function () {
   var keys = {}, prevKeys = {}, mdx = 0, mdy = 0, padPrev = [], lastDevice = 'kb';
+  var extraQuick = []; // 2026-11-30 The Circle (R2105): quick slots past the bound ones, on these keys (Input.extraQuick)
   var lbT = 99; // 2026-11-21 (R1076): s since the last LB tap (a double tap is the gun light)
   // Gamepad state (Round 24). ctx is set by game.js every frame: menu = inventory, looting or a menu screen is up;
   // target = something in front of you to interact with. fake = a scripted pad for tests.
@@ -68,6 +69,7 @@ var Input = (function () {
       a.crouch = crouchLatch;
     } else crouchLatch = false;
     a.jump = ap('jump');
+    a.diveUp = ad('jump'); a.diveDown = ad('crouch'); // 2026-11-29 diving (R2008 A): held Jump swims up, held Crouch down (the crouch toggle does not latch it)
     a.interact = ap('interact');          // 2026-11-18 (Laurent): Interact moved from E to F (E is lean right)
     a.interactHeld = ad('interact');
     // 2026-11-18 (Laurent): lean, keyboard only. Hold (default) or tap to toggle, and Q / E can be swapped (pause screen)
@@ -173,6 +175,7 @@ var Input = (function () {
         // A: jump (it also stands you up). B: crouch toggle. Sprinting stands you up (R91)
         if (bp(0)) { a.jump = true; padCrouch = false; }
         if (bp(1)) padCrouch = !padCrouch;
+        if (b[0]) a.diveUp = true; if (b[1]) a.diveDown = true; // 2026-11-29 diving: A held up, B held down
         // R955 A (Laurent 2026-11-20): a double-press of L3 toggles the speed gauge between top and bottom; that second press
         // is held without sprinting (or standing you up) until it is let go
         var SGp = C.speedGauge;
@@ -235,6 +238,7 @@ var Input = (function () {
       if ((a.sprint && a.moveZ > 0.2) || a.slot >= 0 || a.cycle) aimLatch = false;
       a.aim = aimLatch || aimRawPress; // the press frame itself still counts, so the right fist punches on every press
     } else aimLatch = false;
+    for (var xq = 0; xq < extraQuick.length; xq++) if (pressed(extraQuick[xq])) { a.quick = QK.length + xq; a.lowReady = false; a.gunLight = false; } // R2105: 7 and 8 are quick slots in The Circle, not the extra low ready / gun light keys
     if (forced) for (var k in forced) a[k] = forced[k];
     prevKeys = {}; for (var k2 in keys) prevKeys[k2] = keys[k2];
     return a;
@@ -249,7 +253,8 @@ var Input = (function () {
     resetPad: function () { padCrouch = false; crouchLatch = false; xDone = true; bT = 0; l3T = -1; l3Hold = false; },
     clearLean: function () { leanT = 0; }, // 2026-11-18: a toggled lean ends (run start, inventory, death)
     padCrouch: function () { return padCrouch; },
-    force: function (o) { forced = o; }
+    force: function (o) { forced = o; },
+    extraQuick: function (codes) { extraQuick = (codes || []).slice(); }
   };
 })();
 
@@ -442,6 +447,9 @@ var Player = (function () {
       p.noise = Math.max(0, p.noise - dt * 6);
       return true;
     }
+    var D = S.dive;
+    if (D && D.on && !sw.dive && a.diveDown) { sw.dive = true; sw.vy = 0; sw.diveVy = 0; emit('swimStroke', S.noise.stroke); } // 2026-11-29 (R2008 A): Crouch held on the surface dives
+    if (sw.dive) return diveStep(p, a, dt, solids, emit, stam, ground, fy);
     var moving = Math.abs(a.moveX) + Math.abs(a.moveZ) > 0.05;
     var stamOk = !stam || !stam.empty(), crawl = !!a.sprint && a.moveZ > 0.2 && stamOk;
     sw.style = crawl ? 'crawl' : 'breast'; sw.moving = moving;
@@ -469,6 +477,36 @@ var Player = (function () {
         p.climbing = true; p.swimming = false; p.vx = p.vz = p.vy = 0; p.stepTimer = 0; emit('grab', 0);
       }
     }
+    p.noise = Math.max(0, p.noise - dt * 6);
+    return true;
+  }
+
+  // 2026-11-29 diving (R2008 A, R2009): one step under the water. You swim where you look (forward and back follow the pitch),
+  // Jump held swims up and Crouch held down (CONFIG.swim.dive), between the bottom and the float line; back at the float line
+  // you are on the surface again. Strokes, the crawl on Sprint and stamina as on the surface; no climbing out from under the water.
+  function diveStep(p, a, dt, solids, emit, stam, ground, fy) {
+    var S = CONFIG.swim, D = S.dive, sw = p.swim;
+    var moving = Math.abs(a.moveX) + Math.abs(a.moveZ) > 0.05 || !!a.diveUp || !!a.diveDown;
+    var stamOk = !stam || !stam.empty(), crawl = !!a.sprint && a.moveZ > 0.2 && stamOk;
+    sw.style = crawl ? 'crawl' : 'breast'; sw.moving = moving;
+    var spd = SwimRules.speed(crawl, true, S) * SwimRules.surge(sw.phase, S) * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.swimMul || 1);
+    var mz = a.moveZ < 0 ? a.moveZ * S.backMul : a.moveZ, mx = a.moveX * S.backMul, cp = Math.cos(p.pitch || 0);
+    var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    var tx = (fx * mz * cp + rx * mx) * spd, tz = (fz * mz * cp + rz * mx) * spd, k = Math.min(1, D.accel * dt);
+    var ty = SwimRules.diveVy(p.pitch, mz, spd, a.diveUp, a.diveDown, D);
+    p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k; sw.diveVy += (ty - sw.diveVy) * k;
+    var ox = p.x, oz = p.z;
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    p.y = SwimRules.diveY(p.y + sw.diveVy * dt, ground, fy, D);
+    if (p.y <= ground + D.floorGap + 1e-6 && sw.diveVy < 0) sw.diveVy = 0;
+    collide(p, solids);
+    var moved = Math.sqrt((p.x - ox) * (p.x - ox) + (p.z - oz) * (p.z - oz));
+    p.distance += moved;
+    if (crawl && moved > 1e-4 && stam) stam.drain(S.sprintDrain, dt);
+    p.sprinting = false; p.wading = false;
+    if (SwimRules.strokeStep(sw, dt, moving, sw.style, S)) emit(crawl ? 'swimCrawl' : 'swimStroke', (crawl ? S.noise.crawl : S.noise.stroke) * D.noiseMul);
+    sw.y = p.y;
+    if (SwimRules.surfaced(p.y, fy, D) && !a.diveDown && sw.diveVy >= 0) { sw.dive = false; sw.y = p.y; sw.vy = sw.diveVy; sw.diveVy = 0; } // back on the surface: the float line's bob takes you
     p.noise = Math.max(0, p.noise - dt * 6);
     return true;
   }

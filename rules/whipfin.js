@@ -9,6 +9,7 @@
 //                                                 'surface' (dead, at the top), 'sink', 'gone', or null
 // WhipfinRules.bubbleStep(w, dt, C) -> due      its surface bubbles, every C.bubbles.every s while it lives (2026-11-27)
 // WhipfinRules.hit(w, dmg) -> killed             60 HP, no armour (R1698)
+// WhipfinRules.shock(w, dmg) -> killed           2026-11-29 (R2015): a water shock, any living Whipfin in that water
 // WhipfinRules.hittable(w)                       peek, hunt and hold can be hit (melee in the water; a gun from a landing at a peeking eye)
 // WhipfinRules.spawnCount(f, C)                  how many start in a deep flood (R1692: 3 in the pool, 1 in each W room)
 // WhipfinRules.area(f)                           m2 of a flood (its parts less its dry parts)
@@ -176,6 +177,14 @@ var WhipfinRules = (function () {
     return true;
   }
   function hittable(w) { return w.state === 'peek' || w.state === 'hunt' || w.state === 'hold'; }
+  // 2026-11-29 (R2015): a water shock reaches every living Whipfin in that water, deep and unseen ones too (a gun only hits one it can see)
+  function shock(w, dmg) {
+    if (w.state === 'dead' || w.state === 'gone' || !(dmg > 0)) return false;
+    w.hp -= dmg;
+    if (w.hp > 0) return false;
+    w.hp = 0; w.state = 'dead'; w.phase = 'rise'; w.t = 0; w.slot = -1; w.goal = null; w.pitch = 0;
+    return true;
+  }
   // 2026-11-27 (Laurent: "place the Whipfin under the player, dragging it from its legs"): a holder hangs under you, head up, its
   // grabbers round your shins (C.hold.grip m over your feet). Slot 0 leans in from in front of you, slots 1 and 2 from either side.
   // Returns the model's origin and turn: { x, y, z, yaw, pitch } (pitch: its head up from level, rad)
@@ -218,6 +227,6 @@ var WhipfinRules = (function () {
     if (holders >= 2) return Math.min(1, k + dt / C.fade.time);
     return Math.max(0, k - dt / C.fade.back);
   }
-  return { create: create, step: step, bubbleStep: bubbleStep, hit: hit, hittable: hittable, spawnCount: spawnCount, area: area, eyeTop: eyeTop, eyeLift: eyeLift, idleY: idleY,
+  return { create: create, step: step, bubbleStep: bubbleStep, hit: hit, hittable: hittable, shock: shock, spawnCount: spawnCount, area: area, eyeTop: eyeTop, eyeLift: eyeLift, idleY: idleY,
     holdPos: holdPos, gripPos: gripPos, approach: approach, hangSide: hangSide, dragY: dragY, riseY: riseY, breathStep: breathStep, fadeStep: fadeStep };
 })();

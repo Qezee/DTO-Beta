@@ -8,6 +8,8 @@
 // HazardRules.beamHit(s, x, z, r, feetY, topY, beamY)    does the body (circle r, feet to top) cross the sensor beam
 // HazardRules.sensorStep(st, H, inBeam, dt)       advances a sensor { inBeam, alarmT, pingT, broken }; returns the number of
 //                                                 alarm pings this step (each one is a lure sound). Every new entry re-trips (R237).
+// HazardRules.joinedFloods(list, start, doors, root)  2026-11-29 (R2014): the flooded room `start` and every flooded room joined to it
+//                                                 by an open door, in turn. doors: [{ a, b, open }]; root(id): a space id to its room's id
 // HazardRules.waterTouches(list, x, z, r)       does a floor circle (a fire patch) touch any water puddle (2026-11-12)
 // HazardRules.liveAt(list, H, x, z, r, feetY)     is the point touching a live cable or standing in the puddle one lies in (R238),
 //                                                 or wading in shallow water that has a live cable in it (R576)
@@ -148,7 +150,22 @@ var HazardRules = (function () {
     return live;
   }
 
-  return { inside: inside, floorAt: floorAt, stepNoise: stepNoise, rattles: rattles, segDist: segDist,
+  function joinedFloods(list, start, doors, root) {
+    if (!start || start.type !== 'flood') return start ? [start] : [];
+    var fl = (list || []).filter(function (h) { return h.type === 'flood'; }), out = [start], q = [start];
+    var rt = root || function (id) { return id; };
+    while (q.length) {
+      var h = q.shift();
+      (doors || []).forEach(function (d) {
+        if (!d.open) return;
+        var a = rt(d.a), b = rt(d.b), other = a === h.space ? b : b === h.space ? a : null;
+        if (other == null) return;
+        fl.forEach(function (o) { if (o.space === other && out.indexOf(o) < 0) { out.push(o); q.push(o); } });
+      });
+    }
+    return out;
+  }
+  return { joinedFloods: joinedFloods, inside: inside, floorAt: floorAt, stepNoise: stepNoise, rattles: rattles, segDist: segDist,
     beamHit: beamHit, sensorStep: sensorStep, liveAt: liveAt, waterTouches: waterTouches,
     touchesPuddle: touchesPuddle, puddleAt: puddleAt, rayPuddle: rayPuddle, floodAt: floodAt, floodLive: floodLive };
 })();

@@ -6,6 +6,7 @@
 var Power = (function () {
   var boxes = [];
   var P = function () { return CONFIG.power; };
+  var bo = null; // 2026-11-30 Moondocks rolling blackouts (rules/blackout.js): the state on a map with rules.blackouts, else null
 
   function angleFor(on) { return on ? Math.PI / 2 - P().leverTurn : Math.PI / 2 + P().leverTurn; }
 
@@ -60,10 +61,12 @@ var Power = (function () {
     return best ? { box: best, dist: bestD } : null;
   }
 
-  function flip(b) { return PowerRules.flip(b.st, P()); }
+  // 2026-11-30 (R2044): in a blackout a throw does nothing ('dead')
+  function flip(b) { return BlackoutRules.out(bo) ? 'dead' : PowerRules.flip(b.st, P()); }
 
   // Is this floor powered? The cycle 1 ship is one floor; a floor with no fusebox is always powered
   function on(floor) {
+    if (bo && BlackoutRules.out(bo)) return false; // 2026-11-30: a blackout puts every floor out
     var f = floor || 1, b = boxes.filter(function (x) { return (x.def.floor || 1) === f; })[0];
     return b ? b.st.on : true;
   }
@@ -71,6 +74,15 @@ var Power = (function () {
   return {
     init: init, reset: reset, update: update, target: target, flip: flip, on: on,
     all: function () { return boxes; }, // 2026-11-17 (R559): Pirates locked in walk to one and switch it back on
+    // 2026-11-30 Moondocks rolling blackouts (B2). blackoutReset(level): a new run (on when level.blackouts); blackoutStep(dt): 'warn' |
+    // 'cut' | 'back' | 'restored' | null; out(): every floor's power is out; lampMul(k): lamp k's flicker 0..1; blackoutForce('warn' | 'cut' | 'back')
+    blackoutReset: function (level, rng) { bo = level && level.blackouts ? BlackoutRules.create(CONFIG.blackouts, rng) : null; },
+    blackoutStep: function (dt) { return bo ? BlackoutRules.step(bo, dt, CONFIG.blackouts) : null; },
+    blackoutForce: function (what) { return bo ? BlackoutRules.force(bo, what, CONFIG.blackouts) : null; },
+    out: function () { return BlackoutRules.out(bo); },
+    flickering: function () { return !!bo && (bo.phase === 'warning' || bo.phase === 'returning'); },
+    lampMul: function (k) { return bo ? BlackoutRules.lampMul(bo, CONFIG.blackouts, k) : 1; },
+    blackoutState: function () { return bo ? { on: true, phase: bo.phase, t: +bo.t.toFixed(2), time: +bo.time.toFixed(1), nextCut: +bo.cutAt.toFixed(1), count: bo.count, out: BlackoutRules.out(bo) } : { on: false }; },
     // Debug / tests
     state: function () { return boxes.map(function (b) { return { id: b.def.id, on: b.st.on, wait: +b.st.wait.toFixed(2), flips: b.st.flips, x: b.group.position.x, z: b.group.position.z }; }); },
     set: function (v) { boxes.forEach(function (b) { b.st.on = !!v; b.st.wait = 0; }); }

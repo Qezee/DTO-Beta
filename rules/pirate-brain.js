@@ -43,6 +43,7 @@ var PirateBrain = (function () {
   function isRogue(C, type) { var T = C && C.types && C.types[type]; return !!(T && T.rogue); }
   function hostile(C, A, B) {
     if (A.kind === 'astropod') return B.kind === 'player' || B.kind === 'pirate';  // R249: Astropods treat Pirates like the player (Mercenaries too, R564)
+    if (A.kind === 'stalker' || B.kind === 'stalker') return true;                 // 2026-11-30 Moondocks: Stalkers and Pirates always fight (R2056)
     if (A.kind === 'player') return B.kind === 'pirate';
     if (B.kind === 'player') return !isMerc(C, A.type) || A.mood === 'hostile'; // a Mercenary only when the Trust Factor or a grudge says so
     if (B.kind === 'astropod') return !!B.provoked;                                 // only Astropods that turn on it
@@ -96,7 +97,7 @@ var PirateBrain = (function () {
     for (i = 0; i < V.cands.length; i++) if (V.cands[i].seen && (!best || V.cands[i].dist < best.dist)) best = V.cands[i];
     var fill = 0, perceiving = false;
     if (best) {
-      fill = best.kind === 'astropod' || rampage ? 99 : PirateSense.sightFill(D, best.dist, best.light, T.fillMul, best.crouched);
+      fill = best.kind === 'astropod' || best.kind === 'stalker' || rampage ? 99 : PirateSense.sightFill(D, best.dist, best.light, T.fillMul, best.crouched);
       perceiving = fill > 0;
     }
     var add = 0, shot = null, GR = !rampage && C.gunshot && C.gunshot.react[p.type], heardP = null;

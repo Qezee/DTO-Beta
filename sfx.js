@@ -213,6 +213,31 @@ var Sfx = (function () {
     s.connect(f); f.connect(g); g.connect(cur || master); s.start(n); s.stop(n + dur + 0.02);
   }
 
+  // 2026-11-30 Moondocks blackouts: down = a deep groan winding down over the warning (brown rumble sinking, a gritty band of noise
+  // sliding down) and a heavy clunk at the cut; up = a clunk, then the same sliding up and fading over the stutter back on
+  function blackoutSound(up) {
+    var B = CONFIG.blackouts;
+    if (!ctx || muted || !B || typeof SoundKit === 'undefined') return;
+    var n = ctx.currentTime, len = up ? B.back + 0.6 : B.warn, vol = up ? B.sound.backVol : B.sound.groanVol, out = ctx.createGain();
+    out.gain.value = 1; out.connect(master);
+    function band(buf, type, f0, f1, q, v, grit) {
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = buf; s.loop = true; f.type = type; f.Q.value = q;
+      f.frequency.setValueAtTime(f0, n); f.frequency.exponentialRampToValueAtTime(f1, n + len);
+      g.gain.setValueAtTime(0.0001, n);
+      if (up) { g.gain.exponentialRampToValueAtTime(v, n + 0.25); g.gain.exponentialRampToValueAtTime(0.0001, n + len); }
+      else { g.gain.exponentialRampToValueAtTime(v, n + len * 0.4); g.gain.setValueAtTime(v, n + len * 0.85); g.gain.exponentialRampToValueAtTime(0.0001, n + len + 0.4); }
+      s.connect(f); if (grit) f.connect(SoundKit.shaper(ctx, grit)).connect(g); else f.connect(g);
+      g.connect(out); s.start(n, Math.random() * 1.5); s.stop(n + len + 0.5);
+    }
+    band(SoundKit.brownBuf(ctx), 'lowpass', up ? 70 : 260, up ? 240 : 45, 0.8, vol * 1.4, 0);           // the rumble
+    band(SoundKit.noiseBuf(ctx), 'bandpass', up ? 140 : 520, up ? 600 : 90, 7, vol * 0.5, 4);          // the groan: a narrow gritty band sliding
+    var prev = cur; cur = out;
+    if (up) noise(0.35, vol * 1.6, 'lowpass', 300, 0.002);
+    else later(function () { noise(0.5, vol * 2, 'lowpass', 260, 0.002); noise(0.08, vol * 0.6, 'bandpass', 1500, 0.002); }, len * 1000);
+    cur = prev;
+  }
+
   // Band-passed noise whose centre frequency slides from f0 to f1 (a whoosh): rises over `attack` s, then fades
   function sweep(dur, vol, f0, f1, q, attack) {
     if (!ctx || muted || vol <= 0.01) return;
@@ -735,6 +760,20 @@ var Sfx = (function () {
       if (kind === 'die') { splashes('die', v); fol('leechDie', v); }
       if (kind === 'bubble') whipBubbles(v); // 2026-11-27 (Laurent: "a quiet blub"): its surface bubbles
     },
+    // 2026-11-30 Moondocks Stalkers (B4): gritty placeholders from the Mangler and Centipede sets until Laurent picks by ear. Place with from().
+    // howl: the hunt howl (the Mangler's screech); hurtHowl: the high hurt howl (screech + chitter); chitter; step: a skitter; dig: the
+    // Centipede's dig and a grind; emerge: the dig and a crack; bite; die
+    stalker: function (kind, v) {
+      v = v == null ? 1 : v;
+      if (kind === 'howl') { fol('mScreech', v); fol('mBuzz', v * 0.6); return; }
+      if (kind === 'hurtHowl') { fol('mScreech', v); fol('centChitter', v); return; }
+      if (kind === 'chitter') { fol('centChitter', v); return; }
+      if (kind === 'step') { if (!crawlRec('centStep', v * 0.8)) fol('centSkitter', v * 0.8); return; }
+      if (kind === 'dig') { fol('centDig', v); fol('grind', v * 0.5); return; }
+      if (kind === 'emerge') { fol('centDig', v); fol('crack', v * 0.6); return; }
+      if (kind === 'bite') { fol('centBite', v); return; }
+      if (kind === 'die') { fol('centDie', v); fol('mScreech', v * 0.5); }
+    },
     // Egg Clusters E4 (2026-11-19): place each with from(at, range); ranges in CONFIG.eggClusters.game.sound. No splash (R839)
     eggBurst: function (v) { fol('eggBurst', v == null ? 1 : v); },
     eggCrawl: function (v) { var H = CONFIG.audio.sampleCrawl && CONFIG.audio.sampleCrawl.hatchling, w = v == null ? 1 : v; if (!(H && crawlRec('centStep', w * H.vol, H.rate))) fol('eggCrawl', w); }, // 2026-11-26: the Centipede take pitched up and quieter
@@ -987,6 +1026,10 @@ var Sfx = (function () {
     // 2026-11-27 (R1710): the Gargantuan Larva's deep slow breath and low rumble, heard on its floor. Every frame:
     // st = { x, z, d (m to the nearest part of the body), rate (how fast the swell moves, per s: + in, - out) } or null (off, paused, another floor).
     // All noise (brown rumble, a band of noise for the breath through a grit saturator), no tones (R309); numbers CONFIG.gargantuan.sound
+    // 2026-11-30 Moondocks blackouts (R2042): the power-down groan over the warning, and the power coming back. Station-wide, not placed.
+    // All noise through the grit saturator, no tones (R309). Placeholders, by ear later; volumes CONFIG.blackouts.sound.
+    powerDown: function () { blackoutSound(false); },
+    powerUp: function () { blackoutSound(true); },
     gargantuan: function (st) {
       var S = CONFIG.gargantuan && CONFIG.gargantuan.sound;
       if (!ctx || !S || typeof SoundKit === 'undefined') return;

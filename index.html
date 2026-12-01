@@ -253,6 +253,10 @@ T ............... FLASHLIGHT</div>
     <label>Bite damage per second <span id="dbgBiteVal"></span><input id="dbgBite" type="range" min="0" max="30" step="1"></label>
     <label><input id="dbgSmokeRings" type="checkbox"> Show the smoke circles (grey: keeps Astropods and Moths away; purple: PER4M pull)</label>
   </details>
+  <details class="dbgGroup"><summary>Blackouts (Moondocks)</summary><!-- 2026-11-30 moondocks-blackouts-stalkers-build-plan.md B2 -->
+    <div class="dbgRow"><button data-blackout="warn">Blackout now (with warning)</button><button data-blackout="cut">Cut at once</button><button data-blackout="back">Power back</button></div>
+    <div class="dbgHint">Only on maps with rules.blackouts. DTO.blackout() shows the schedule.</div>
+  </details>
   <details class="dbgGroup"><summary>Intensity Director</summary>
     <div class="dbgRow">Jump to: <button data-phase="buildup">Build-up</button><button data-phase="peak">Peak</button><button data-phase="release">Release</button><button data-phase="silence">Silence</button></div>
     <div class="dbgRow"><button id="dbgDirLog">Copy raid log</button></div>
@@ -269,6 +273,12 @@ T ............... FLASHLIGHT</div>
     <div class="dbgRow"><button id="dbgCentiClear">Remove all Centipedes</button></div>
     <label><input id="dbgCentiLog" type="checkbox"> Log their states in the console</label>
     <div class="dbgHint">State, countdown and spawn checks are in the info text. They spawn on their own only in Centipede zone spaces (tick box in BluuPrints), e.g. ?map=test-map.</div>
+  </details>
+  <details class="dbgGroup"><summary>Stalkers (Moondocks)</summary><!-- 2026-11-30 moondocks-blackouts-stalkers-build-plan.md B4 -->
+    <div class="dbgRow"><button id="dbgStalkPack">Spawn a pack ahead</button><button id="dbgStalkGate">A pack at the Mine Gate</button></div>
+    <div class="dbgRow"><button id="dbgStalkRage">Enrage them</button><button id="dbgStalkExits">Show a burrow exit</button><button id="dbgStalkClear">Remove all Stalkers</button></div>
+    <label><input id="dbgStalkLog" type="checkbox"> Log their events in the console</label>
+    <div class="dbgHint">A blackout brings a pack by itself (Blackouts group). States are in the info text and DTO.stalkers().</div>
   </details>
   <details class="dbgGroup"><summary>Whipfins</summary>
     <div class="dbgRow"><button id="dbgWhipSpawn">Spawn one in the deep water ahead</button><button id="dbgWhipGrab">Put one on me</button></div>
@@ -474,6 +484,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'rules/climb.js',
     'rules/swim.js', // 2026-11-27 (Depot): swimming
     'rules/whipfin.js', // 2026-11-27: Whipfins
+    'rules/stalker.js', // 2026-11-30: Stalkers (Moondocks)
     'models/attachments.js',
     'settings.js',
     'rules/keybinds.js', // 2026-11-25: key bindings and Will Mode (pause screen, KEY BINDINGS)
@@ -512,6 +523,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'planter-fire.js', // 2026-11-26: overgrown planters burn (its rules load before map-loader.js)
     'water-fx.js', // 2026-11-20: floating trash and ripples
     'rules/power.js',
+    'rules/blackout.js', // 2026-11-30 Moondocks rolling blackouts
     'rules/flashlight.js',
     'power.js',
     'elevator.js',
@@ -572,6 +584,7 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'cola.js',                 // 2026-11-21: Epsis Cola in first person
     'food.js',                 // 2026-11-28: food in first person
     'lightsticks.js',          // 2026-11-22: placed light sticks and the left-hand placing
+    'underwater-fx.js',        // 2026-11-29: lights and dirty-water specks under the water (Depot)
     'container-batch.js', // 2026-11-19: shut containers of a room drawn together
     'loot.js',
     'aim-glow.js', // 2026-11-19: the amber glow on what the F prompt is for
@@ -586,6 +599,9 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'models/whipfin-model.js', // 2026-11-27: Whipfins
     'anim/whipfin-anim.js',
     'whipfins.js',
+    'models/stalker-model.js', // 2026-11-30: Stalkers (Moondocks)
+    'anim/stalker-anim.js',
+    'stalkers.js',
     'models/egg-cluster-model.js',
     'rules/eggcluster.js',
     'eggclusters.js',     // 2026-11-19 Egg Clusters E3
@@ -626,6 +642,8 @@ window.DTO_GAME_PAGE = true; // map-loader.js: with no ?map=, load CONFIG.level.
     'quest-raid.js', // 2026-11-21: trader quests in the raid (spawns, repairs)
     'playtest.js',
     'look.js',
+    'rules/circle.js', 'rules/circle-bot.js', 'circle.js', // 2026-11-30 The Circle (the-circle-build-plan.md C1, C2): match rules, the bots' brain, then its screens and HUD
+    'bigscreen.js', // 2026-11-30 BigScreen: watching a match of bots (tools/bigscreen.html)
     'game.js'];
   // 2026-11-22: with the raid loading screen up, the scripts load in order without holding up the page's first paint, so the screen
   // shows and moves while the game loads (written in, they block painting until all of them have run)

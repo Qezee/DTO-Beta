@@ -4,7 +4,7 @@ var CONFIG = {
   // The Vault (Laurent, 2026-11-13): things we made but don't want in the game for now. A vaulted weapon keeps its
   // code, model, sounds and settings below, but is left out of the test key L, the loot tables and the found-weapon
   // list (the end of this file strips it). To unvault: take its id out of this list. Register: ../vault/VAULT.md
-  vault: ['axe', 'hammer'],
+  vault: ['axe', 'hammer', 'blaster'],
 
   // UI look (Laurent 2026-11-18, R720 to R731; look sheet tools/ui-look-sheet.html): amber, full CRT on menus and the inventory,
   // CRT inside the HUD boxes only at half strength, Saira Condensed labels + IBM Plex Mono numbers (vendor/fonts), minimal HUD.
@@ -294,6 +294,30 @@ var CONFIG = {
     surge: 0.35,             // share of the speed that rises and falls with each stroke (the push of the pull, the glide after) [CLAUDE]
     spring: 18, damp: 6,     // the surface's hold on you after a fall in: how hard it pulls you to the float line, how quickly the bob dies [CLAUDE]
     sinkMax: 1.2,            // m: the deepest a fall in takes you under the float line (no diving) [CLAUDE]
+    // Diving (2026-11-29, Laurent R2008 A: the player can dive, to reach Depot's sunk W room doors). Hold Crouch (pad B) to swim
+    // down, Jump (pad A) to swim up; under the water forward and back follow your look, so you swim where you look. Doors unlock
+    // and containers are looted under the water as on land (R2009). Air: CONFIG.whipfins.breath (30 s, one bar for diving and grabs).
+    // 2026-11-29 (Laurent: "Player should be able to use pistols underwater"; R2016 to R2019): these handguns stay out and work in the
+    // water, on the surface and diving, as on land (range, damage, handling); not the Fuel ones (the Flare Pistol). Any other gun is put
+    // away as before. Grabbed by a Whipfin with a pistol in hand, the pistol stays out (R2020, Laurent "Pistol while held"); with any other weapon in hand your melee weapon comes out (R1697). The Arc Pistol and Shock Rounds fired under the
+    // water shock the water you are in (R2012 to R2014), you too [FIXED: Laurent's list "handguns only, no Fuel Cell weapons"; CLAUDE: which ids]
+    // 2026-11-29 (Laurent: "Yes, let it fire", after the lights in deep water): the Flare Pistol too, its flares burn under the water [FIXED]
+    pistols: ['p9', 'whisper', 'bellow', 'simplePistol', 'muncher', 'pocketShotgun', 'arc', 'blaster', 'flare'],
+    // 2026-11-29 (Laurent: "Make the cutting torch and the plasma welder work underwater as well, although at a heavily reduced range"):
+    // these stay out in the water like the pistols; with the nozzle under the water the flame reaches rangeMul of its range (Torch 6 m
+    // -> 1.5 m, Welder 4 m -> 1 m) and lights no fire patches (the water puts them out). Cutting a lock works as on land
+    // [FIXED: work underwater, heavily reduced range; CLAUDE: rangeMul, the Pirate Cutting Torch too]
+    flames: { ids: ['torch', 'torchPirate', 'welder'], rangeMul: 0.25 },
+    dive: {
+      on: true,
+      vertical: 1.4,         // m/s straight down (Crouch) or up (Jump) [CLAUDE]
+      drift: 0,              // m/s you drift up with no key held under the water (0: you stay where you are, for a key swipe or looting) [CLAUDE]
+      accel: 2.5,            // how quickly you reach that speed under the water [CLAUDE]
+      floorGap: 0.05,        // m your feet stay over the bottom [CLAUDE]
+      surfaceAt: 0.05,       // m under the float line: swimming up this close puts you back on the surface [CLAUDE]
+      noiseMul: 0.5,         // strokes under the water are heard this share as far as on the surface [CLAUDE]
+      reachUp: 0.6, reachDown: 0.4 // m: under the water a door is in reach while your eyes are between its bottom - reachDown and its top + reachUp [CLAUDE]
+    },
     stroke: { breast: 1.25, crawl: 0.7 }, // s per stroke (crawl: per arm) [CLAUDE]
     climb: { reachAbove: 0.85, time: 1.1, eyeDip: 0.35 }, // climbing out: an edge up to reachAbove m over the surface; the pull-up's time and dip [CLAUDE]
     noise: { stroke: 6, crawl: 12, splashIn: 14 }, // m heard: a breaststroke, a crawl stroke, falling in [CLAUDE, like the wading step 7 m]
@@ -308,6 +332,27 @@ var CONFIG = {
       blend: 6,              // how fast the arms come in and go out (1/s)
       scale: 1.0,            // forearm size
       waterY: -0.2           // camera-space height of the surface (eyeAbove under the eye): under it the hands sit in the murk
+    },
+    // Lights in deep water and the dirty water (2026-11-29, Laurent: "For the deep water in Depot, let's make Flashlights, Flares and light
+    // sticks work in water and show realistic dirty water particle effect when underwater", two pictures: a murky green glow round lamps
+    // in black water, a torch beam full of lit specks). underwater-fx.js draws it; look only, nothing here changes who sees what.
+    // [FIXED: lights work in deep water, dirty-water specks under the water; CLAUDE: every number and colour below]
+    lights: {
+      on: true,
+      fogFarLit: 7,          // m: your view reaches this far under the water while your flashlight or gun light is on (CONFIG.whipfins.under.fogFar 4 without)
+      murk: 0x5a9c86,        // the water's own colour that every light's glow is pulled toward (picture 1: green-grey)
+      murkMix: 0.5,          // how far toward the murk colour (0 the light's own colour, 1 all murk)
+      // Specks: floating dirt round your eyes, wrapped in a box of `box` m so they never run out; seen only where a light reaches them.
+      // count, size [min, max] mm across, big: share of flakes 2.4 x larger, drift m/s (a slow sink), sway m, near: m (closer ones fade
+      // out), dim: how much they show with no light on them, bright: their lit brightness, wide: the light scattered round a beam (share)
+      specks: { count: 30000, box: 8, size: [3, 9], big: 0.08, drift: 0.05, sway: 0.03, near: 0.2, dim: 0.02, bright: 2.2, wide: 0.18 },
+      // The beam's haze (head flashlight and gun light): soft shells across the beam, len m long, each fading with the water's depth
+      beam: { on: true, len: 6, shells: 6, strength: 0.07, widen: 1.15 },
+      // Glow round a light under the water (flares, light sticks): a soft ball of lit water, radius m, opacity; far: m at which it is gone
+      glow: { flare: { radius: 4, opacity: 1 }, stick: { radius: 1.6, opacity: 0.7 }, far: 16 },
+      lights: 8,             // the nearest lights under the water that light the specks (flares, sticks)
+      // Flares and light sticks in deep water keep burning (puddles still put flares out) and sink to the bottom; m/s, with a slow sway
+      sink: { flare: 0.9, stick: 0.6, sway: 0.08, drag: 3.5 } // drag: how quickly a tossed stick slows under the water (1/s)
     }
   },
   // Fall damage (brief v1.67, R627): none up to `safe` m, then a straight line through refBars bars at ref m, rising past it.
@@ -2220,6 +2265,7 @@ var CONFIG = {
       // 2026-11-17 (Laurent): x0.75 damage; a hit freezes the target in place (no moving, no attacking) for stun s
       shock: { name: 'SHOCK ROUNDS', short: 'SHOCK', rarity: 'rare', damage: 0.75, tracer: 0x30f4ff, tracerWidth: 1.5, // bright cyan tracer (Laurent) [CLAUDE shade]
                stun: 1.0,           // s frozen per hit; a new hit restarts it, never adds up [CLAUDE placeholder]. Rarity [CLAUDE placeholder]
+               waterShock: true,    // 2026-11-29 (Laurent R2012): a round that lands in water, or hits something in it, shocks that whole water (and rooms of water joined by open doors, R2014): the round's body damage to everything in it, you too (R2013). Any weapon or ammo kind with waterShock does the same
                colour: 0x22c8e0,    // item model paint (band on looks A / B), cyan
                caseCol: 0x22c8e0, tipCol: 0xf2d02a } // clip look C (Laurent 2026-11-17): cyan rounds, yellow tips [CLAUDE shades]
     },
@@ -2645,7 +2691,7 @@ var CONFIG = {
   // (src/models/fire.js), must not hide too much, and every enemy is afraid of it. Numbers are Claude defaults (D-log).
   fire: {
     flareFloorY: 0.04,       // m: a flare shot at the floor sticks this high (2026-11-12, Laurent: flares stick to the floor; height CLAUDE)
-    flareWaterY: 0.3,        // m: a flare lower than this over a puddle goes out (2026-11-12, water kills flares; height CLAUDE)
+    flareWaterY: 0.3,        // m: no longer read (2026-11-29, Laurent: puddles no longer put flares out); was the height under which a flare over a puddle went out
     flareLights: 4,          // stuck flares at once (the oldest goes out past this); each has a light from a fixed pool made at load, so a flare never changes the scene's light count (2026-11-26 performance part 9: a new light rebuilt every shader in sight)
     option: 'C',             // FireModel option: C fluid fire (2026-11-26, Laurent: "much more like a fluid fire than candle flames"); before: B faceted flames (R186), A flame tongues; all three kept in fire.js
     maxPatches: 60,          // floor + wall patches alive at once (oldest goes first)
@@ -4238,6 +4284,30 @@ var CONFIG = {
     leverTurn: 1.15,         // rad the lever turns from straight out: up = on, down = off (CLAUDE)
     height: 1.35,            // m: middle of the box above the floor (CLAUDE)
     size: { w: 0.55, h: 0.8, d: 0.14 } // m: the back box; the throw switch sits on its front [R248: "one big vertical throw switch"]
+  },
+
+  // 2026-11-30 Moondocks rolling blackouts (moondocks-blackouts-stalkers-build-plan.md B2; rules/blackout.js). On for a map by
+  // map.rules.blackouts (BluuPrints Map settings / the map file). Every floor's power goes out, the airlocks' and the lifts' too;
+  // powered doors stay as they are; fusebox throws do nothing; an extraction countdown is held until the power is back.
+  blackouts: {
+    firstMinutes: [10, 12],  // min into the raid of the first cut [FIXED: "every 10 to 12 minutes"; R2041]
+    gapMinutes: [10, 12],    // min from the power coming back to the next cut [FIXED; R2041]
+    darkMinutes: 6,          // min each blackout lasts [FIXED: "each lasts 6 minutes"]
+    warn: 4,                 // s of flicker and power-down groan before the cut [R2042]
+    back: 2,                 // s the lamps take to stutter back on [R2042]
+    flicker: {               // the lamps' flicker (look only) [CLAUDE]
+      rate: 14,              // flicker slots per s
+      warnOff: [0.15, 0.75], // share of lamps out in a slot, at the start and the end of the warning
+      low: 0.08,             // a flickering lamp's brightness when it dips
+      catchBy: 0.7,          // coming back, every lamp has caught by this share of back s
+      stutter: 0.45          // share of slots a lamp that just caught dips, falling to 0 by the end
+    },
+    deadPrompt: 'Fusebox: no power',   // the prompt at a fusebox in a blackout (R2044: a throw does nothing) [CLAUDE]
+    airlockPrompt: 'Airlock: no power', // the prompt at an airlock door in a blackout (R2043: the panel is dead) [CLAUDE]
+    sound: {                 // gritty noise only, no tones (R309) [CLAUDE placeholders, by ear later]
+      groanVol: 0.55,        // the power-down groan over the warning
+      backVol: 0.4           // the power coming back: a heavy clunk and a rising hum of noise
+    }
   },
 
   // Sound pass 1 (2026-11-13, R276 to R288). Recipes: soundkit.js, ambience.js. Try them on tools/sound-board.html.
@@ -9581,7 +9651,7 @@ CONFIG.whipfins = {
   swim: { maxPitch: 1.25, slowTurn: 0.3 },
   maxOn: 3,                 // at most on you [FIXED: R1699]
   drag: 2.0,                // m/s down to the bottom [FIXED: R1695 A]
-  breath: 20,               // s under the water before you drown [FIXED: R1695 A]
+  breath: 30,               // s under the water before you drown, held or diving (2026-11-29, Laurent R2009: "about 30 s now"; was 20, R1695 A) [FIXED]
   breathBack: 4,            // s for an empty breath to fill again at the surface [CLAUDE]
   rise: 1.5,                // m/s you float up once freed [FIXED: R1698]
   fade: { time: 2.0, back: 0.6 }, // s to black with two or more on you [FIXED: R1699]; s it clears once fewer than two hold you [CLAUDE]
@@ -9694,6 +9764,7 @@ CONFIG.whipfins = {
 CONFIG.whipfins.model.looks.M.crab = CONFIG.whipfins.model.looks.L.crab; // M: L's shape in K's matte black (2026-11-27)
 CONFIG.death.causes.drowned = 'DROWNED';          // [FIXED: R1783]
 CONFIG.death.causes.draggedUnder = 'DRAGGED UNDER'; // [FIXED: R1783]
+CONFIG.death.causes.stalker = 'STALKER'; // 2026-11-30 Moondocks Stalkers [CLAUDE]
 
 // Stalkers (2026-11-27, Moondocks; AstropodDesign round 1, viewer only, not in the game). Laurent: "Stalkers look like huge predatory
 // earwigs ... spawn in threes and prowl the station, quickly burrowing into walls an into adjacent rooms ... a howl ... When shot or hurt,
@@ -9782,6 +9853,55 @@ CONFIG.stalkers = {
 // over look E. shell = the plates, headCol = the head, belly, flesh = the soft parts under the dome (no red on the body, T24), membrane = the neck
 // core, weapon = the jaws, mouth = the ring of teeth (red kept), spur = the leg spurs, horn = the tail forceps, spine = the dome spines [FIXED: the four
 // colours named; CLAUDE: the shades]
+// 2026-11-30 Stalker rules (moondocks-blackouts-stalkers-build-plan.md B3; rules/stalker.js). Plan approved on its defaults (R2045 to R2055),
+// R2056 and R2061 to R2064 answered by Laurent. HP and armour: CONFIG.stalkers.hp / .armour (Laurent's balance sheet 2026-11-29: 140 HP,
+// Armour 1/1 [FIXED: R2065, Laurent 2026-11-30 "Keep 140, Armour 1"; the plan's 200 HP dropped]). Rules read only this block, hp and armour.
+CONFIG.stalkers.rules = {
+  packSize: 3,               // a pack of three [FIXED: "They come in threes"]
+  speed: { prowl: 1.3, hunt: 6.0, enraged: 7.5, retreat: 2.2, leave: 6.0 }, // m/s [R2047: prowl, hunt, enraged; retreat the viewer's; leave CLAUDE]
+  sight: { dark: 4, lit: 12 }, // m it sees prey in the dark, and prey carrying a light [R2048]
+  howlTime: 1.2,             // s the hunt howl holds it still before the chase [CLAUDE]
+  bite: { damage: 12, every: 1.0, reach: 1.6, slack: 0.4, loseAfter: 6 }, // 12 a bite once a second within 1.6 m [R2047]; out of reach for 6 s: "once biting" ends [R2050]; slack: m past reach before it chases again [CLAUDE]
+  rage: { time: 30, biteRate: 1.5 }, // s enraged from the last hurt (a new hurt restarts it), bites 1.5 times as often [R2051]
+  // Lights that turn it back [R2052]: 0 = within the light's own range, a number = within that many m. Darksights, muzzle flashes and lamps never.
+  lights: { player: 0, gun: 0, pirate: 0, flare: 0, lightstick: 3, torch: 0, welder: 0 },
+  retreat: { burrowWithin: 2, backOff: 8, wait: 3 }, // burrow when a wall is within 2 m, else back off 8 m; back to its prey after 3 s out of the light [R2053]
+  burrow: {
+    dig: 1.5, inside: 1.0, out: 1.4, // s: the viewer's timings [R2054]
+    prowlEvery: 20,          // s between room changes while prowling [R2054]
+    wallReach: 0.8,          // m from a wall to start digging [CLAUDE]
+    through: 0.7,            // m past the wall face where the room beyond is looked for (walls are 0.2 m) [CLAUDE]
+    outIn: 1.2,              // m into the room beyond where it comes out [CLAUDE]
+    along: 6,                // m further along the same wall when no room lies beyond [FIXED: R1625; distance CLAUDE]
+    margin: 1.0,             // s a burrow must save over walking before it takes the wall [CLAUDE]
+    noKinds: ['airlock', 'elevator'] // spaces it never comes out in; the game adds stair holes and gantry voids [R2054]
+  },
+  leaveWithin: 4,            // s after the power is back before every Stalker has burrowed away [R2045 A: "within a few seconds"]
+  eat: { time: 8 },          // s it stays over an Astropod it killed [CLAUDE; R2064 light still turns it back unless enraged]
+  astropods: true            // it attacks and eats Astropods while no player or Pirate is spotted [FIXED: Laurent, R2056]
+};
+// 2026-11-30 Stalkers in the game (B4; stalkers.js). Everything here [CLAUDE] unless tagged.
+CONFIG.stalkers.game = {
+  spawnSpace: 'mineGate',    // a pack comes out here when the power goes [FIXED: R1624, R2046]
+  arriveSpace: 'mineEntrance', // where its arrival ends and it starts prowling [R2046]
+  spread: 1.4,               // m between the three at the spawn
+  radius: 0.55,              // m: body radius on the plan (walls, doorways)
+  headAhead: 0.36,          // its jaws are this share of its length ahead of its middle: bite reach and prey distances are from there
+  sep: 1.6,                  // m kept between two Stalkers' middles in one room
+  playerClear: 1.5,          // m kept between a Stalker's middle and you
+  turn: 5,                   // rad/s it turns while walking
+  headY: 0.45,               // m: its eyes over the floor (sight lines)
+  routeEvery: 0.4,           // s between route searches per Stalker
+  burrowCheckEvery: 0.5,     // s between "is the wall shorter?" checks while hunting
+  preyNear: 30,              // m: Pirates and Astropods farther than this are not looked at (the pack's prey always is)
+  prowlPause: [1, 4],        // s it stands and listens at a prowl goal
+  climb: { every: [18, 40], speed: 1.1, ceiling: [6, 14], minHeight: 3, drop: 0.45 }, // walls and ceilings while prowling [FIXED: R1798 "walk on walls and ceilings"]
+  lights: { beamSlack: 0.12, flare: 8, flame: 3, pirateRange: 14 }, // rad added to a beam's half angle for its body; m a burning flare lights; m a Torch or Welder flame reaches; m a Pirate's flashlight reaches
+  hit: { head: [0.36, 0.09], body: [[0.14, 0.1], [-0.08, 0.1], [-0.3, 0.085]] }, // hit spheres: [z along its length, radius] as shares of its length; y at the hip
+  attackShow: 0.35, hurtShow: 0.4, deathTime: 1.4, // s of the bite and flinch motions; s of the death motion (the body stays, R2047: no loot)
+  sound: { range: 40, howlRange: 90, stepEvery: 0.38 } // m heard; the hunt howl carries over the whole station [R2049]
+};
+
 CONFIG.stalkers.model.palettes = {
   'dark brown':  { shell: 0x2a1c12, headCol: 0x241910, belly: 0x1a120c, flesh: 0x140d08, membrane: 0x140d08, weapon: 0x140c06, mouth: 0x5a0c0a, spur: 0xc4ac88, horn: 0x0e0a08, spines: { n: 6, len: [0.04, 0.085], col: 0x1c130c }, rough: 0.55 },
   // 2026-11-27 (Laurent: "try two-tone colour palettes, with perhaps a gradient colour in the segment between head and body, like a termite", termite
@@ -10180,6 +10300,79 @@ CONFIG.audio.sampleFx.whiz.alt = [{ s: 'whizBullet', vol: 0.8, len: 0.99, fade: 
 CONFIG.audio.sampleHits.mats.pirate.alt = [{ s: 'hitFleshB', vol: 1.0, len: 0.64, fade: 0.2 },
   { s: 'hitFleshC', vol: 1.0, len: 0.455, fade: 0.15 }]; // 2026-11-29 (Laurent): his second bullet impact, a third take
 
+// ---- 2026-11-29: the Nail Gun and Nail Racks ----
+// Laurent: "let's make a common rarity nail gun that uses its own special type of ammo called nail racks that look like the second image
+// and are common Hardware items. The nail gun itself deal very little damage but it stuns/slows the target for a small moment. they should
+// also show physically in the game when shot, lasting maybe 20 to 30 seconds before fading away." (two pictures: an orange pneumatic
+// nailer; three glued strips of brad nails). Answers the same day: R2004 "Semi-auto", R2005 "Straight strip mag", R2006 "20 nails",
+// R2007 "Stun creatures, slow Pirates".
+// Ammo: Nail Racks, ammo type 'nails' [FIXED], Common Hardware items [FIXED]: an ammo item (so it loads) shown as HARDWARE ITEM
+// (CONFIG.loot.ammoCat), found in Hardware spots (crates, drums, big boxes, engineering shelves), never in random ammo rolls
+// (CONFIG.loot.handPlacedOnly 'ammo:nails'; pools still name it). One rack = one item of 20 nails that never stacks (cellSize); a reload
+// slides one whole rack in (the fullest), and a part-used rack goes back to the bag (the Fuel / Plasma cell rule, dropClip).
+// Hits: Astropods (every creature that takes stuns) frozen for creatureStun.time, then not nail-stunnable for gap s, so a string of nails
+// can't hold one still for good [CLAUDE]; Pirates slowed to pirateSlow.factor for pirateSlow.time (game.js onHit, Pirates.slow) [FIXED: R2007].
+// Nails stick where they land on walls, props and floors and fade after stuck.life s (src/nail-fx.js) [FIXED: "20 to 30 seconds"; 25 CLAUDE].
+// Moves and sounds like the Whisper (anim 'whisper': a pistol hold, the suppressed shot, its small flash) [CLAUDE: until Laurent gives a
+// sound]; its own reload (the strip slides out back along the magazine and a new one in). No attachments [CLAUDE: a power tool; ask].
+// Model: src/models/nailgun.js (NailGunModel), look A Site orange. Numbers CLAUDE unless tagged.
+// CONCEPT ONLY since the same day (Laurent: "keep it conceptual for now"): weapon viewer and Gun Motion viewer only; see the end of the block.
+CONFIG.nailGun = {
+  creatureStun: { time: 0.35, gap: 0.5 },   // s frozen per nail; s after it ends before a nail can stun it again [CLAUDE] (Shock Rounds: 1.0 s, no gap)
+  pirateSlow: { time: 0.6, factor: 0.35 },  // s; x speed (the hurt slow on any hit is x0.5 for 2 s; this one is much harder, briefer) [CLAUDE]
+  stuck: { life: 25, fade: 3, max: 160,     // s a nail stays [FIXED: 20 to 30 s, Laurent]; s it fades; most at once (the oldest goes) [CLAUDE]
+    len: 0.09, out: 0.045, r: 0.0026, head: 0.0065, colour: 0xc4c8cb, normalPull: 0.35 }, // m: nail length, how much shows, shank and head radius (a little oversized so they read at a few metres); galvanised; lean toward square
+  rackModelNails: 20                         // nails drawn on the Nail Rack item
+};
+Object.assign(CONFIG.weaponModels.colours, {
+  nailOrange: 0xd8661f, // the picture's safety orange [CLAUDE shade]
+  nailDark: 0x2c2e31,   // head, yoke, magazine, caps
+  nailRubber: 0x18191b, // grip, valve knob
+  nailGrey: 0x8c9296,   // steel bands, hose, bolts
+  nailSteel: 0xa4a9ac   // the galvanised nail strip
+});
+CONFIG.weaponModels.budget.nailGun = 3000; // [CLAUDE]
+CONFIG.weapons.nailGun = { name: 'NAIL GUN', family: 'ballistic', ammo: 'nails', anim: 'whisper', fireMode: 'semi', penetration: 0,
+  magSize: 20,                               // one Nail Rack [FIXED: R2006]
+  dropClip: true,                            // a reload loads one whole rack; what was left goes back to the bag as a rack of its own
+  reloadTime: 1.9,
+  fireInterval: 0.2,                         // a nailer fires as fast as you pull [CLAUDE]
+  bodyDamage: 7, headMultiplier: 1.5,        // "very little damage" [FIXED]: 15 body nails on a 1x Astropod before armour [CLAUDE]
+  falloffStart: 8, falloffEnd: 22, falloffMin: 0.5, range: 30,
+  recoilPitch: 0.009, recoilYaw: 0.003, spreadHip: 2.2, spreadAim: 0.6, adsTime: 0.22,
+  tracerColour: 0xb8bdc0, tracerWidth: 0.6,  // a thin grey streak, not a bright round [CLAUDE]
+  nailStun: CONFIG.nailGun.creatureStun, nailSlow: CONFIG.nailGun.pirateSlow, nailStick: true,
+  noise: 'suppressed' };                     // a pneumatic thunk, as loud as the Whisper [CLAUDE]
+CONFIG.weaponAnim.nailGun = 'whisper';
+(function () {
+  var A = CONFIG.attachments, L = CONFIG.loot, WM = CONFIG.weaponModels, VM = CONFIG.anim.viewmodel, GF = CONFIG.gunFeel;
+  var TOP = 0.104, SC = 0.85; // NailGunModel.sightLine and the view's scale
+  WM.views.nailGun = { model: 'NailGunModel', option: 'A', scale: SC, hip: [0.1, -0.12, -0.33], aim: [0, -TOP * SC, -0.3], yaw: 0, pitch: 0 };
+  // the Whisper's handling tables (the weaponAnim pass ran earlier in this file)
+  [GF.shake, GF.climb, L.weaponGrid, VM.sway.weight, VM.idle && VM.idle.weight, VM.recoil, VM.lowReady && VM.lowReady.kind, VM.sprint.kind, WM.muzzle.guns]
+    .forEach(function (t) { if (t && t.nailGun === undefined && t.whisper !== undefined) t.nailGun = t.whisper; });
+  CONFIG.ammoCheck.guns.nailGun = { pose: [-0.03, 0.04, 0.02, 0.2, 0.2, 0.5], part: 'mag', pull: 0.02, hand: 1 };
+  // the reload: the nail strip slides out of the magazine's back end and a new rack goes in the same way (NailGunModel.magAxis, unit) [CLAUDE pose, times]
+  var ax = [0, -0.102, 0.188], al = Math.sqrt(ax[1] * ax[1] + ax[2] * ax[2]);
+  VM.reload.guns.nailGun = { kind: 'mag', part: 'mag', axis: [0, ax[1] / al, ax[2] / al], pose: [-0.04, 0.05, 0.0, 0.1, 0.45, 0.4], pouch: [-0.12, -0.3, 0.16],
+    times: { out: 0.07, fetch: 0.36, entry: 0.62, seat: 0.72, home: 0.93 } };
+  // Nail Racks: the ammo type
+  L.ammoFound.nails = 20; L.ammoName.nails = 'NAIL RACK'; L.stackLimit.nails = 1; L.cellSize.nails = 20;
+  CONFIG.ammo.pickupRounds.nails = 20;
+  L.ammoCat = L.ammoCat || {}; L.ammoCat.nails = 'upgrade';           // shown as HARDWARE ITEM [FIXED]
+  L.cellCount = L.cellCount || []; L.cellCount.push('nails');         // its tile shows the nails left, not a percentage
+  L.handPlacedOnly.push('ammo:nails');                                // no random ammo roll: it is found where Hardware is
+  CONFIG.itemModels.pick.ammo.nails = 'A';                            // one look (models/item-models.js nailRack)
+  var IS = CONFIG.audio.itemSounds; IS.items = IS.items || {}; IS.items.nailsAmmo = 'bolts'; // a box of small metal bits (the item sound rule)
+  // CONCEPT ONLY (Laurent 2026-11-29, "keep it conceptual for now"): the gun and the Nail Racks are in no loot list, pool, shop, test
+  // loadout or HUB rack, and index.html does not load models/nailgun.js or nail-fx.js (the weapon viewer and the other tool pages do).
+  // To put them in the game: load 'models/nailgun.js' and 'nail-fx.js' (before weapons.js) in index.html; L.weaponsByRarity.common,
+  // L.realWeapons, L.pools.weaponRack.master, shelfLoot.add.engineering and crate.add.engineering ('weapon:nailGun'); the racks in
+  // crate.add.engineering, crate.add.common, drum.master, bigBox.master, shelfLoot.add.engineering ('ammo:nails'); CONFIG.weaponTest.loadout;
+  // the Old Man (sells the gun at 3, buys at 1, sells 'ammo:nails' always at 1); a HUB range rack (rr6 at x -2.95 was the spot,
+  // map copy with it: sketches/hub/hub-ship-with-nailgun-rack.json).
+})();
+
 // ---- 2026-11-29 (Laurent): balance pass from his edited sheets (balance/weapons-ranged-2026-11-29.csv, enemies-2026-11-29.csv).
 // Only the numbers his sheet changed. Weapons that copy another (`like`) get the value set on themselves so a base change cannot leak.
 (function () {
@@ -10337,3 +10530,121 @@ CONFIG.weaponAnim.strix = 'carbine';
   // on purpose (range.test.js reads it).
   var HR = CONFIG.hubWalk.range; HR.offRange = HR.offRange || []; if (HR.offRange.indexOf('strix') < 0) HR.offRange.push('strix');
 })();
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 2026-11-30 THE CIRCLE, the multiplayer mode (brief v4.83 section 4, the-circle-build-plan.md, R2068 to R2087, Laurent).
+// Solo in the browser with bots for now; online later. rules/circle.js reads this block; circle.js draws the screens and HUD.
+// ---------------------------------------------------------------------------------------------------------------------------------
+// R2094 [FIXED: Laurent 2026-11-30]: every Circle class carries an XLS-5 Wide, a Nail Grenade, two Combat Kits ("Combat Medkits"),
+// two Combat Injectors and a Tourniquet. Item keys as the loot uses them (light:<id>, grenade:<id>, med:<rarity>:<kind>).
+var CIRCLE_KIT = { light: 'xls5Wide', grenades: [['nailGrenade', 1]], heals: [['med:uncommon:overTime', 2], ['med:uncommon:instant', 2], ['med:uncommon:tourniquet', 1]] };
+CONFIG.circle = {
+  // Modes [FIXED: Laurent]. players: the lobby (you + bots). killsToWin: per player (ffa) or per team (boarding).
+  modes: {
+    ffa:      { name: 'FREE-FOR-ALL',  players: 6, killsToWin: 20, teams: null },                      // R2069; R2093 (Laurent 2026-11-30): 20, was 25
+    boarding: { name: 'BOARDING PARTY', players: 8, killsToWin: 50, teams: ['marines', 'raiders'] }     // R2069, R2082: 4 against 4
+  },
+  teams: { // R2076 [FIXED]: Team A the Ex-Marines, Team B the Raiders; colour: HUD and scoreboard [CLAUDE]
+    marines: { name: 'THE EX-MARINES', short: 'EX-MARINES', colour: '#9fd0ff', look: 'exMarine' },
+    raiders: { name: 'THE RAIDERS',    short: 'RAIDERS',    colour: '#ff6a5a', look: 'raider' }
+  },
+  maps: [{ file: 'rig-circle', name: 'RIG-CIRCLE' }], // R2073: only RIG-Circle for now (levels/maps/rig-circle.json)
+  timeLimit: 30 * 60,        // s [FIXED: R2079, 30 min]; then most kills wins, a tie is a draw (R2087)
+  respawnWait: 5,            // s on the death screen before the respawn [FIXED: R2074]
+  selfKillScore: -1,         // a death with no other killer (your grenade, a fall, a fire, bleeding out on your own) [FIXED: R2077]; any death no one else caused counts [CLAUDE]
+  teamKillScore: -1,         // friendly fire on (R2083 setting): a teammate kill costs the killer this [CLAUDE, like a self kill]
+  friendlyFire: false,       // the setup screen's default (R2083: a setting before each match) [CLAUDE: off]
+  bots: true,                // the setup screen's default for "fill the lobby with bots" [CLAUDE]
+  difficulty: 'normal',      // the setup screen's default; Easy / Normal / Hard are tuned in C2 (R2080)
+  difficulties: ['easy', 'normal', 'hard'],
+  // Spawns (rules/circle.js pickSpawn) [CLAUDE]: the free spawn farthest from the nearest living enemy; a spawn with anyone
+  // standing within `blockRadius` m is skipped while another is free.
+  // C4 (2026-11-30) [CLAUDE]: a whole team on one marker: each one stands at the first clear slot around it, the marker first, then
+  // `slots` evenly round each ring of `rings` m (nobody within personGap m; on the marker's floor plan, not in a prop)
+  spawn: { blockRadius: 2.5, tempCount: 7, spread: { rings: [0, 1.3, 2.5, 3.6], slots: [1, 6, 10, 14], personGap: 1.1 },
+    shield: 3 },  // s of spawn shield after every spawn (R2104, Laurent: "a short spawn shield"; 3 s [CLAUDE]): nothing hurts you; your first shot or throw ends it  // tempCount: until Laurent places Circle spawns, this many temporary ones in the biggest rooms
+  // C4 (2026-11-30) [CLAUDE]: Boarding Party, a small mark in your team's colour over each teammate's head (not seen through walls),
+  // so a teammate is told from an enemy at a glance. y: m above the feet; size: m wide. on: false hides it.
+  teamMark: { on: true, y: 2.2, size: 0.22, opacity: 0.85 }, // on: the lobby's TEAM MARKS default (R2103: a setting in the match lobby)
+  // Unlimited spare magazines (R2072): the grid is topped up to each weapon's start reserve every `topUpEvery` s
+  topUpEvery: 1,
+  quick: { keys: ['Digit7', 'Digit8'], labels: ['7', '8'] }, // R2105 (Laurent 2026-11-30): two more quick slots in The Circle (6 in all, keys 3 to 8) so every usable is in reach and the inventory is never needed; 7 and 8 stop being the extra low ready / gun light keys there (L and Y still work) [CLAUDE: keys]
+  feed: { max: 5, time: 6 },  // C5: the kill feed (top right) shows the last `max` kills, each for `time` s [CLAUDE]
+  airlockPrompt: 'Airlock: offline',  // the prompt at an airlock door (R2075: airlocks are not usable) [CLAUDE]
+  // Classes [FIXED: Laurent 2026-11-30, replacing the six placeholders (R2086)]. side: the Boarding Party side the class belongs to
+  // (Side-Marines = the Ex-Marines team, Side-Pirates = the Raiders); Free-For-All offers all ten. mask: a mask worn on the helmet.
+  // Item keys as the loot uses them: armour:<id>, helmet:<id>, light:<id>, grenade:<id>, med:<rarity>:<kind>.
+  // light, grenades, heals [FIXED: Laurent 2026-11-30, R2094]: the same for every class (CIRCLE_KIT, above CONFIG.circle).
+  classes: [
+    // Side-Marines
+    { id: 'mercenary',    name: 'MERCENARY',    side: 'marines', weapon: 'carbine',       sidearm: 'bellow',       armour: 'armourCommon',   helmet: 'militaryHelmet', light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'exMarine',     name: 'EX-MARINE',    side: 'marines', weapon: 'carbineQ',      sidearm: 'whisper',      armour: 'armourCommon',   helmet: 'marineHelmet',   light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'worker',       name: 'WORKER',       side: 'marines', weapon: 't00b',          sidearm: 'torch',        armour: 'scrapArmour',    helmet: 'workerHelmet', mask: 'weldingMask', light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'security',     name: 'SECURITY',     side: 'marines', weapon: 'smg',           sidearm: 'simplePistol', armour: 'armourUncommon', helmet: 'securityHelmet', light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'officer',      name: 'OFFICER',      side: 'marines', weapon: 'p9',            sidearm: 'flare',        armour: 'armourRare',     helmet: 'officerHelmet',  light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    // Side-Pirates
+    { id: 'poacher',      name: 'POACHER',      side: 'raiders', weapon: 'vulcan',        sidearm: 'pipe',         armour: 'pirateArmour2',  helmet: 'poacherMask',    light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'raider',       name: 'RAIDER',       side: 'raiders', weapon: 'bulkhead',      sidearm: 'crowbar',      armour: 'pirateArmour1',  helmet: 'raiderHelmet',   light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'halfRogue',    name: 'HALF-ROGUE',   side: 'raiders', weapon: 'bullpup',       sidearm: 'shiv',         armour: 'pirateArmour1',  helmet: 'rogueHelmet',    light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'sharpshooter', name: 'SHARPSHOOTER', side: 'raiders', weapon: 'rifle',         sidearm: 'muncher',      armour: 'pirateArmour2',  helmet: null,             light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals },
+    { id: 'bandit',       name: 'BANDIT',       side: 'raiders', weapon: 'pocketShotgun', sidearm: 'torch',        armour: 'pirateArmour1',  helmet: 'blackEvaHelmet', light: CIRCLE_KIT.light, grenades: CIRCLE_KIT.grenades, heals: CIRCLE_KIT.heals }
+  ],
+  // BigScreen (2026-11-30, Laurent: "launch The Circle matches ... and spectate the bots playing"): src/tools/bigscreen.html launches
+  // a match of bots only on the live rules above; src/bigscreen.js is the watching camera and the overlay. Every number [CLAUDE].
+  bigScreen: {
+    follow: { back: 3.2, up: 0.75, side: 0.45, ahead: 3, minBack: 0.6, smooth: 7 }, // chase camera: m behind, over the eyes, over the shoulder; looks this far ahead; pulled in to minBack against walls; smooth: 1/s
+    eyes: { forward: 0.3, smooth: 14 },   // first person: m in front of the bot's eyes (outside its head)
+    free: { speed: 6, fast: 3, look: 0.004 }, // free camera: m/s, x with Shift, radians per mouse pixel (drag to look)
+    auto: { hold: 6, killerHold: 4 },     // auto camera: s at least on one bot; after a kill, s on the killer
+    speeds: [1, 2, 4],                    // match speed choices (ticks per frame)
+    tags: { on: true, every: 0.1 },       // name tags over the bots in sight, refreshed every s
+    bright: 1.8                           // BRIGHT (key B): x the settings' brightness while watching
+  },
+  startClass: 'mercenary',   // the setup screen's first pick [CLAUDE]; C3: picked on the setup and death screens, attachments per class (circle.js)
+  // C2 (2026-11-30): the bots. One brain for all (R2068, rules/circle-bot.js); the Pirate body (pirates.js) moves, opens doors and
+  // fires. Look: a random Pirate type from `looks` (Free-For-All); its kit is its class (R2070, random). Every number [CLAUDE] until tuned.
+  bot: {
+    looks: ['rat', 'bandit', 'seeker', 'hunter', 'raider', 'mercenary', 'exMarine', 'rogue'],
+    hp: null,                // null: the player's maxHp (a fair fight); armour and helmet come from the class
+    speed: { walk: 3.2, sprint: 5.6, crouch: 1.8 }, // m/s, every look the same (the player walks 4.0, sprints 6.5)
+    fireRange: { bulkhead: 14, carbine: 28, carbineQ: 28, t00b: 40, rifle: 40, smg: 20, p9: 20, simplePistol: 18, bullpup: 24, vulcan: 22, pocketShotgun: 9, torch: 5 }, // m it opens fire from (never past the gun's range)
+    switchMargin: 3,         // m: it keeps shooting its current enemy unless another one in sight is this much nearer
+    closeShare: 0.8,         // past this share of its fire range it walks in; inside it, it strafes
+    keepAway: 4,             // m: closer than this it backs off while it strafes (not with a Cutting Torch)
+    strafeDist: 2.5,         // m: one strafe step across the line to its enemy
+    strafeTime: [0.6, 1.4],  // s between strafe decisions
+    strafeFlip: 0.6,         // chance a strafe decision changes side
+    chaseTime: 6,            // s it goes after an enemy it lost sight of (to where it last saw it)
+    listenTime: 12,          // s it heads for gunfire it heard before giving up
+    roamDist: [12, 45],      // m: rooms this far away are preferred when it roams (it crosses the map, it does not circle one room)
+    roamRecent: 4,           // the last rooms it roamed to are avoided
+    roamSprint: 0.35,        // chance a roam leg is run, not walked
+    roamTimeout: 30,         // s before a roam goal it cannot reach is dropped
+    think: 0.1,              // s between sight checks (every enemy, a line from its eyes) per bot
+    hearGun: 40,             // m (path) it hears a gunshot from, x the difficulty's hear
+    creditTime: 10,          // s: a death from fire or bleeding goes to whoever last hurt it within this long; after, a self kill (R2087, R2088)
+    corpseTime: 15,          // s a dead bot's body stays (no looting in The Circle) before it is taken away
+    // C3 (2026-11-30, R2092 "yes"): grenades, healing and the sidearm. Every number [CLAUDE] until tuned (decisions.md).
+    // grenade: a moment (after s) after losing sight of its enemy it may lob its grenade (chance, once per lost enemy) onto the spot it
+    // last saw it, if that spot is range m away and in its line (10 m at least: the Nail Grenade's shards reach 12 m); windup s with the pin out, then the lob (angle degrees, maxSpeed m/s).
+    // perLife [FIXED: Laurent 2026-11-30, R2098]: once it has thrown, no other grenade until it dies and respawns (whatever its class carries)
+    grenade: { after: 1.0, range: [10, 18], chance: 0.6, windup: 0.6, angle: 35, maxSpeed: 13, aimY: 0.5, pinRange: 18, perLife: 1 },
+    // heal: with no enemy in sight it stands and uses an item (CONFIG.meds useTime): a bleed of bleedAt stacks or more first (the Combat
+    // Kit, else the Tourniquet), then health under `below` of its max (the Combat Kit, then the Combat Injector over its time)
+    heal: { below: 0.6, bleedAt: 1 },
+    // sidearm: its main gun's magazine out with its enemy inside sideRange x sideRangeShare m: it draws the sidearm (swapTime s, no
+    // shots meanwhile); back to the main gun sideBack s after its last enemy left its sight, or when the sidearm is empty. A melee
+    // sidearm (Pipe, Crowbar, Shiv) strikes at its reach; noSide: sidearms bots never draw (the Flare Pistol).
+    swapTime: 0.5, sideRangeShare: 1, sideBack: 3,
+    sideRange: { bellow: 16, whisper: 18, simplePistol: 18, muncher: 10, torch: 5 },
+    noSide: ['flare'],
+    // R2080: Easy / Normal / Hard. spread: x the Pirate aim spread; react: s from seeing an enemy to the first shot (+-20%);
+    // sight: m it can see; fov: degrees of half its view cone (anyone within 2 m is noticed anyway); hear: x hearGun;
+    // turn: x the Pirate aim turn speed; standChance: chance a strafe decision is to stand still (steadier aim)
+    difficulty: {
+      easy:   { spread: 2.2, react: 0.8,  sight: 22, fov: 45, hear: 0.6, turn: 0.6, standChance: 0.4 },
+      normal: { spread: 1.3, react: 0.45, sight: 32, fov: 55, hear: 1.0, turn: 1.0, standChance: 0.3 },
+      hard:   { spread: 0.7, react: 0.25, sight: 45, fov: 65, hear: 1.4, turn: 1.4, standChance: 0.2 }
+    }
+  }
+};

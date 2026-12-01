@@ -86,6 +86,8 @@ var LightSticks = (function () {
       set = function (k) { f.set(k); halo.material.opacity = H.opacity * k; };
     }
     placed.push({ x: x, y: y, z: z, colour: colour, t: time || 0, mesh: m, halo: halo, set: set });
+    var w = ctx && ctx.water ? ctx.water(x, z) : null; // 2026-11-29: dropped over or in deep water, it sinks to the bottom (still glowing)
+    if (w && y > w.bottom + 0.001) placed[placed.length - 1].sink = w;
     regrade();
     return placed[placed.length - 1];
   }
@@ -154,7 +156,10 @@ var LightSticks = (function () {
 
   function update(dt, px, pz) {
     var T = CONFIG.throwing, a = C();
+    var WL = CONFIG.swim && CONFIG.swim.lights;
     flights = flights.filter(function (f) {
+      var fw = ctx.water && WL ? ctx.water(f.p.x, f.p.z) : null; // 2026-11-29: tossed under the water, it slows and drifts down
+      if (fw && f.p.y < fw.surface) SwimRules.waterDrag(f.p, dt, WL.sink.drag, T.gravity, 0.15);
       var h = ThrowRules.step(f.p, T, dt, ctx.hit());
       f.mesh.position.set(f.p.x, f.p.y, f.p.z); f.mesh.rotation.z += f.spin * dt; f.mesh.rotation.y += f.spin * 0.4 * dt;
       if (!h) return true;
@@ -164,6 +169,13 @@ var LightSticks = (function () {
       var s = place(land.x, land.y, land.z, f.colour, f.t);
       landedEv.push({ type: 'landed', x: land.x, y: land.y, z: land.z, stick: s });
       return false;
+    });
+    placed.forEach(function (s) { // 2026-11-29: sinking to the bottom of deep water
+      if (!s.sink) return;
+      var ny = SwimRules.sinkY(s.y, s.sink.surface, s.sink.bottom, WL.sink.stick, dt);
+      s.mesh.position.y += ny - s.y; if (s.halo) s.halo.position.y += ny - s.y; s.y = ny;
+      s.mesh.rotation.y += dt * 0.6;
+      if (ny <= s.sink.bottom) s.sink = null;
     });
     var idx = LightStickRules.realLights(a, placed, px, pz), n = placed.length;
     pool.forEach(function (l, i) {

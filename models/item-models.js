@@ -318,10 +318,23 @@ var ItemModels = (function () {
 
   // ================= AMMO (military look) =================
   function stencil(L, text, h, pos, rot) { L.push(label(text, h, pos, rot, 'stencil', null)); }
-  function famWord(f) { return f === 'light' ? 'LIGHT' : f === 'heavy' ? 'HEAVY' : f === 'shells' ? 'SHELLS' : f === 'fuel' ? 'FUEL' : f === 'flare' ? 'FLARE' : 'PLASMA'; }
+  function famWord(f) { return f === 'light' ? 'LIGHT' : f === 'heavy' ? 'HEAVY' : f === 'shells' ? 'SHELLS' : f === 'fuel' ? 'FUEL' : f === 'flare' ? 'FLARE' : f === 'nails' ? 'NAILS' : 'PLASMA'; }
   // 2026-11-21 (Laurent: Flares, the Flare Pistol's own ammo, five colours): two flare cartridges lying side by side, the one the
   // Flare Pistol loads (models/flare.js: brass rim, plastic case), the case in the Flare's colour (CONFIG.ammoKinds.flare[kind].colour),
   // a pale cap on the front end and a buff label band. One look for every option [CLAUDE].
+  // 2026-11-29 (Laurent: "nail racks that look like the second image", a picture of three glued strips of brad nails): one Nail Rack,
+  // the Nail Gun's ammo, lying flat: a thin galvanised sheet of 20 nails side by side (the glued strip), each nail a ridge on top,
+  // a flat head row along one end and the chisel points along the other. One look for every option; shades [CLAUDE].
+  function nailRack(b) {
+    var N = CONFIG.nailGun || {}, n = N.rackModelNails || 20, R = 0.0016, LEN = 0.064, gap = 0.0034, W = n * gap, galv = 0x9ea4a8;
+    b.add('root', 'steel', galv, K.box(LEN, R * 1.2, W, 0.0004), [0, R * 0.6, 0]); // the glued sheet
+    for (var i = 0; i < n; i++) {
+      var z = -W / 2 + gap / 2 + i * gap;
+      b.add('root', 'steel', i % 2 ? galv : 0xb0b5b8, K.cyl(R, LEN, 5), [0, R * 1.3, z], X, { noWear: true }); // a nail's shank (a ridge)
+    }
+    b.add('root', 'steel', 0x868c90, K.box(0.0028, R * 2.6, W + 0.0008, 0.0004), [LEN / 2 + 0.0012, R * 1.3, 0], null, { noWear: true }); // the head row
+    b.add('root', 'steel', 0x74797c, K.box(0.004, R * 1.4, W, 0.0004), [-LEN / 2 - 0.0015, R * 0.9, 0], null, { noWear: true }); // the points
+  }
   function flareAmmo(b, L, sp) {
     var d = (CONFIG.ammoKinds.flare || {})[sp.variant || ''] || {}, col = d.colour !== undefined ? d.colour : 'flareRed', R = 0.0115, LEN = 0.075;
     [-0.0125, 0.0125].forEach(function (z, i) {
@@ -2771,6 +2784,7 @@ var ItemModels = (function () {
     if (sp.kind === 'loot' && sp.item === 'lightstick') fn = lightStickItem; // 2026-11-22
     if (sp.kind === 'loot' && bookCover(sp.item)) fn = book; // 2026-11-21: the named books (one look for every option) // 2026-11-21: Epsis Cola (one look for every option)
     if (sp.kind === 'loot' && NEWITEMS[sp.item]) { var look = 'ABC'.indexOf(option) >= 0 ? option : 'A'; fn = function (b2, L2) { NEWITEMS[sp.item](b2, L2, look); }; } // 2026-11-17: three looks (R476)
+    if (sp.kind === 'ammo' && sp.fam === 'nails') fn = nailRack; // 2026-11-29: the Nail Rack (one look)
     if (sp.kind === 'ammo' && sp.fam === 'flare') fn = flareAmmo; // 2026-11-21: Flares (one look, every colour)
     if (sp.kind === 'key' && sp.unique && sp.unique === CONFIG.loot.containers.stash.needsKey) fn = stashKey; // 2026-11-17 (Laurent): the Stash Key's own model
     if (sp.kind === 'loot' && sp.item === 'bolts' && window.BoltMoney && IM().boltMoney && IM().boltMoney.looks[option]) fn = function (b2) { BoltMoney.build(b2, option, sp.pile); }; // 2026-11-26: the currency looks D, E, F (models/bolt-money.js)

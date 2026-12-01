@@ -330,11 +330,12 @@ var LootRules = (function () {
     if (!it) return null;
     if (batId && it.item === batId) return Math.round(Math.max(0, Math.min(1, it.charge === undefined ? 1 : it.charge)) * 100);
     if (it.kind !== 'ammo' || !(L.cellSize && L.cellSize[it.family])) return null;
+    if (L.cellCount && L.cellCount.indexOf(it.family) >= 0) return null; // 2026-11-29: a Nail Rack shows its nails, not a percentage
     var cap = kindCell(L, it.family, it.variant) || L.cellSize[it.family];
     return Math.round(Math.max(0, it.count || 0) / cap * 100);
   }
   function ammoItem(L, family, count, variant) {
-    var it = { uid: ++uid, cat: 'ammo', kind: 'ammo', rarity: 'common', family: family, count: count, w: 1, h: 1, rot: false, x: -1, y: -1, single: !!(L.cellSize && L.cellSize[family]) }; // single: never stacks
+    var it = { uid: ++uid, cat: (L.ammoCat && L.ammoCat[family]) || 'ammo' /* 2026-11-29: Nail Racks are Hardware items (CONFIG.loot.ammoCat) */, kind: 'ammo', rarity: 'common', family: family, count: count, w: 1, h: 1, rot: false, x: -1, y: -1, single: !!(L.cellSize && L.cellSize[family]) }; // single: never stacks
     var ks = ammoKinds(family);
     if (variant && ks && ks[variant]) { it.variant = variant; it.rarity = ks[variant].rarity || 'common'; }
     else if (ks && ks[''] && ks[''].rarity) it.rarity = ks[''].rarity; // 2026-11-21: regular Plasma Charges are Uncommon

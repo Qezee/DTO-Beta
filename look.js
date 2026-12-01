@@ -96,6 +96,7 @@ var Look = (function () {
     if (!on) return;
     var defs = lamps.map(function (l) { return l.def; });
     rolls = LightRules.roll(defs, byId, L.lights, rand || Math.random);
+    if (force && force.allOn) rolls = defs.map(function () { return { on: true, faulty: false }; }); // 2026-11-30 The Circle (R2090): every lamp on (shooting one still breaks it)
     if (force) defs.forEach(function (d, i) {
       if (force.off && force.off.indexOf(d.id) >= 0) rolls[i] = { on: false, faulty: false };
       if (force.on && force.on.indexOf(d.id) >= 0) rolls[i] = { on: true, faulty: false };
@@ -155,9 +156,11 @@ var Look = (function () {
   function update(dt, x, z, near) {
     if (!on) return;
     var CR = L.lights.crackle, C = L.lights.ceiling, W = L.lights.wall;
+    var bMul = typeof Power !== 'undefined' && !!Power.flickering && Power.flickering(); // 2026-11-30: a blackout's warning or the power coming back
     lamps.forEach(function (lp, i) {
       var r = rolls[i] || { on: true }, lit = r.on && pw(lp.def.x); // brief v0.57: a fusebox off puts every lamp out (F2: on its floor)
       levels[i] = !lit ? 0 : r.faulty ? LightRules.crackle(states[i], dt, CR, Math.random) : 1;
+      if (lit && bMul) levels[i] *= Power.lampMul(i); // 2026-11-30 Moondocks blackouts: the warning flicker and the stutter back on (rules/blackout.js)
       lp.face.material.color.copy(lp.col).multiplyScalar(lit ? 0.12 + 0.88 * Math.min(1, levels[i]) : r.broken ? 0.02 : 0.06); // a shot-out lamp: darker than one that is off
     });
     // 2026-11-28 stutter fix: the defs list is kept while the lamp list is the same (it was mapped again every frame), and the
@@ -617,6 +620,7 @@ var Look = (function () {
 
   return { setFogZone: setFogZone, init: init, reset: reset, update: update, render: render, setPortal: setPortal, setWeaponFov: setWeaponFov, setOutline: setOutline, setScope: setScope, warmUp: warmUp, warmShadowNow: warmShadowNow, toggleFlash: toggleFlash, setFlash: setFlash, setGunBeam: setGunBeam, setGear: setGear, gear: function () { return gear; }, beam: beam, fogFar: function () { return fogFar; },
     flashOn: function () { return flashOn; },
+    beams: function () { return [flash, gunFlash]; }, // 2026-11-29 (underwater-fx.js): the head and gun spot lights, read for the beam's haze under the water
     // 2026-11-27 (Fear Factor): is a flashlight giving light now, the head light (helmet or TACTICAL slot) or the gun's? nv: Night Vision counts too
     lit: function (nv) { return !!(flashOn && batLevel > 0 && gear && (nv || !gear.nightVision)) || !!gunBeam; }, battery: battery, charge: function (v) { if (v !== undefined) bat.charge = Math.max(0, Math.min(1, v)); return { charge: +bat.charge.toFixed(4), level: +batLevel.toFixed(3) }; }, lamps: list, failLamp: failLamp, shootLamps: shootLamps, breakLamp: breakLamp, info: info, setGrain: setGrain, setPower: setPower, enabled: function () { return on; } };
 })();

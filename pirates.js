@@ -69,16 +69,18 @@ var Pirates = (function () {
     clearAlive();
     corpses.forEach(function (c) { scene.remove(c.model); if (c.box) Loot.removeBox(c.box); }); corpses = [];
   }
-  function removeModel(p) { scene.remove(p.model); if (p.label) scene.remove(p.label); if (p.cone) scene.remove(p.cone); if (p.pathLine) scene.remove(p.pathLine); if (p.marker) scene.remove(p.marker); }
+  function removeModel(p) { if (p.tgtLine) scene.remove(p.tgtLine); scene.remove(p.model); if (p.label) scene.remove(p.label); if (p.cone) scene.remove(p.cone); if (p.pathLine) scene.remove(p.pathLine); if (p.marker) scene.remove(p.marker); }
 
   // ---------------------------------------------------------------- spawning
   function newPirate(type, x, z, yaw, loadout) {
-    var C = P(), T = C.types[type], p = PirateBrain.create(type, nextId++, x, z, yaw);
+    var C = P(), T = C.types[type], p = PirateBrain.create(type, nextId++, x, z, yaw), CB = loadout && loadout.circle;
+    if (CB) p.cb = CB; // 2026-11-30 The Circle C2: a deathmatch bot (CircleBot brain; type = its look only, R2068)
     p.kind = 'pirate'; p.y = 0; p.radius = C.radius; p.height = C.height; p.hp = p.maxHp = (C.hpByType && C.hpByType[type]) || C.maxHp; // 2026-11-28: HP per type
     p.bleed = typeof BleedRules !== 'undefined' ? BleedRules.create() : null; // 2026-11-28: Bleeds (bleedStep)
-    p.space = (spaceAt(x, z) || {}).id; p.flashlight = !!T.flashlight; p.slowT = 0; p.hurtT = 0; p.flashT = 0; p.fireAnimT = 0; p.stepT = 0.3; p.moving = 0;
+    if (CB) p.hp = p.maxHp = CONFIG.circle.bot.hp || CONFIG.player.maxHp; // a fair fight: the player's HP
+    p.space = (spaceAt(x, z) || {}).id; p.flashlight = CB ? !!CB.light : !!T.flashlight; p.slowT = 0; p.hurtT = 0; p.flashT = 0; p.fireAnimT = 0; p.stepT = 0.3; p.moving = 0;
     p.act = ''; p.actProgress = 0; p.lootRef = null; p.lootSkip = {}; p.lootT = 0; p.lootOpened = false; p.cutT = 0; p.cutNoiseT = 0; p.sparkT = 0; p.cutDoor = null;
-    p.crouchAmt = T.crouched ? 1 : 0; p.recent = []; p.stuckT = 0; p.lastX = x; p.lastZ = z; p.avoid = null; p.cooldownTick = 0; p.light = 0; p.steerPt = null; p.dbgKey = '';
+    p.crouchAmt = (T.crouched && !p.cb) ? 1 : 0; p.recent = []; p.stuckT = 0; p.lastX = x; p.lastZ = z; p.avoid = null; p.cooldownTick = 0; p.light = 0; p.steerPt = null; p.dbgKey = '';
     // 2026-11-17 (Laurent): two grids. p.inv = the loot it finds in the raid (the player's 5 x 4, CONFIG.pirates.inventoryScale);
     // p.gear = its spawn gear (weapon, ammo, Stash Key, Crowbar), which does not take loot space (CONFIG.pirates.gearGrid)
     var g = PirateLoot.gridSize(CONFIG.inventory.cols, CONFIG.inventory.rows, C.inventoryScale), L = CONFIG.loot;
@@ -94,24 +96,25 @@ var Pirates = (function () {
     var wi = LootRules.weaponItem(L, lo.weapon, p.wd.magSize); if (p.attach) wi.attach = p.attach; InvRules.autoAdd(p.gear, wi, L.stackLimit); p.weaponItem = wi;
     if (p.wd.family === 'ballistic') InvRules.addAmmo(p.gear, p.wd.ammo, C.startSpareMags * p.wd.magSize * (p.wd.ammoPerRound || 1), L.stackLimit, function (f, n) { return LootRules.ammoItem(L, f, n); }, L.cellSize);
     else InvRules.addAmmo(p.gear, p.wd.family, C.startFuelCells * (L.cellSize[p.wd.family] || 60), L.stackLimit, function (f, n) { return LootRules.ammoItem(L, f, n); }, L.cellSize);
-    if (lo.stashKey || T.stashKey) InvRules.autoAdd(p.gear, LootRules.stashKeyItem(L), L.stackLimit); // T.stashKey: the Rogue, always (2026-11-20)
-    if (lo.crowbar || T.crowbar) InvRules.autoAdd(p.gear, LootRules.weaponItem(L, 'crowbar', 0), L.stackLimit); // 2026-11-17: it can pry doors with the power off
+    if (!CB && (lo.stashKey || T.stashKey)) InvRules.autoAdd(p.gear, LootRules.stashKeyItem(L), L.stackLimit); // T.stashKey: the Rogue, always (2026-11-20)
+    if (!CB && (lo.crowbar || T.crowbar)) InvRules.autoAdd(p.gear, LootRules.weaponItem(L, 'crowbar', 0), L.stackLimit); // 2026-11-17: it can pry doors with the power off
     p.pryDoor = null;
     // 2026-11-20 (Laurent, R914, R915): the Rogue carries the key of one door still locked by a key, at random (none left: no key),
     // and uses it itself. Its goal memory: the stash spots it checked and the goal rooms it reached (CONFIG.pirates.rogue.goals).
     p.doorKey = null; p.rGoal = null; p.rFound = null; p.rDone = { spots: {}, rooms: {} }; p.rWatchT = 0;
-    if (T.doorKey) {
+    if (T.doorKey && !CB) {
       var kl = PirateLoot.pickKeyLock(Doors.all().map(function (d) { return d.state; }), Math.random), ki = kl && LootRules.doorKeyItem(L, kl);
       if (ki && InvRules.autoAdd(p.gear, ki, L.stackLimit) !== false) p.doorKey = ki;
     }
     // 2026-11-16 (R430): some Pirates carry Cigarettes; it smokes one when it calls a truce with a smoking player (CONFIG.smoking.pirate)
     var SP = CONFIG.smoking && CONFIG.smoking.pirate; p.truceT = 0; p.smoke = null;
-    if (SP && Math.random() < SP.carryChance) { var cg = LootRules.pickItem(L, 'valuable:' + (SP.item || CONFIG.smoking.item)); if (cg) { cg.count = SP.carry[0] + Math.floor(Math.random() * (SP.carry[1] - SP.carry[0] + 1)); InvRules.autoAdd(p.gear, cg, L.stackLimit); } }
+    if (SP && !CB && Math.random() < SP.carryChance) { var cg = LootRules.pickItem(L, 'valuable:' + (SP.item || CONFIG.smoking.item)); if (cg) { cg.count = SP.carry[0] + Math.floor(Math.random() * (SP.carry[1] - SP.carry[0] + 1)); InvRules.autoAdd(p.gear, cg, L.stackLimit); } }
     // 2026-11-17 (R566): the Mercenary wears the Security Plate: Armour Level and an HP layer used up first (as the player's), dropped on its body
     p.armourId = T.armour || null; p.armourLvl = 0; p.armourHp = 0; p.armourMax = 0; p.grudge = false;
-    var AS = T.armour && CONFIG.armour.stats[T.armour]; if (AS) { p.armourLvl = AS.level; p.armourHp = p.armourMax = AS.hp; }
-    p.helmetId = T.helmet || null; // 2026-11-21 (R1110): Raiders and Rogues wear the helmet on their model (CONFIG.helmets), dropped on death
-    p.fireRange = Math.min(C.shooting.fireRange[lo.weapon] || 10, p.wd.range);
+    if (CB) p.armourId = CB.armour || null; // The Circle: the class's armour and helmet (R2071), not the look's
+    var AS = p.armourId && CONFIG.armour.stats[p.armourId]; if (AS) { p.armourLvl = AS.level; p.armourHp = p.armourMax = AS.hp; }
+    p.helmetId = CB ? CB.helmet || null : T.helmet || null; p.maskId = CB ? CB.mask || null : null; // The Circle: the Worker's Welding Mask // 2026-11-21 (R1110): Raiders and Rogues wear the helmet on their model (CONFIG.helmets), dropped on death
+    p.fireRange = Math.min((CB ? CONFIG.circle.bot.fireRange[lo.weapon] : 0) || C.shooting.fireRange[lo.weapon] || 10, p.wd.range);
     p.melee = p.wd.fireMode === 'stream'; // the Cutting Torch: it has to get close (tactics: rush or hold)
     p.model = buildModel(p); p.model.userData.hostile = true; scene.add(p.model); // 2026-11-21: Apex Sight outline
     var mk = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), basic(STATE_COL.wander)); mk.visible = showDebug; scene.add(mk); p.marker = mk;
@@ -249,7 +252,7 @@ var Pirates = (function () {
     var C = P(), T = C.types[p.type], G = C.grey, g;
     if (modelOn()) {
       var opts = PirateModel.options(), opt = C.modelOption || (opts[0] && opts[0].id);
-      g = PirateModel.make(opt, { type: p.type, weapon: p.weaponId === 'torchPirate' ? 'torch' : ['bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle', 'pocketShotgun'].indexOf(p.weaponId) >= 0 ? p.weaponId : 'muncher', attach: p.attach, flashlight: !!T.flashlight, typeMarks: !!C.typeMarks }); // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin
+      g = PirateModel.make(opt, { type: p.type, weapon: p.weaponId === 'torchPirate' || p.weaponId === 'torch' ? 'torch' : ['bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle', 'pocketShotgun'].indexOf(p.weaponId) >= 0 ? p.weaponId : 'muncher', attach: p.attach, flashlight: !!p.flashlight, typeMarks: !!C.typeMarks }); // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin
       g.userData.anim = true;
     } else {
       g = new THREE.Group();
@@ -261,7 +264,7 @@ var Pirates = (function () {
       add(0.1, 0.12, 0.5, 0.3, 1.1, 0.35, mat(0x2a2a2a));                          // the weapon
       var muzzle = new THREE.Object3D(); muzzle.position.set(0.3, 1.1, 0.62); body.add(muzzle);
       var lamp = null;
-      if (T.flashlight) { add(0.08, 0.08, 0.08, -0.3, 1.1, 0.45, basic(G.lens)); lamp = new THREE.Object3D(); lamp.position.set(-0.3, 1.1, 0.5); body.add(lamp); }
+      if (p.flashlight) { add(0.08, 0.08, 0.08, -0.3, 1.1, 0.45, basic(G.lens)); lamp = new THREE.Object3D(); lamp.position.set(-0.3, 1.1, 0.5); body.add(lamp); }
       g.userData.muzzle = muzzle; g.userData.lamp = lamp; g.userData.hitHeight = C.height;
     }
     var flame = new THREE.Mesh(new THREE.ConeGeometry(0.32, 4.5, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xff7030, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
@@ -340,7 +343,105 @@ var Pirates = (function () {
     }
     return best || q;
   }
+  // 2026-11-30 (Laurent, RIG-Circle: "Pirates are getting stuck at the top of stairs"): a point to head for in the same room on
+  // another floor height (a door on a raised landing, ROOM ???'s Supervisor door; a sunk stair room's landing) was walked at in a
+  // straight line, into the side of the raised floor. Now the Pirate goes by a stair in its room that joins the two heights: to its
+  // near end, up or down it, then on. The room's stairs from LEVEL.steps (one entry per stair id), built once per level.
+  var stairIdx = null, stairLevel = null;
+  function roomStairs() {
+    if (stairLevel === LEVEL && stairIdx) return stairIdx;
+    var by = {}; stairLevel = LEVEL; stairIdx = [];
+    (LEVEL.steps || []).forEach(function (b) {
+      if (!b.stair || !b.run) return;
+      var s = by[b.stair] || (by[b.stair] = { id: b.stair, x0: b.minX != null ? b.minX : b.x0, x1: b.maxX != null ? b.maxX : b.x1, z0: b.minZ != null ? b.minZ : b.z0, z1: b.maxZ != null ? b.maxZ : b.z1, axis: b.run.axis, dir: b.run.dir });
+      s.x0 = Math.min(s.x0, b.minX != null ? b.minX : b.x0); s.x1 = Math.max(s.x1, b.maxX != null ? b.maxX : b.x1);
+      s.z0 = Math.min(s.z0, b.minZ != null ? b.minZ : b.z0); s.z1 = Math.max(s.z1, b.maxZ != null ? b.maxZ : b.z1);
+    });
+    Object.keys(by).forEach(function (k) {
+      var s = by[k], o = 0.7, cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
+      if (s.axis === 'x') { s.foot = { x: s.dir > 0 ? s.x0 - o : s.x1 + o, z: cz }; s.top = { x: s.dir > 0 ? s.x1 + o : s.x0 - o, z: cz }; }
+      else { s.foot = { x: cx, z: s.dir > 0 ? s.z0 - o : s.z1 + o }; s.top = { x: cx, z: s.dir > 0 ? s.z1 + o : s.z0 - o }; }
+      var fs = spaceAt(s.foot.x, s.foot.z), tsp = spaceAt(s.top.x, s.top.z);
+      if (!fs || !tsp) return;
+      s.footSpace = fs.id; s.topSpace = tsp.id; s.footH = floorUnder(s.foot.x, s.foot.z); s.topH = floorUnder(s.top.x, s.top.z);
+      if (s.topH - s.footH > 0.4) stairIdx.push(s);
+    });
+    return stairIdx;
+  }
+  function viaStairs(p, r) {
+    if (!r || r.fail || r.climbing || p.climb || r.x == null) return r;
+    var hp = p.y || 0, ht = r.h != null ? r.h : floorUnder(r.x, r.z), up;
+    // a point on a stair's own step counts at that step's top (The RIG's Office door: its approach point is on the top step, and
+    // counting it at 0 sent a Pirate near the top back down and up for good)
+    (LEVEL.steps || []).forEach(function (b) {
+      var x0 = b.minX != null ? b.minX : b.x0, x1 = b.maxX != null ? b.maxX : b.x1, z0 = b.minZ != null ? b.minZ : b.z0, z1 = b.maxZ != null ? b.maxZ : b.z1;
+      if (r.h == null && r.x >= x0 && r.x <= x1 && r.z >= z0 && r.z <= z1 && b.top > ht) ht = b.top;
+    });
+    up = ht > hp;
+    var root = function (id) { var s = id && LevelGraph.byId(LEVEL)[id]; return s ? (s.splitOf || s.group || s.id) : id; }, mine = root(p.space), best = null, bd = Infinity;
+    // already on a stair: on to the end at the target's height, off the stair, before anything else (partway up its height matches
+    // neither end, and near the top it is within 0.4 m of the goal's; let go of there, it cut across to the goal into the stair's rail)
+    var onS = roomStairs().filter(function (s) { return hp > s.footH + 0.1 && hp < s.topH - 0.1 && p.x > s.x0 - 0.3 && p.x < s.x1 + 0.3 && p.z > s.z0 - 0.3 && p.z < s.z1 + 0.3; })[0];
+    if (onS && r.x > onS.x0 - 0.3 && r.x < onS.x1 + 0.3 && r.z > onS.z0 - 0.3 && r.z < onS.z1 + 0.3) return r; // the point is on this stair: straight to it
+    if (onS) {
+      if (Math.abs(ht - onS.topH) < 0.4 || ht > onS.topH) return { x: onS.top.x, z: onS.top.z, viaStair: onS.id, straight: true, ht: ht };
+      if (Math.abs(ht - onS.footH) < 0.4 || ht < onS.footH) return { x: onS.foot.x, z: onS.foot.z, viaStair: onS.id, straight: true, ht: ht };
+    }
+    if (Math.abs(ht - hp) < 0.4) return r;
+    roomStairs().forEach(function (s) {
+      if (root(s.footSpace) !== mine && root(s.topSpace) !== mine) return;
+      var from = up ? s.footH : s.topH, to = up ? s.topH : s.footH;
+      if (Math.abs(from - hp) > 0.4 || Math.abs(to - ht) > 0.4) return;
+      var e = up ? s.foot : s.top, d = dist2(p.x, p.z, e.x, e.z);
+      if (d < bd) { bd = d; best = s; }
+    });
+    if (!best) return r;
+    var on = p.x > best.x0 - 0.3 && p.x < best.x1 + 0.3 && p.z > best.z0 - 0.3 && p.z < best.z1 + 0.3;
+    var entry = up ? best.foot : best.top, exit = up ? best.top : best.foot;
+    var pt = on || dist2(p.x, p.z, entry.x, entry.z) < 0.5 ? exit : entry;
+    // straight: walked without steering round props: on a stair its rails sit inside radius + avoidMargin of the middle (a 1.5 m stair
+    // with a rail each side read as blocked, and the Pirate stopped partway); the rails still stop it bodily
+    return { x: pt.x, z: pt.z, viaStair: best.id, straight: pt === exit, ht: ht };
+  }
+  // The stair point is steered to like any point, so a room drawn in pieces (The RIG's Work Bay) is crossed seam by seam on the way
+  // to it. The goal itself is checked first when it is in the same room (else the seam toward the goal's piece and the stair in the
+  // other piece sent the Pirate back and forth over the seam).
+  // 2026-11-30 (RIG-Circle, The RIG's Admin): the crossing point of a seam lies on the line toward the next waypoint; with furniture on
+  // that line (the 3 m round table and its chairs by the catwalk) the point could not be walked to and the Pirate jittered by the
+  // table for good. When the straight walk to it is blocked, points along the seam every 0.5 m are tried: the shortest way through
+  // one it can walk straight to (and on from, if any), else the point as before
+  function clearSeamPoint(p, d, q, next) {
+    var r = P().radius + 0.05;
+    if (!firstBlocker(p.x, p.z, q.x, q.z, r)) return q;
+    var onZ = d.axis === 'z', half = (d.w || 2) / 2, c0 = onZ ? d.x : d.z, off = onZ ? q.z - d.z : q.x - d.x, best = null, bs = Infinity, bothOk = false;
+    for (var t = c0 - half + r; t <= c0 + half - r + 1e-6; t += 0.5) {
+      var x = onZ ? t : d.x + off, z = onZ ? d.z + off : t;
+      if (!spaceAt(x, z) || blockedPoint(x, z, r) || firstBlocker(p.x, p.z, x, z, r)) continue;
+      var on = !next || !firstBlocker(x, z, next.x, next.z, r), s = dist2(p.x, p.z, x, z) + (next ? dist2(x, z, next.x, next.z) : 0);
+      if ((on && !bothOk) || ((on === bothOk) && s < bs)) { best = { x: x, z: z }; bs = s; bothOk = on; }
+    }
+    return best || q;
+  }
   function steer(p, g) {
+    var root = function (id) { var s = id && LevelGraph.byId(LEVEL)[id]; return s ? (s.splitOf || s.group || s.id) : id; };
+    var gs = spaceAt(g.x, g.z), w;
+    function on(w, ht) {
+      // remembered until it stands at the other height or its goal moves: the stair's end can be in another piece of the room (The
+      // RIG's Admin: the catwalk door in one piece, the stair's foot in the other), and asked afresh each frame the seam toward the
+      // goal and the seam toward the stair took turns, so it crossed the seam back and forth
+      if (ht != null) p.stairVia = { ht: ht, gx: g.x, gz: g.z, n: 900 };
+      var a = steerRaw(p, w); a.viaStair = w.viaStair; if (w.straight && a.x === w.x && a.z === w.z) a.near = true; return a;
+    }
+    var sv = p.stairVia;
+    if (sv && (--sv.n <= 0 || Math.abs((p.y || 0) - sv.ht) < 0.3 || dist2(g.x, g.z, sv.gx, sv.gz) > 2)) sv = p.stairVia = null;
+    if (sv && (w = viaStairs(p, { x: sv.gx, z: sv.gz, h: sv.ht })) && w.viaStair) return on(w);
+    if (gs && root(gs.id) === root(p.space) && (w = viaStairs(p, { x: g.x, z: g.z })) && w.viaStair) return on(w, w.ht);
+    var r = steerRaw(p, g);
+    w = viaStairs(p, r);
+    if (w && w.viaStair) return on(w, w.ht);
+    return r;
+  }
+  function steerRaw(p, g) {
     var mine = p.space, ts = spaceAt(g.x, g.z), tspace = ts ? ts.id : mine, C = P();
     if (!mine || mine === tspace) return { x: g.x, z: g.z };
     navCrow = hasCrowbar(p); navKey = p.doorKey || null; var route = null;
@@ -365,7 +466,7 @@ var Pirates = (function () {
     }
     var lat = d.axis === 'x' ? Math.abs(p.z - d.z) : Math.abs(p.x - d.x), along = d.axis === 'x' ? Math.abs(p.x - d.x) : Math.abs(p.z - d.z);
     var midPry = dd && dd.state.pry > 0 && dd.state.state !== 'open' && !Doors.powered(dd) && hasCrowbar(p); // 2026-11-17: finish prying before going through
-    if (!dd && d.seam) { var sq = freeSeamPoint(d, NavRules.seamPoint(LEVEL, d, mine, other, p.x, p.z, P().radius, NavRules.afterFirst(route, mine, g))); return { x: sq.x, z: sq.z }; } // 2026-11-18 (a Mercenary spinning in a diagonal corridor): a seam inside a shaped room
+    if (!dd && d.seam) { var nx = NavRules.afterFirst(route, mine, g), sq = clearSeamPoint(p, d, freeSeamPoint(d, NavRules.seamPoint(LEVEL, d, mine, other, p.x, p.z, P().radius, nx)), nx); return { x: sq.x, z: sq.z }; } // 2026-11-18 (a Mercenary spinning in a diagonal corridor): a seam inside a shaped room
     if (!dd || (DoorRules.isPassable(dd.state, CONFIG.doors) && !midPry)) { // no door object: a seam, always open
       if (lat < 0.45 && along < 2.2) { var far = doorPoint(d, other, 2.0); return { x: far.x, z: far.z }; }
       var near = doorPoint(d, mine, 1.6); return { x: near.x, z: near.z };
@@ -701,13 +802,14 @@ var Pirates = (function () {
     return want; // no way round: it walks through and trips it
   }
   function speedOf(p) {
-    var T = P().types[p.type], g = p.gait;
+    var T = p.cb ? CONFIG.circle.bot.speed : P().types[p.type], g = p.gait; // The Circle: every bot look the same speeds
     if (g === 'stand') return 0;
     var wet = wading(p), noRun = wet && !CONFIG.hazards.flood.sprint; // R576: slowed like the player; sprinting in it allowed since 2026-11-17 (Laurent)
     var s = g === 'sprint' && !noRun ? T.sprint : g === 'crouch' ? T.crouch : T.walk;
     if (wet) s *= CONFIG.hazards.flood.podSpeedMul;
     if (p.eggMul !== undefined) s *= p.eggMul; // Egg Clusters E3 (2026-11-19): 15% slower per tiny Centipede on it, multiplied (R841 A)
     if (p.leechMul !== undefined) s *= p.leechMul; // Leech L3 (2026-11-17): half speed per Leech on a leg, two hold it still (R589, R592)
+    if (p.nailSlowT > 0) s *= p.nailSlowF; // 2026-11-29 Nail Gun: a nail hit slows a Pirate hard for a moment (CONFIG.nailGun.pirateSlow)
     return p.slowT > 0 ? s * P().hurtSlow.factor : s;
   }
   function deepStop(p, nx, nz) {
@@ -722,6 +824,11 @@ var Pirates = (function () {
     var gx = tx, gz = tz, gw = straight ? null : gridWay(p, tx, tz), way = straight ? null : (gw || (p.gClear ? (p.avoid = null) : avoidGoal(p, tx, tz)));
     if (way) { gx = way.x; gz = way.z; }
     var want = hazardSteer(p, Math.atan2(gx - p.x, gz - p.z)), err = angleDiff(want, p.yaw), tr = P().move.turnRate * dt;
+    if (p.cbFace) { // 2026-11-30 The Circle: a bot strafing moves any way while it keeps facing its enemy (the aim turns it, not the walk)
+      var sf = Math.min(speed * dt, dist), fx = p.x + Math.sin(want) * sf, fz = p.z + Math.cos(want) * sf;
+      if (deepStop(p, fx, fz)) { p.moving = 0; return; }
+      p.x = fx; p.z = fz; p.moving = speed; return;
+    }
     p.yaw += clamp(err, -tr, tr);
     var sp = speed * clamp(Math.cos(err), 0.15, 1), step = Math.min(sp * dt, dist);
     var nx = p.x + Math.sin(p.yaw) * step, nz = p.z + Math.cos(p.yaw) * step;
@@ -731,7 +838,7 @@ var Pirates = (function () {
   }
 
   function footstep(p, ctx) {
-    var C = P(), T = C.types[p.type], cls = T.crouched || p.gait === 'crouch' ? 'crouch' : p.gait === 'sprint' && !(wading(p) && !CONFIG.hazards.flood.sprint) ? 'sprint' : 'walk';
+    var C = P(), T = C.types[p.type], cls = (T.crouched && !p.cb) || p.gait === 'crouch' ? 'crouch' : p.gait === 'sprint' && !(wading(p) && !CONFIG.hazards.flood.sprint) ? 'sprint' : 'walk';
     var hz = hazardAt(p.x, p.z, p.y || 0), radius = C.noise[cls], v = cls === 'sprint' ? 1 : cls === 'crouch' ? 0.15 : 0.6;
     var at = { x: p.x, z: p.z, spaces: [p.space] };
     if (hz) { // R266: it trips the hazard: the same step noise as the player's, crouched or not (R233)
@@ -848,10 +955,11 @@ var Pirates = (function () {
     var dx = bx - ax, dy = by - ay, dz = bz - az, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < 0.05) return true;
     return CombatRules.cast({ x: ax, y: ay, z: az }, { x: dx / d, y: dy / d, z: dz / d }, d, sightBoxes(ax, az, bx, bz), [], 0).dist >= d - 0.3;
   }
-  function keyOf(a) { return a === env.ctx.player ? 'player' : a.kind === 'pirate' ? 'p' + a.id : 'a' + a.id; }
+  function keyOf(a) { return a === env.ctx.player ? 'player' : a.kind === 'pirate' ? 'p' + a.id : a.kind === 'stalker' ? 'k' + a.id : 'a' + a.id; } // 'k': a Stalker (2026-11-30)
   function actorByKey(k) {
     if (k === 'player') return env.ctx.player;
     if (k && k[0] === 'p') { var id = +k.slice(1); for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i]; return null; }
+    if (k && k[0] === 'k' && typeof Stalkers !== 'undefined') { var sk = Stalkers.byId(+k.slice(1)); return sk && sk.s.state !== 'dead' && sk.s.state !== 'gone' ? sk : null; } // 2026-11-30 Stalkers
     if (k && k[0] === 'a') { var id2 = +k.slice(1), pods = Astropods.all(); for (var j = 0; j < pods.length; j++) if (pods[j].id === id2) return pods[j]; }
     return null;
   }
@@ -954,6 +1062,13 @@ var Pirates = (function () {
       if (pod.victim !== p || pod.hp <= 0 || (pod.mode !== 'chase' && pod.mode !== 'contact')) return;
       var d = dist2(p.x, p.z, pod.x, pod.z), a = podSpot(p, pod);
       if (a) V.cands.push({ key: 'a' + pod.id, kind: 'astropod', x: a.x, z: a.z, dist: d, seen: d <= D.attackerSight && canSee(p, a.ax, a.az, a.ay, false), light: 1 });
+    });
+    // 2026-11-30 Moondocks Stalkers (R2056): a Stalker it sees is always an enemy, noticed at once (like an Astropod on it)
+    if (typeof Stalkers !== 'undefined') Stalkers.all().forEach(function (sk) {
+      if (sk.s.state === 'dead' || sk.s.state === 'gone' || sk.s.hidden) return;
+      var dk = dist2(p.x, p.z, sk.x, sk.z); if (dk > D.sightRange) return;
+      var ak = Stalkers.aimPoint(sk);
+      V.cands.push({ key: 'k' + sk.id, kind: 'stalker', x: sk.x, z: sk.z, dist: dk, seen: canSee(p, ak.x, ak.z, ak.y, true), light: 1 });
     });
     if (p.squad) {
       // 2026-11-14: one decision for the whole group, kept while any of it fights (and groupMemory s after): all rush, or all retreat to one room
@@ -1516,6 +1631,7 @@ var Pirates = (function () {
     if (PRh && PRh.threat && source === 'player' && !lure && PRh.threat.loudKinds.indexOf(kind) >= 0) press.loud++; // P11: a loud shot of yours
     list.forEach(function (p) {
       if (p.mode === 'dead' || source === p) return;
+      if (p.cb) { botHear(p, x, z, fromSpaces, passable, gun || WEAPON_NOISE[kind]); return; } // 2026-11-30 The Circle: only gunfire, from anyone
       if (source === 'player' && p.truceT > 0) return; // R428: a Pirate in a truce ignores your noises (a cough too)
       var T = C.types[p.type], hostileSrc = false;
       if (source === 'player') hostileSrc = !lure && !(isMerc(p) && mercCalm(p) && p.erratic !== 'rampage'); // a calm Mercenary is not alarmed by you
@@ -1542,6 +1658,7 @@ var Pirates = (function () {
     if (!(isMerc(p) && mercCalm(p) && p.erratic !== 'rampage')) // 2026-11-17 [CLAUDE]: a calm Mercenary's rounds pass you (no friendly fire on you)
       out.push({ id: 'player', player: true, spheres: [{ x: pl.x, y: (pl.y || 0) + (pe - (pl.y || 0)) * 0.55, z: pl.z, r: H.bodyR, part: 'body' }, { x: hd.x, y: hd.y - 0.1, z: hd.z, r: H.headR, part: 'head' }] }); // 2026-11-18: the head sphere follows the lean
     Astropods.targets().forEach(function (t) { out.push(t); });
+    if (typeof Stalkers !== 'undefined') Stalkers.targets().forEach(function (t) { out.push(t); }); // 2026-11-30: its rounds hit Stalkers too
     list.forEach(function (q) {
       if (q === p) return;
       if (p.type === 'raider' && q.type === 'raider' && p.erratic !== 'rampage' && q.erratic !== 'rampage') return; // no friendly fire between Raiders (R346), unless one is rampaging (R554)
@@ -1578,22 +1695,26 @@ var Pirates = (function () {
     var o = muzzlePos(p), cy = tgt.y + 0.0, dx = tgt.x - o.x, dy = cy - o.y, dz = tgt.z - o.z, len = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
     var dir = { x: dx / len, y: dy / len, z: dz / len }, stream = wd.fireMode === 'stream';
     if (w.cooldown > 0 || w.reloading > 0) return;
+    if (p.cb && (p.cbSwapT > 0 || p.cbGren || p.cbUse)) return; // 2026-11-30 The Circle C3: drawing a gun, a grenade in hand, healing
+    if (p.cb && wd.family === 'melee') return botStrike(p, ctx); // C3: the Pipe, Crowbar or Shiv sidearm
     var res = CombatRules.fire(w, wd, 1);
     if (res === 'empty') { var rr = CombatRules.startReload(w, wd); if (rr === 'noAmmo') p.fireRange = 0; w.cooldown = 0.3; return; }
     if (res !== 'fired') return;
+    if (p.cb && ctx.circle) ctx.circle.unshield(p); // R2104: its first shot ends its spawn shield
     w.cooldown = S.fireRate[id] || wd.fireInterval;
     var spread = (wd.spreadHip || 0) + S.baseSpread + (p.moving > 0.2 ? S.moveSpread : 0), pellets = wd.fireMode === 'pellets' ? (wd.pellets || 1) : 1;
     var PRf = PRc(), loose = !!(opt && opt.loose), mul = loose && PRf ? PRf.suppress.damage : 1;
     if (loose && PRf) spread = PRf.suppress.spread;                                                      // P2: loose shots on your spot (its own cone, the gun's hip spread left out)
-    else if (PRf && !(opt && opt.warn)) spread = Math.max(0, spread + PiratePressure.settle(PRf.settle, p.seeT || 0)); // P6: its aim settles
-    var tl = opt && opt.warn ? [] : targetsFor(p, ctx);
+    else if (PRf && !(opt && opt.warn) && !p.cb) spread = Math.max(0, spread + PiratePressure.settle(PRf.settle, p.seeT || 0)); // P6: its aim settles
+    if (p.cb) spread *= p.cb.D.spread; // 2026-11-30 The Circle: the bot difficulty's aim
+    var tl = opt && opt.warn ? [] : p.cb ? botTargets(p, ctx) : targetsFor(p, ctx);
     for (var i = 0; i < pellets; i++) {
       var d = CombatRules.spreadDir(dir, spread, Math.random(), Math.random());
       // 2026-11-24 performance: the boxes near the shot's line (ctx.shotNear, box grids), the same answers as the whole list
       var ex = o.x + d.x * wd.range, ez = o.z + d.z * wd.range;
       if (stream) {
         CombatRules.castAll(o, d, wd.range, ctx.shotNear ? ctx.shotNear(o.x, o.z, ex, ez, false) : env.boxes, tl).forEach(function (h) { applyHit(p, h, wd, ctx, 'stream'); if (h.target.pod) Weapons.addFire(h.target.pod.x, h.target.pod.z, wd); });
-        Weapons.flameAt(o, d, wd, env.boxes, ctx.shotNear); // R353: fire on the floor or wall where the flame ends, as the player's Torch (2026-11-24 part 5: boxes near the flame through ctx.shotNear)
+        Weapons.flameAt(o, d, wd, env.boxes, ctx.shotNear, p); // R353: fire on the floor or wall where the flame ends, as the player's Torch (2026-11-24 part 5: boxes near the flame through ctx.shotNear)
       } else {
         // 2026-11-16: a Pirate's Ballistic rounds go through glass and shatter it too
         var thru = typeof Glass !== 'undefined' && Glass.passes(wd.family);
@@ -1601,6 +1722,7 @@ var Pirates = (function () {
         if (thru) Glass.rayBreak(o, d, h.dist, 'pirate');
         if (typeof BulletFX !== 'undefined') { // R371 / R378: tracer, landing (sparks, blood), whiz past the player's head
           var hk = h.target ? (h.target.player ? 'player' : h.target.pod ? 'pod' : h.target.pirate ? 'pirate' : 'surface') : h.box && h.dist < wd.range ? 'surface' : 'none';
+          if (p.cb && ctx.circle && h.target && (h.target.player || h.target.pirate) && !ctx.circle.canHurt(p, h.target.player ? ctx.player : h.target.pirate)) hk = 'surface'; // R2102: a spark on a teammate, no blood
           var hb = hk === 'surface' ? 0.01 : 0, he = { x: o.x + d.x * (h.dist - hb), y: o.y + d.y * (h.dist - hb), z: o.z + d.z * (h.dist - hb) };
           BulletFX.shot(o, he, { family: wd.family, kind: hk, mat: h.box ? h.box.mat || 'wall' : 'metal', floor: p.y || 0, by: 'pirate', pellet: pellets > 1, whiz: hk !== 'player' });
         } else tracer(o, o.x + d.x * h.dist, o.y + d.y * h.dist, o.z + d.z * h.dist, 0xffe6b0, S.tracerLife);
@@ -1613,7 +1735,7 @@ var Pirates = (function () {
     var at = { x: p.x, z: p.z, spaces: [p.space], pirate: p }, nr = CONFIG.noise[wd.noise] || 0;
     if (stream) {
       p.model.userData.flame.visible = true; p.flameT = 0.14;
-      p.noiseT2 = (p.noiseT2 || 0) - S.fireRate[id];
+      p.noiseT2 = (p.noiseT2 || 0) - (S.fireRate[id] || wd.fireInterval);
       if (p.noiseT2 <= 0) { p.noiseT2 = CONFIG.noise.streamNoiseEvery; ctx.onNoise('pirateShot', nr, at); Sfx.from(p, 30).shot('torch'); }
     } else {
       ctx.onNoise(wd.noise || 'pirateShot', nr, at); // R1283: the gun's own noise kind, so Pirates know a gunshot (the Torch stream stays 'pirateShot')
@@ -1644,6 +1766,7 @@ var Pirates = (function () {
 
   function applyHit(p, h, wd, ctx, kind, mul) { // mul (2026-11-29, P2): x the damage (suppressing shots)
     var t = h.target, part = h.part, C = P(), P2 = CONFIG.penetration;
+    if (p.cb && ctx.circle && (t.player || t.pirate) && !ctx.circle.canHurt(p, t.player ? ctx.player : t.pirate)) return; // R2102, R2104: stopped, nothing done
     var dmg = CombatRules.gunDamage(wd, part, h.dist) * C.shooting.damageMul * (mul != null ? mul : 1);
     if (t.player) {
       var lvl = ctx.playerArmour ? ctx.playerArmour() : CONFIG.player.armourLevel; // R412: the worn armour's level
@@ -1658,7 +1781,8 @@ var Pirates = (function () {
       if (wd.family === 'fuel') Astropods.ignite(t.pod);
       dmg = CombatRules.armoured(dmg, CombatRules.penetration(wd, P2), Astropods.armour(t.pod, part), P2.belowFactor);
       if (Astropods.damage(t.pod, dmg, p)) Sfx.from(t.pod).podDie(1);
-    } else if (t.pirate) hit(t.pirate, dmg, part, kind, wd, p);
+    } else if (t.stalker) { Stalkers.hit(t.stalker, dmg, part, kind, wd, p); stats.stalkerHits = (stats.stalkerHits || 0) + 1; } // 2026-11-30: Pirates fight Stalkers (R2056)
+    else if (t.pirate) hit(t.pirate, dmg, part, kind, wd, p);
   }
 
   // ---------------------------------------------------------------- damage and death
@@ -1666,12 +1790,26 @@ var Pirates = (function () {
   // 2026-11-21 (R1106): the Armour Level of a Pirate's helmet on the part of the head a hit from `at` lands on (no source: skull).
   // Pirates face +z at yaw 0 (yaw = atan2(dx, dz)).
   function helmetLevel(p, at) {
-    var H = CONFIG.helmets, cv = HelmetRules.cover(H, p.helmetId, null);
+    var H = CONFIG.helmets, cv = HelmetRules.cover(H, p.helmetId, p.maskId || null);
     var z = HelmetRules.zone(Math.sin(p.yaw || 0), Math.cos(p.yaw || 0), p.x, p.z, at && at.x, at && at.z, H.faceArc);
     return HelmetRules.headLevel(cv, z);
   }
+  // C5 (2026-11-30): the kill feed's 'how' for a hit on a Circle bot: a grenade's type, fire, a throw, else the shooter's weapon
+  // (a bot's own; null for you: game.js fills in the weapon in your hands)
+  function circleHow(kind, src, by) {
+    if (src && src.grenade) return src.family === 'fuel' && kind !== 'blast' ? 'fire' : 'grenade:' + src.grenade;
+    if (kind === 'burn' || kind === 'burnWall') return 'fire';
+    if (kind === 'thrown') return 'thrown';
+    return by && by.weaponId ? by.weaponId : null;
+  }
   function hit(p, dmg, part, kind, src, byActor, from) {
     if (p.hp <= 0) return false;
+    if (p.cb && env.ctx && env.ctx.circle && env.ctx.circle.shielded(p)) return false; // R2104: the spawn shield, from anything
+    if (p.cb && byActor && byActor !== p && env.ctx && env.ctx.circle) { // 2026-11-30 The Circle: friendly fire off spares a teammate; who hurt it last gets the kill
+      if (!env.ctx.circle.canHurt(byActor, p)) return false;
+      p.cbBy = { a: byActor, t: env.t, how: circleHow(kind, src, byActor) }; // C5: what did it, for the kill feed
+    }
+    if (p.cb && byActor === p) p.cbSelf = { t: env.t, how: circleHow(kind, src, p) }; // C5: its own grenade, for a self kill's feed line
     // 2026-11-18 (Laurent): where its last hit came from (a blast's centre, the shooter, the biting pod): it falls away from it
     var hf = (src && src.at) || byActor || from;
     if (hf && hf !== p && typeof hf.x === 'number' && dist2(p.x, p.z, hf.x, hf.z) > 0.05) p.hitFrom = { x: hf.x, z: hf.z };
@@ -1716,6 +1854,7 @@ var Pirates = (function () {
     if (p.hp <= 0) {
       var by = b.by, byYou = !!(by && ctx && by === ctx.player);
       if (by && typeof by.x === 'number') p.hitFrom = { x: by.x, z: by.z };
+      if (p.cb && by && typeof by.x === 'number' && by !== p) p.cbBy = { a: by, t: env.t, how: 'bleed' }; // The Circle (R2087): bleeding out is the kill of whoever caused the bleed
       stats.bledOut = (stats.bledOut || 0) + 1;
       die(p);
       if (ctx && ctx.bleedKill) ctx.bleedKill(p, byYou ? by : null);
@@ -1796,14 +1935,17 @@ var Pirates = (function () {
     if (falls) p.model.position.y = p.y || 0; // 2026-11-28: it falls where it stood (on a prop or container too)
     if (!falls) { p.model.rotation.y = fallYaw; p.model.rotation.x = front ? Math.PI / 2 : -Math.PI / 2; p.model.position.y = (p.y || 0) + 0.2; }
     if (p.model.userData.flame) p.model.userData.flame.visible = false;
+    if (p.tgtLine) { scene.remove(p.tgtLine); p.tgtLine = null; }
     if (p.label) { scene.remove(p.label); p.label = null; } if (p.cone) { scene.remove(p.cone); p.cone = null; } if (p.pathLine) { scene.remove(p.pathLine); p.pathLine = null; } if (p.marker) { scene.remove(p.marker); p.marker = null; }
-    corpses.push({ p: p, model: p.model, box: box, fallT: falls ? 0 : -1, yaw0: p.yaw, turn: angleDiff(fallYaw, p.yaw), front: front });
+    corpses.push({ p: p, model: p.model, box: box, fallT: falls ? 0 : -1, yaw0: p.yaw, turn: angleDiff(fallYaw, p.yaw), front: front, ttl: p.cb ? CONFIG.circle.bot.corpseTime : null }); // ttl: a Circle bot's body is taken away
+    if (p.cb && env.ctx && env.ctx.circle) { var CBy = p.cbBy && env.t - p.cbBy.t <= CONFIG.circle.bot.creditTime ? p.cbBy.a : null; var CT = CONFIG.circle.bot.creditTime; env.ctx.circle.death(p, CBy, CBy ? p.cbBy.how : p.cbSelf && env.t - p.cbSelf.t <= CT ? p.cbSelf.how : null); } // 2026-11-30 The Circle: the match counts it
     if (!falls) Sfx.from(p, 25).thunk(); // TODO: a Pirate death sound (a model thuds when it lands, deathThud)
   }
 
   // ---------------------------------------------------------------- per-frame update
   function weaponStep(p, dt) {
     var w = p.w, wd = p.wd, fam = wd.ammo, before; // R386: the ammo type (Shells for the Bulkhead and Mulcher)
+    if (wd.family === 'melee') { if (w.cooldown > 0) w.cooldown -= dt; return; } // 2026-11-30 The Circle C3: a bot's melee sidearm has no magazine
     w.reserve = ammoAll(p, fam); before = w.reserve;
     CombatRules.step(w, wd, dt);
     if (w.reserve < before) takeAmmoAll(p, fam, before - w.reserve);
@@ -1819,7 +1961,7 @@ var Pirates = (function () {
       if (d < min && d > 1e-4) { var k = (min - d) / d * 0.5; p.x += dx * k; p.z += dz * k; }
     }
     var pl = ctx.player, pdx = p.x - pl.x, pdz = p.z - pl.z, pd = Math.sqrt(pdx * pdx + pdz * pdz), pmin = r + CONFIG.player.radius;
-    if (pd < pmin && pd > 1e-4) { p.x += pdx / pd * (pmin - pd); p.z += pdz / pd * (pmin - pd); }
+    if (pd < pmin && pd > 1e-4 && !(ctx.circle && ctx.circle.watch)) { p.x += pdx / pd * (pmin - pd); p.z += pdz / pd * (pmin - pd); } // BigScreen (2026-11-30): the watching camera has no body
     (ctx.blockers || []).forEach(function (c) {
       var dx = p.x - c.x, dz = p.z - c.z, d = Math.sqrt(dx * dx + dz * dz), min = r + c.r;
       if (d < min && d > 1e-4) { p.x += dx / d * (min - d); p.z += dz / d * (min - d); }
@@ -1832,8 +1974,11 @@ var Pirates = (function () {
     if (bites.length) dmg += PodSize.contactDamage(bites, CONFIG.astropods.contactDamagePerSec, CONFIG.astropods.penetration, p.armourHp > 0 ? p.armourLvl : C.armourLevel, CONFIG.penetration.belowFactor, dt);
     var mb = Astropods.manglerBitersOf ? Astropods.manglerBitersOf(p) : 0, MB = CONFIG.astropods.mangler.rules.bite; // M3: Manglers' flat bite, as a drain
     if (mb) { dmg += mb * CombatRules.armoured(MB.damage, MB.penetration, p.armourHp > 0 ? p.armourLvl : C.armourLevel, CONFIG.penetration.belowFactor) / MB.period * dt; bites = bites.concat([1]); }
-    var best = 0;
-    (ctx.fires || []).forEach(function (f) { if (f.surf !== 'wall' && f.dps > best && dist2(p.x, p.z, f.x, f.z) < f.r + CONFIG.fire.playerMargin && Math.abs((p.y || 0) - (f.y || 0)) < 1) best = f.dps; }); // 2026-11-29: on the patch's floor, not a walkway over or under it
+    var best = 0, bestBy = null;
+    var CIf = p.cb && env.ctx && env.ctx.circle; // C4 (2026-11-30): friendly fire off, a teammate's fire does not burn a bot (R2083)
+    (ctx.fires || []).forEach(function (f) { if (CIf && f.by && f.by !== p && !CIf.canHurt(f.by === 'player' ? ctx.player : f.by, p)) return; if (f.surf !== 'wall' && f.dps > best && dist2(p.x, p.z, f.x, f.z) < f.r + CONFIG.fire.playerMargin && Math.abs((p.y || 0) - (f.y || 0)) < 1) { best = f.dps; bestBy = f.by; } }); // 2026-11-29: on the patch's floor, not a walkway over or under it
+    // 2026-11-30 The Circle (R2087): a bot burning in a fire someone else lit: that one gets the kill if it dies of it (its own fire: a self kill)
+    if (p.cb && best > 0 && bestBy && env.ctx && env.ctx.circle) { var fb = bestBy === 'player' ? ctx.player : bestBy; if (fb && fb !== p && env.ctx.circle.canHurt(fb, p)) p.cbBy = { a: fb, t: env.t, how: 'fire' }; else if (fb === p) p.cbSelf = { t: env.t, how: 'fire' }; }
     dmg += best * CONFIG.fire.playerShare * dt; // R353: fire patches burn Pirates as they burn the player (no Armour loss: Pirates are never ignited)
     if ((ctx.powerAt ? ctx.powerAt(p.x) : ctx.powerOn) && LEVEL.hazards && LEVEL.hazards.length && HazardRules.liveAt(LEVEL.hazards, CONFIG.hazards, p.x, p.z, p.radius, p.y || 0)) dmg += CONFIG.hazards.cable.dps * dt;
     if (dmg > 0) hit(p, dmg, 'body', 'burn', { family: 'melee' }, null, bites.length ? Astropods.all().filter(function (q) { return q.touching && q.hp > 0 && q.victim === p; })[0] : null);
@@ -2013,10 +2158,10 @@ var Pirates = (function () {
     p.act = ''; p.actProgress = 0;
     if (p.swingT > 0) p.swingT -= dt; // 2026-11-17: the melee swing pose (contact hit, door blows)
     groanStep(p, dt); // 2026-11-27 (Laurent): hurt, a groan only you hear within 6 m
-    if (p.hurtT > 0) p.hurtT -= dt; if (p.slowT > 0) p.slowT -= dt; if (p.fireAnimT > 0) p.fireAnimT -= dt; if (p.flashT > 0) p.flashT -= dt; if (p.yellHoldT > 0) p.yellHoldT -= dt;
+    if (p.hurtT > 0) p.hurtT -= dt; if (p.slowT > 0) p.slowT -= dt; if (p.nailSlowT > 0) p.nailSlowT -= dt; if (p.fireAnimT > 0) p.fireAnimT -= dt; if (p.flashT > 0) p.flashT -= dt; if (p.yellHoldT > 0) p.yellHoldT -= dt;
     if (p.flameT > 0) { p.flameT -= dt; if (p.flameT <= 0 && p.model.userData.flame) p.model.userData.flame.visible = false; }
     var sp0 = p.space; p.space = (spaceAt(p.x, p.z) || { id: p.space }).id;
-    if (T.rogue && !T.guard) rogueWatch(p, dt); // 2026-11-20 (R912): stash spots checked, goal rooms reached
+    if (T.rogue && !T.guard && !p.cb) rogueWatch(p, dt); // 2026-11-20 (R912): stash spots checked, goal rooms reached
     // 2026-11-20: its first frame puts it on the floor under it (a raised room's floor; it started at 0, inside the Office's raised floor on The RIG)
     if (!p.placed) { p.placed = true; if (!p.climb) p.y = PropRules.aiGround(ctx.solids, p.x, p.z, 0.25, 99); }
     if (sp0 && p.space !== sp0) { // 2026-11-17 (R558): the door it came in by (a real door, not a seam inside a shaped room)
@@ -2027,10 +2172,12 @@ var Pirates = (function () {
     hazardHurt(p, dt, ctx); if (p.mode === 'dead') return;
     bleedStep(p, dt, ctx); if (p.mode === 'dead') return; // 2026-11-28 Bleeds
     var low = coverLow(p);
-    p.crouchAmt += ((T.crouched || p.gait === 'crouch' || p.erratic === 'cower' || p.crouchHold || low ? 1 : 0) - p.crouchAmt) * Math.min(1, 8 * dt); // crouchHold: hiding (Rogue, Mercenary, 2026-11-17); low: behind cover (2026-11-19)
+    p.crouchAmt += (((T.crouched && !p.cb) || p.gait === 'crouch' || p.erratic === 'cower' || p.crouchHold || low ? 1 : 0) - p.crouchAmt) * Math.min(1, 8 * dt); // crouchHold: hiding (Rogue, Mercenary, 2026-11-17); low: behind cover (2026-11-19)
     var sideLook = p.sub === 'look' && p.coverLook === 'side'; // 2026-11-20 (R942): a side look is from the plain crouch, not the low one
     p.lowAmt = (p.lowAmt || 0) + ((low && !sideLook ? 1 : 0) - (p.lowAmt || 0)) * Math.min(1, 8 * dt);
     p.lookAmt = (p.lookAmt || 0) + ((lookingNow(p) ? 1 : 0) - (p.lookAmt || 0)) * Math.min(1, ((P().tactics.coverMoves || {}).lookSpeed || 12) * dt);
+    if (p.cb) { if (p.stunT > 0) { p.stunT -= dt; p.moving = 0; p.wantFire = false; separate(p, ctx); Player.collide(p, nearIn(env.grid, ctx.solids, p.x - 1.5, p.z - 1.5, p.x + 1.5, p.z + 1.5, bufC)); return; } botThink(p, dt, ctx); } // 2026-11-30 The Circle C2: the deathmatch brain
+    else {
     var V = buildView(p, ctx);
     smokeTruce(p, V, dt, ctx); // 2026-11-16 (R428 to R430)
     if (p.stunT > 0) { p.stunT -= dt; p.moving = 0; p.act = ''; p.wantFire = false; separate(p, ctx); Player.collide(p, nearIn(env.grid, ctx.solids, p.x - 1.5, p.z - 1.5, p.x + 1.5, p.z + 1.5, bufC)); return; } // 2026-11-17 Shock Rounds: frozen, no moving, turning or firing
@@ -2049,6 +2196,7 @@ var Pirates = (function () {
     // 2026-11-29 (smart): it faces into the doorway it looks through, or the way you come while it waits or lies in ambush
     if (p.ov && p.ov.kind === 'entry' && p.ov.ph === 'look' && p.ov.at) p.yaw = faceTo(p, p.ov.e.face.x, p.ov.e.face.z, dt, 8);
     else if (((p.ov && p.ov.kind === 'wait' && p.ov.at) || (p.mode === 'ambush' && (p.arrived || !p.goal))) && p.ambPos) p.yaw = faceTo(p, p.ambPos.x, p.ambPos.z, dt, 6);
+    } // !p.cb
     p.light = lightAt(p.x, p.z);
     var tgt = null, tk = p.target ? actorByKey(p.target) : null;
     if (tk && (tk === ctx.player || tk.hp > 0)) tgt = tk;
@@ -2100,17 +2248,18 @@ var Pirates = (function () {
     // ---- aim and fire at the target
     if (p.warnShotT != null) warnStep(p, dt, ctx, tgt); // 2026-11-29 (R1985): its warning shot first
     if (p.mode === 'alerted' && tgt) {
-      var tx = tgt.x, tz = tgt.z, ty = tgt === ctx.player ? Player.eyeHeight(tgt) * 0.6 : tgt.kind === 'pirate' ? P().hit.bodyY : 0.6;
-      if (tgt !== ctx.player && tgt.kind !== 'pirate') { var pa = Astropods.aimPoint(tgt); tx = pa.x; ty = pa.y; tz = pa.z; } // 2026-11-18: an Astropod where its body is (a wall, the ceiling)
+      var tx = tgt.x, tz = tgt.z, ty = tgt === ctx.player ? (tgt.y || 0) + (Player.eyeHeight(tgt) - (tgt.y || 0)) * 0.6 : tgt.kind === 'pirate' ? pirateTarget(tgt).spheres[0].y : 0.6; // 2026-11-30: over the target's own floor (a sunk or raised room; was a height over 0, so shots flew over anyone in The RIG's sunk Crew Quarters)
+      if (tgt !== ctx.player && tgt.kind !== 'pirate') { var pa = tgt.kind === 'stalker' ? Stalkers.aimPoint(tgt) : Astropods.aimPoint(tgt); tx = pa.x; ty = pa.y; tz = pa.z; } // 2026-11-18: an Astropod where its body is (a wall, the ceiling)
       if (tgt === ctx.player && p.headOnly) { var th = Player.headAt(tgt); tx = th.x; tz = th.z; ty = th.y - 0.1; } // 2026-11-18: only the leaned head shows
       var want = Math.atan2(tx - p.x, tz - p.z), err = angleDiff(want, p.yaw);
-      if (!p.act && (p.moving === 0 || p.wantFire)) p.yaw += clamp(err, -C.move.turnRate * 1.5 * dt, C.move.turnRate * 1.5 * dt);
+      var trn = C.move.turnRate * 1.5 * (p.cb ? p.cb.D.turn : 1) * dt; // The Circle: the difficulty's turn speed
+      if (!p.act && (p.moving === 0 || p.wantFire)) p.yaw += clamp(err, -trn, trn);
       if (p.wantFire && !(p.yellHoldT > 0) && !(p.lrHold && tgt === ctx.player) && Math.abs(angleDiff(want, p.yaw)) < 0.25) {
-        if (tgt !== ctx.player) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx);
+        if (tgt !== ctx.player || p.cb) fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx); // a Circle bot: no cap on who fires at you
         else if (capOk(p)) { if (fireAt(p, { x: tx, y: ty, z: tz }, dt, ctx)) capTake(p); } // P10: at most cap.max at you at once
         else press.stats.capHeld++;
       }
-      pressFire(p, dt, ctx); // 2026-11-29 (P2, P5): suppressing shots, last-known shots
+      if (!p.cb) pressFire(p, dt, ctx); // 2026-11-29 (P2, P5): suppressing shots, last-known shots
     }
     // ---- footsteps
     // 2026-11-28 (Laurent): the walk animation's plants give the steps; while it does not play (firing, flinching from a hit,
@@ -2118,10 +2267,210 @@ var Pirates = (function () {
     if (p.moving > 0.2 && p.animSteps) p.stepT = C.stepInterval.walk * 0.5; // the first timer step comes half a step after the walk stops
     else if (p.moving > 0.2) {
       p.stepT -= dt;
-      if (p.stepT <= 0) { var cls = T.crouched || p.gait === 'crouch' ? 'crouch' : p.gait === 'sprint' ? 'sprint' : 'walk'; p.stepT = C.stepInterval[cls]; footstep(p, ctx); }
+      if (p.stepT <= 0) { var cls = (T.crouched && !p.cb) || p.gait === 'crouch' ? 'crouch' : p.gait === 'sprint' ? 'sprint' : 'walk'; p.stepT = C.stepInterval[cls]; footstep(p, ctx); }
     } else if (p.moving <= 0.2) p.stepT = Math.min(p.stepT, 0.15);
   }
 
+
+  // ---------------------------------------------------------------- The Circle's bots (2026-11-30, the-circle-build-plan.md C2)
+  // A Circle bot is a Pirate body (p.cb set) driven by CircleBot (rules/circle-bot.js) instead of PirateBrain. ctx.circle (game.js):
+  // { roam: [{ x, z }], youIn: bool (you are alive in the match), canHurt(a, b), death(p, killerActor), enemy(a, b) }.
+  // p.cb = { id, name, cls, D (its difficulty's numbers), brain, thinkT, cands }
+  function botEnemies(p, ctx) {
+    var CI = ctx.circle, out = [];
+    if (CI.youIn && CI.enemy(p, ctx.player)) out.push(ctx.player);
+    list.forEach(function (q) { if (q !== p && q.cb && q.hp > 0 && CI.enemy(p, q)) out.push(q); });
+    return out;
+  }
+  // Sight with the difficulty's range and cone (anyone within detect.closeRange is noticed whatever the cone), a clear line to its chest
+  function botSees(p, a, ctx) {
+    if (p.blindT > 0) return false;
+    var D = p.cb.D, ex = p.x, ez = p.z, ey = eyeY(p), dx = a.x - ex, dz = a.z - ez, dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist > D.sight) return false;
+    if (dist > P().detect.closeRange && !PirateSense.inCone(Math.sin(p.yaw), Math.cos(p.yaw), dx, dz, Math.cos(D.fov * Math.PI / 180))) return false;
+    var ty = a === ctx.player ? Player.eyeHeight(a) - 0.2 : eyeY(a) - 0.2;
+    return sightClear(ex, ey, ez, a.x, ty, a.z);
+  }
+  function botTargets(p, ctx) { // its rounds stop on every other living player; one it may not hurt (a teammate, friendly fire off; a spawn shield) takes nothing (R2102)
+    var CI = ctx.circle, out = [], pl = ctx.player, H = P().playerHit;
+    if (CI.youIn) { var pe = Player.eyeHeight(pl), hd = Player.headAt(pl);
+      out.push({ id: 'player', player: true, spheres: [{ x: pl.x, y: (pl.y || 0) + (pe - (pl.y || 0)) * 0.55, z: pl.z, r: H.bodyR, part: 'body' }, { x: hd.x, y: hd.y - 0.1, z: hd.z, r: H.headR, part: 'head' }] }); }
+    list.forEach(function (q) { if (q !== p && q.hp > 0) out.push(pirateTarget(q)); }); // R2102: a teammate's body stops its rounds (no damage: applyHit)
+    return out;
+  }
+  function botHear(p, x, z, fromSpaces, passable, gun) {
+    if (!gun) return;
+    var R = CONFIG.circle.bot.hearGun * p.cb.D.hear, d = Infinity;
+    if (dist2(p.x, p.z, x, z) > R) return;
+    (fromSpaces || []).forEach(function (sp) { if (sp) d = Math.min(d, NavRules.pathDistance(LEVEL, { x: x, z: z, space: sp }, { x: p.x, z: p.z, space: p.space }, passable)); });
+    if (!(fromSpaces || []).some(Boolean)) d = dist2(p.x, p.z, x, z);
+    if (d <= R) (p.cbHeard = p.cbHeard || []).push({ x: x, z: z, d: d, gun: true });
+  }
+  function botThink(p, dt, ctx) {
+    var cb = p.cb, B = CONFIG.circle.bot, CI = ctx.circle;
+    if (!CI) return;
+    cb.thinkT = (cb.thinkT || 0) - dt;
+    if (cb.thinkT <= 0 || !cb.cands) { // who is in sight, every bot.think s
+      cb.thinkT = B.think;
+      cb.cands = botEnemies(p, ctx).map(function (a) { return { a: a, key: keyOf(a), seen: botSees(p, a, ctx) }; });
+    }
+    var cands = cb.cands.filter(function (c) { return c.a === ctx.player ? CI.youIn : c.a.hp > 0 && list.indexOf(c.a) >= 0; })
+      .map(function (c) { return { key: c.key, x: c.a.x, z: c.a.z, dist: dist2(p.x, p.z, c.a.x, c.a.z), seen: c.seen }; });
+    var heard = p.cbHeard || []; p.cbHeard = [];
+    if (p.cbSwapT > 0) p.cbSwapT -= dt;
+    var it = cb.items || {};
+    var o = CircleBot.step(cb.brain, { me: { x: p.x, z: p.z, hp: p.hp, maxHp: p.maxHp, melee: p.melee, fireRange: p.fireRange, arrived: !!p.arrived, goalFail: !!p.goalFail,
+        grenades: p.cbGren || (cb.thrownLife || 0) >= (B.grenade.perLife || Infinity) ? 0 : it.grenades || 0, heals: { kit: it.kit || 0, injector: it.injector || 0, tourniquet: it.tourniquet || 0 }, bleeding: p.bleed ? p.bleed.stacks : 0,
+        using: !!p.cbUse, regen: !!cb.regen, arm: cb.arm || 'main', mainEmpty: cb.arms ? botMainEmpty(p) : false, side: cb.arms ? botSide(p) : null },
+      cands: cands, heard: heard, roam: CI.roam }, B, cb.D, dt, Math.random);
+    if (cb.arms && o.arm !== cb.arm && !p.cbGren && !p.cbUse) botArmSwap(p, o.arm); // C3: main gun or sidearm
+    p.mode = o.mode === 'fight' ? 'alerted' : o.mode === 'roam' ? 'wander' : 'hunt'; // the Pirate poses and look follow these
+    p.target = o.target; p.wantFire = o.wantFire; p.gait = o.gait; p.cbFace = !!o.face && !!o.target; cb.why = cb.brain.why;
+    if (o.newGoal) { p.goal = { x: o.goal.x, z: o.goal.z }; p.arrived = false; p.goalFail = false; p.stuckT = 0; }
+    else if (!o.goal) { p.goal = null; p.arrived = false; p.goalFail = false; }
+    p.meter = o.target ? 1 : 0;
+    if (cb.items) { // C3: its grenade and its healing items
+      if (o.throwAt) botGrenade(p, dt, o.throwAt);
+      botGrenade(p, dt, null);
+      botHeal(p, dt, o.heal, o.mode === 'fight');
+      if (p.cbGren || p.cbUse) { p.wantFire = false; p.goal = null; } // it stands (botGrenade gives the goal back after the throw)
+    }
+    botTopUp(p);
+  }
+  // R2072: unlimited spare magazines: its spare ammo is kept at two magazines (a Fuel gun: two cells)
+  function botTopUp(p) {
+    if (p.wd.family === 'melee') return;
+    var wd = p.wd, L = CONFIG.loot, fam = wd.family === 'ballistic' ? wd.ammo : wd.family, want = wd.family === 'ballistic' ? 2 * wd.magSize * (wd.ammoPerRound || 1) : 2 * (L.cellSize[fam] || 60);
+    var have = ammoAll(p, fam); if (have >= want) return;
+    InvRules.addAmmo(p.gear, fam, want - have, L.stackLimit, function (f, n) { return LootRules.ammoItem(L, f, n); }, L.cellSize);
+  }
+  // ---- C3 (2026-11-30, R2092): a bot's two guns, its grenade, its healing items ----
+  // An arm: what the body fires with (the main gun or the sidearm), swapped in and out of the Pirate's fields
+  var ARM_KEYS = ['weaponId', 'wd', 'w', 'attach', 'amods', 'fireRange', 'melee', 'weaponItem'];
+  function armOf(p) { var a = {}; ARM_KEYS.forEach(function (k) { a[k] = p[k]; }); return a; }
+  function armUse(p, a) { ARM_KEYS.forEach(function (k) { p[k] = a[k]; }); }
+  function makeArm(wid, attach) {
+    var B = CONFIG.circle.bot, wd = CombatRules.weaponDef(CONFIG.weapons, wid); if (!wd) return null;
+    if (attach) wd = AttachRules.effective(CONFIG.attachments, wd, attach);
+    var melee = wd.family === 'melee', a = { weaponId: wid, wd: wd, attach: attach || null, amods: attach ? AttachRules.mods(CONFIG.attachments, attach) : null, weaponItem: null };
+    a.w = melee ? { mag: 1, reserve: 0, cooldown: 0, reloading: 0, shotsFired: 0, roundsLost: 0 } : CombatRules.createWeapon(wd, 0);
+    a.fireRange = melee ? (wd.reach || 2) * 0.9 : Math.min(B.sideRange[wid] || B.fireRange[wid] || 10, wd.range || 10);
+    a.melee = melee || wd.fireMode === 'stream'; // it has to get close (the brain rushes)
+    return a;
+  }
+  function botArmSwap(p, which) {
+    var cb = p.cb; if (!cb.arms || !cb.arms[which] || cb.arm === which) return;
+    cb.arms[cb.arm] = armOf(p);
+    if (p.w.reloading > 0) p.w.reloading = 0; // a reload in progress is dropped (it starts again on the way back)
+    armUse(p, cb.arms[which]); cb.arm = which;
+    p.cbSwapT = CONFIG.circle.bot.swapTime;
+    if (p.model && typeof PirateModel !== 'undefined' && PirateModel.swapGun) PirateModel.swapGun(p.model, p.weaponId, p.attach);
+    botTopUp(p);
+    Sfx.from(p, 12).whoosh('bare');
+    cb.swaps = (cb.swaps || 0) + 1;
+  }
+  function botSide(p) { // what the brain knows of its sidearm: null when it has none it can use
+    var cb = p.cb, a = cb.arm === 'side' ? p : cb.arms && cb.arms.side; if (!a) return null;
+    return { range: a.fireRange, empty: a.wd.family !== 'melee' && a.w.mag <= 0 }; // a gun sidearm out of rounds: the main gun again (it reloads)
+  }
+  function botMainEmpty(p) { var cb = p.cb, a = cb.arm === 'main' ? p : cb.arms && cb.arms.main; return !!a && a.wd.family !== 'melee' && a.w.mag <= 0; }
+  // A melee sidearm's blow on its target (the Pirate contact swing; the weapon's body damage; friendly fire as for rounds)
+  function botStrike(p, ctx) {
+    var wd = p.wd, a = p.target ? actorByKey(p.target) : null, CI = ctx.circle; if (!a || !CI) return false;
+    var reach = (wd.reach || 2) + 0.2, d = dist2(p.x, p.z, a.x, a.z); if (d > reach) return false;
+    if (CI.unshield) CI.unshield(p); // R2104
+    var pr = wd.primary || {}; p.w.cooldown = (pr.windup || 0.2) + (pr.strike || 0.1) + (pr.recover || 0.3) + 0.15;
+    p.swingT = P().contact.swingTime; p.yaw = Math.atan2(a.x - p.x, a.z - p.z);
+    Sfx.from(p, 15).whoosh(wd.whoosh || 'heavy');
+    if (!CI.canHurt(p, a)) return true;
+    var dmg = wd.bodyDamage || 20;
+    if (a === ctx.player) { ctx.hurtPlayer(dmg, p, 'body', 'melee'); stats.dmgToYou = (stats.dmgToYou || 0) + dmg; }
+    else hit(a, dmg, 'body', 'melee', wd, p);
+    p.cb.strikes = (p.cb.strikes || 0) + 1;
+    return true;
+  }
+  // Its grenade: the pin out (windup s, facing the spot), then the lob (the Pirate P1 throw, with its class's grenade)
+  function botGrenade(p, dt, to) {
+    var G = CONFIG.circle.bot.grenade, cb = p.cb;
+    if (to) {
+      if (p.cbGren || !(cb.items.grenades > 0) || (cb.thrownLife || 0) >= (G.perLife || Infinity)) return; // R2098: one per life
+      var fy = floorUnder(to.x, to.z);
+      if (!sightClear(p.x, (p.y || 0) + P().eyeHeight, p.z, to.x, fy + G.aimY, to.z)) return; // no line for a lob: it keeps chasing
+      if (env.ctx && env.ctx.circle) env.ctx.circle.unshield(p); // R2104: a throw ends the spawn shield
+      p.cbGren = { t: 0, to: { x: to.x, y: fy + 0.05, z: to.z }, goal: p.goal }; cb.items.grenades--; cb.thrownLife = (cb.thrownLife || 0) + 1; // goal: where it was going, back after the throw
+      Sfx.from(p, G.pinRange).pinPull();
+      return;
+    }
+    var g = p.cbGren; if (!g) return;
+    g.t += dt; p.yaw = faceTo(p, g.to.x, g.to.z, dt, 10); p.gait = 'stand';
+    if (p.hp <= 0) { p.cbGren = null; return; }
+    if (g.t < G.windup) return;
+    var o = { x: p.x + Math.sin(p.yaw) * 0.5, y: (p.y || 0) + 1.55, z: p.z + Math.cos(p.yaw) * 0.5 };
+    var v = PiratePressure.lob(o, g.to, G.angle, CONFIG.throwing.gravity, G.maxSpeed);
+    if (v && typeof Grenades !== 'undefined') {
+      Grenades.lob({ kind: 'grenade', item: cb.items.grenadeId, rarity: 'uncommon', w: 1, h: 1, n: 1 }, o, v, CONFIG.grenades.fuse, p);
+      p.swingT = 0.45; cb.thrown = (cb.thrown || 0) + 1;
+    }
+    p.goal = g.goal || null; p.arrived = false; p.goalFail = false;
+    p.cbGren = null;
+  }
+  // A healing item: it stands for CONFIG.meds useTime s, then the item works (the Combat Kit at once, the Injector over its time,
+  // the Tourniquet on the bleed). An enemy in sight stops it (the item is not used up).
+  function botHeal(p, dt, start, fighting) {
+    var cb = p.cb, M = CONFIG.meds, it = cb.items;
+    if (cb.regen) { var r = Math.min(cb.regen.left, cb.regen.rate * dt); p.hp = Math.min(p.maxHp, p.hp + r); cb.regen.left -= r; if (cb.regen.left <= 0.001) cb.regen = null; }
+    if (start && !p.cbUse && it[start] > 0) { p.cbUse = { kind: start, t: 0 }; Sfx.from(p, 10).whoosh('bare'); }
+    var u = p.cbUse; if (!u) return;
+    if (fighting || p.hp <= 0) { p.cbUse = null; return; }
+    u.t += dt; p.gait = 'stand';
+    var med = it.meds[u.kind]; if (u.t < (M[med.rarity].useTime || 2.5)) return;
+    var mc = M[med.rarity][med.kind] || {};
+    it[u.kind]--; p.cbUse = null; cb.healed = (cb.healed || 0) + 1;
+    if (mc.time > 0) cb.regen = { left: mc.heal || 0, rate: (mc.heal || 0) / mc.time };
+    else if (mc.heal) p.hp = Math.min(p.maxHp, p.hp + mc.heal);
+    if (p.bleed && typeof BleedRules !== 'undefined') BleedRules.med(p.bleed, mc);
+  }
+  // The class's grenades and healing items, as counts: kit (Combat Kit), injector (Combat Injector), tourniquet
+  function botItems(cls) {
+    var it = { grenades: 0, grenadeId: null, kit: 0, injector: 0, tourniquet: 0, meds: {} }, NAME = { overTime: 'kit', instant: 'injector', tourniquet: 'tourniquet' };
+    (cls.grenades || []).forEach(function (g) { if (!it.grenadeId) it.grenadeId = g[0]; it.grenades += g[1]; });
+    (cls.heals || []).forEach(function (h) { var q = String(h[0]).split(':'), k = NAME[q[2]]; if (q[0] !== 'med' || !k) return; it[k] += h[1]; it.meds[k] = { rarity: q[1], kind: q[2] }; });
+    return it;
+  }
+
+  // o = { id, name, cls (a CONFIG.circle.classes entry), type (its look), x, z, yaw, difficulty, team }
+  function circleSpawn(o) {
+    var B = CONFIG.circle.bot, cls = o.cls, T = P().types[o.type] || {}, wid = cls.weapon;
+    // R2085: bots get a random fitting attachment set (the Rogue's roll)
+    var att = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, wid, attachRarity, Math.random);
+    var p = newPirate(o.type, o.x, o.z, o.yaw || 0, { weapon: wid, attach: att, circle: { id: o.id, name: o.name, team: o.team || null, cls: cls.id, light: cls.light, armour: cls.armour, helmet: cls.helmet, mask: cls.mask || null,
+      D: B.difficulty[o.difficulty] || B.difficulty.normal, brain: CircleBot.create(Math.random) } });
+    p.y = 0; p.placed = false;
+    // C3 (R2092): the sidearm (its own random attachment set, R2085), the grenade and the healing items of its class
+    var cb = p.cb; cb.arm = 'main'; cb.arms = { main: armOf(p), side: null };
+    if (cls.sidearm && (B.noSide || []).indexOf(cls.sidearm) < 0) {
+      var sat = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, cls.sidearm, attachRarity, Math.random);
+      cb.arms.side = makeArm(cls.sidearm, sat);
+    }
+    cb.items = botItems(cls); cb.regen = null; p.cbUse = null; p.cbGren = null; p.cbSwapT = 0;
+    return p;
+  }
+  function botLabel(p) {
+    var cb = p.cb, tn = '-';
+    if (p.target) { var a = actorByKey(p.target); tn = a === (env.ctx && env.ctx.player) ? 'YOU' : a && a.cb ? a.cb.name : p.target; }
+    var it = cb.items || {}, kit = (cb.arm === 'side' ? 'SIDE ' : '') + p.weaponId + ' g' + (it.grenades || 0) + ' k' + (it.kit || 0) + ' i' + (it.injector || 0) + ' t' + (it.tourniquet || 0); // C3
+    return cb.name + ' ' + cb.cls.toUpperCase() + ' (' + p.type + ')|' + (cb.why || p.mode) + ' ' + (p.gait || '') + '|hp ' + Math.round(p.hp) + ' > ' + tn + '|' + kit;
+  }
+  function botTargetLine(p) { // debug: a red line from a fighting bot to its enemy
+    if (!p.tgtLine) {
+      var g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+      p.tgtLine = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xff3030 })); p.tgtLine.frustumCulled = false; scene.add(p.tgtLine);
+    }
+    var a = p.target ? actorByKey(p.target) : null;
+    p.tgtLine.visible = !!a;
+    if (!a) return;
+    var at = p.tgtLine.geometry.attributes.position; at.setXYZ(0, p.x, 1.3, p.z); at.setXYZ(1, a.x, 1.3, a.z); at.needsUpdate = true;
+  }
 
   // ---------------------------------------------------------------- pressure (2026-11-29, Laurent picked P1 to P6, P10, P11)
   // CONFIG.pirates.pressure; pure parts in rules/pirate-pressure.js, brain phases (push, pincer, suppress, throw hold) in pirate-brain.js.
@@ -2340,7 +2689,7 @@ var Pirates = (function () {
       if (p.hp <= 0 || hasCrowbar(p) || p.erratic === 'cower') return;
       if (!PirateBrain.lockedIn(LEVEL, p.space, routable, seam)) return;
       var area = PirateBrain.reach(LEVEL, p.space, routable);
-      var fb = (ctx.fuseboxes || []).filter(function (b) { return (b.def.floor || 1) === (fl != null ? fl : 1) && area[b.def.space]; })[0];
+      var fb = ctx.blackout ? null : (ctx.fuseboxes || []).filter(function (b) { return (b.def.floor || 1) === (fl != null ? fl : 1) && area[b.def.space]; })[0];
       if (fb) { p.lock = { phase: 'fuse', t: 0, box: fb, door: null }; return; }
       var room = roomOf(p.space), door = p.entryDoor && env.doorDef[p.entryDoor];
       if (!door || !!room[door.a] === !!(door.b && room[door.b])) door = nearestDoor(p, p.space);
@@ -2386,6 +2735,7 @@ var Pirates = (function () {
   // ---------------------------------------------------------------- contact melee (2026-11-17, Laurent, R560)
   function contactStep(p, dt, ctx) {
     var K = P().contact, pl = ctx.player;
+    if (p.cb) return; // The Circle: bots fight with their guns only
     if (p.contactT > 0) p.contactT -= dt;
     if (p.truceT > 0 || p.erratic === 'flee' || p.lock && (p.lock.phase === 'fuse')) return;
     if (isMerc(p) && mercCalm(p) && p.erratic !== 'rampage') return; // 2026-11-17: a calm Mercenary only bumps you
@@ -2521,6 +2871,10 @@ var Pirates = (function () {
     });
     var fl = null; list.forEach(function (p) { if (p.flashT > 0 && (!fl || p.flashT > fl.flashT)) fl = p; });
     if (fl) { var mp = muzzlePos(fl); muzzleLight.position.copy(mp); muzzleLight.intensity = CONFIG.gunFeel.pirateFlash.light * Math.min(1, fl.flashT / P().light.muzzle.time); } else muzzleLight.intensity = 0;
+    if (corpses.some(function (c) { return c.ttl != null; })) corpses = corpses.filter(function (c) { // The Circle: bodies taken away after bot.corpseTime s
+      if (c.ttl == null || (c.ttl -= dt) > 0) return true;
+      scene.remove(c.model); if (c.box) Loot.removeBox(c.box); return false;
+    });
     poseAll(dt, ctx);
     flashlightLights(ctx);
     if (showDebug) debugDraw(ctx);
@@ -2557,7 +2911,7 @@ var Pirates = (function () {
       var body = m.userData.body; if (body) body.scale.y = 1 - 0.38 * p.crouchAmt - ((C.tactics.coverCrouch || {}).extraSquash || 0) * (p.lowAmt || 0); // 2026-11-19: lower behind cover
       p.animSteps = false;
       if (m.userData.anim && modelOn()) {
-        var cw = T.crouched || p.erratic === 'cower' || coverLow(p), lowNow = coverLow(p); // 2026-11-19: crouched behind cover, not the aim pose
+        var cw = (T.crouched && !p.cb) || p.erratic === 'cower' || coverLow(p), lowNow = coverLow(p); // 2026-11-19: crouched behind cover, not the aim pose
         // 2026-11-20 cover moves (R942, R943): drop into cover, a look only, stand up to fire over low cover
         var CMv = C.tactics.coverMoves || {}, inCover = p.tactic === 'cover' && p.mode === 'alerted' && p.cover && p.moving < 0.2;
         var covSt = entryLook(p) && p.moving < 0.2 ? 'coverPeek' : !inCover ? null : p.sub === 'look' && p.lookIn ? 'coverPeek' : p.sub === 'peek' && p.cover.over && !p.peekIn ? 'coverRise' : lowNow || p.sub === 'return' || p.sub === 'move' || (p.sub === 'peek' && !p.peekIn) ? 'coverDuck' : null; // move's last tick / return / a peek's first tick: no aim-pose flash between walking and the duck
@@ -2630,7 +2984,7 @@ var Pirates = (function () {
     list.forEach(function (p) {
       if (!p.label) { p.label = label(p); scene.add(p.label); }
       p.label.visible = true; p.label.position.set(p.x, C.debug.labelHeight, p.z);
-      var txt = p.type.toUpperCase() + (isMerc(p) ? ' ' + moodOf(p) : '') + (p.squad ? (p.leader ? ' (lead)' : ' (sq)') : '') + '|' + p.mode + (p.gait ? ' ' + p.gait : '') + '|meter ' + p.meter.toFixed(2) + ' light ' + p.light.toFixed(2) + '|hp ' + Math.round(p.hp) + ' ' + (p.target || '-');
+      var txt = p.cb ? botLabel(p) : p.type.toUpperCase() + (isMerc(p) ? ' ' + moodOf(p) : '') + (p.squad ? (p.leader ? ' (lead)' : ' (sq)') : '') + '|' + p.mode + (p.gait ? ' ' + p.gait : '') + '|meter ' + p.meter.toFixed(2) + ' light ' + p.light.toFixed(2) + '|hp ' + Math.round(p.hp) + ' ' + (p.target || '-');
       if (txt !== p.dbgKey) {
         p.dbgKey = txt; var cx = p.label.userData.cv.getContext('2d'), parts = txt.split('|');
         cx.clearRect(0, 0, 256, 80); cx.fillStyle = 'rgba(0,0,0,0.6)'; cx.fillRect(0, 0, 256, 80);
@@ -2655,11 +3009,12 @@ var Pirates = (function () {
       }
       var pa = p.pathLine.geometry.attributes.position, sp = p.steerPt && !p.steerPt.fail ? p.steerPt : null, gl = p.goal || { x: p.x, z: p.z };
       pa.setXYZ(0, p.x, 0.1, p.z); pa.setXYZ(1, sp ? sp.x : gl.x, 0.1, sp ? sp.z : gl.z); pa.setXYZ(2, gl.x, 0.1, gl.z); pa.needsUpdate = true; p.pathLine.visible = true;
+      if (p.cb) botTargetLine(p);
     });
   }
   function setDebug(on) {
     showDebug = !!on;
-    list.forEach(function (p) { if (p.label) p.label.visible = showDebug; if (p.cone) p.cone.visible = showDebug; if (p.pathLine) p.pathLine.visible = showDebug; if (p.marker) p.marker.visible = showDebug; });
+    list.forEach(function (p) { if (p.label) p.label.visible = showDebug; if (p.cone) p.cone.visible = showDebug; if (p.pathLine) p.pathLine.visible = showDebug; if (p.marker) p.marker.visible = showDebug; if (p.tgtLine) p.tgtLine.visible = false; });
   }
 
   function info(t) {
@@ -2703,7 +3058,9 @@ var Pirates = (function () {
     radioStats: function () { return { counts: stats.radio || {}, last: stats.lastRadio || null, next: radioG.next, queued: radioQ.length }; },
     nearbyStats: function () { return { counts: stats.nearby || {}, last: stats.lastNearby || null }; },
     say: function (key, i) { var L = P().voice.lines[key]; if (!L) return Object.keys(P().voice.lines); var pl = env.ctx && env.ctx.player, q = list[i || 0] || (pl ? { x: pl.x - Math.sin(pl.yaw || 0) * 3, z: pl.z - Math.cos(pl.yaw || 0) * 3, type: 'test' } : null); if (q) say(q, { key: key, text: L.text, file: L.file, style: L.style }); return L.text + ' (' + L.style + ', ' + L.file + ')'; },
-    stun: function (p, t) { if (p && p.hp > 0) p.stunT = Math.max(p.stunT || 0, t); }, // 2026-11-17 Shock Rounds (a new hit restarts, never adds up)
+    stun: function (p, t) { if (p && p.hp > 0) p.stunT = Math.max(p.stunT || 0, t); },
+    // 2026-11-29 Nail Gun (R2007 "Stun creatures, slow Pirates"): speed x factor for t s; a new hit restarts it, never adds up
+    slow: function (p, t, factor) { if (p && p.hp > 0) { p.nailSlowT = Math.max(p.nailSlowT || 0, t); p.nailSlowF = factor; } }, // 2026-11-17 Shock Rounds (a new hit restarts, never adds up)
     // 2026-11-20 debug: what the local walk sees for Pirate i heading to (tx, tz): the first prop in the way, the grid path, solids near
     prof: function (on) { if (on === true) PROF = {}; else if (on === false) PROF = null; var o = {}; for (var k in PROF || {}) o[k] = [+PROF[k][0].toFixed(1), PROF[k][1], +PROF[k][2].toFixed(1)]; return o; },
     // 2026-11-24 debug: the ambush room pick with fastLookups on and off, from n random spots (a Pirate's room centre, a threat in another)
@@ -2729,13 +3086,14 @@ var Pirates = (function () {
         .map(function (b) { return [+b.minX.toFixed(2), +b.maxX.toFixed(2), +b.minZ.toFixed(2), +b.maxZ.toFixed(2), +(b.minY || 0).toFixed(2), +(b.maxY || b.top || 0).toFixed(2), b.mat || b.kind || '']; });
       return { at: [p.x, p.z], way: way, pts: G ? G.pts.length : null, path: G ? G.pts.map(function (q) { return [+q.x.toFixed(2), +q.z.toFixed(2)]; }) : null, blocker: bl ? [bl.minX, bl.maxX, bl.minZ, bl.maxZ] : null, near: near };
     },
+    circleSpawn: circleSpawn, circleBots: function () { return list.filter(function (p) { return p.cb; }); }, // 2026-11-30 The Circle C2
     tip: tip, // D8 (2026-11-27): the Intensity Director's tip-offs
     spawn: spawn, spawnNow: spawnNow, squadState: function () { return squads; }, setDebug: setDebug, info: info, state: state,
     // R353: every trap reacts to Pirates. One body per living Pirate for Hazards.update: { x, z, r, crouch (0/1), speed, top (head height), at (noise origin) }
     trapBodies: function () {
       var C = P();
       return list.filter(function (p) { return p.hp > 0; }).map(function (p) {
-        var T = C.types[p.type], crouch = T.crouched || p.gait === 'crouch' || p.erratic === 'cower' || p.crouchHold || coverLow(p) ? 1 : 0;
+        var T = C.types[p.type], crouch = (T.crouched && !p.cb) || p.gait === 'crouch' || p.erratic === 'cower' || p.crouchHold || coverLow(p) ? 1 : 0;
         return { x: p.x, z: p.z, r: p.radius || C.radius, crouch: crouch, speed: p.moving || 0, top: eyeY(p) + 0.2, at: { x: p.x, z: p.z, spaces: [p.space], pirate: p } };
       });
     },

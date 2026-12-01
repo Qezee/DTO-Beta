@@ -78,6 +78,7 @@ var CombatRules = (function () {
     if (k.burst) o.burst = k.burst;
     if (k.pierceSoft) o.pierceSoft = k.pierceSoft; // 2026-11-21 AP Rounds: soft boxes (box.soft) a round passes through, at most this many per shot (castSoft)
     if (k.pierceAll) { o.pierceAll = true; o.pierceWalls = k.pierceWalls; } // 2026-11-21 Quantum Charges (R1086, R1087): through up to pierceWalls walls (castThrough)
+    if (k.waterShock) { o.waterShock = true; if (o.waterFactor == null) o.waterFactor = 1; } // 2026-11-29 (R2012): Shock Rounds shock the whole water they land in, the round's body damage to each
     if (k.stun) o.stun = k.stun;       // 2026-11-17 Shock Rounds: s a hit freezes the target (game.js onHit)
     if (k.fire) o.spitFire = k.fire;   // 2026-11-17 Dragonspit Shells: a small fire where the shot lands (weapons.js)
     if (k.light !== undefined) { o.flareLight = k.light; o.flareCore = k.core; } // 2026-11-21 Flare colours: the stuck flare's light and head (weapons.js addFlare)

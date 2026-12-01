@@ -102,7 +102,7 @@ var DirectorRules = (function () {
       else st.events.push({ t: +st.t.toFixed(1), phase: st.phase, len: 0, reason: 'surprise roll missed' });
     }
     read(st, dt, inputs);
-    if (st.ex.state !== 'idle') return stepExtraction(st, dt, inputs);
+    if (st.ex.state !== 'idle') return inputs.exHeld ? null : stepExtraction(st, dt, inputs); // 2026-11-30 (R2043): a blackout holds the countdown and the green window
     if (st.phase === 'peak') {
       st.calm = inputs.chased ? 0 : st.calm + dt;
       if (st.phaseT >= cfg.peakMin && st.calm >= cfg.peakCalm) return enter(st, 'release', 'calm for ' + cfg.peakCalm + ' s');

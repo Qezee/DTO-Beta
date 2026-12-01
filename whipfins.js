@@ -163,10 +163,12 @@ var Whipfins = (function () {
     });
     list = list.filter(function (w) { if (w.state !== 'gone') return true; if (scene) scene.remove(w.model); return false; });
   }
-  function targets() {
+  // 2026-11-29 (R2015): every living Whipfin in that water, as shot targets (for a water shock; deep and unseen ones too)
+  function inWater(f) { return targets(function (w) { return w.flood === f && w.state !== 'dead' && w.state !== 'gone'; }); }
+  function targets(pick) {
     var out = [], L = C().length;
     list.forEach(function (w) {
-      if (!WhipfinRules.hittable(w)) return;
+      if (pick ? !pick(w) : !WhipfinRules.hittable(w)) return;
       // along its length, turned as it is (it hangs head up while it holds you); every hit is a body hit: 60 HP is three Shiv stabs wherever they land (R1698)
       var cp = Math.cos(w.pitch || 0), sp = Math.sin(w.pitch || 0), fx = Math.sin(w.yaw) * cp, fy = sp, fz = Math.cos(w.yaw) * cp, r = L * 0.14;
       w.spheres = [0.3, 0.1, -0.12, -0.32].map(function (a, i) { return { x: w.x + fx * L * a, y: w.y + fy * L * a, z: w.z + fz * L * a, r: r * (i === 0 ? 1.25 : i === 3 ? 0.8 : 1.1), part: 'body' }; });
@@ -177,7 +179,7 @@ var Whipfins = (function () {
     return out;
   }
   function hit(w, dmg, part, kind, src) {
-    var k = WhipfinRules.hit(w, dmg);
+    var k = kind === 'chain' && src && src.waterShock ? WhipfinRules.shock(w, dmg) : WhipfinRules.hit(w, dmg); // 2026-11-29: a water shock (R2015)
     if (k) cue(w, 'die', C().sound.die);
     return k;
   }
@@ -204,7 +206,7 @@ var Whipfins = (function () {
     var by = {}; list.forEach(function (w) { by[w.state] = (by[w.state] || 0) + 1; });
     return 'Whipfins: ' + Object.keys(by).map(function (k) { return k + ' ' + by[k]; }).join(', ') + (holders() ? '  (on you ' + holders() + ')' : '');
   }
-  return { init: init, reset: reset, clear: clear, update: update, holders: holders, targets: targets, hit: hit, hunting: hunting, release: release,
+  return { init: init, reset: reset, clear: clear, update: update, holders: holders, targets: function () { return targets(); }, inWater: inWater, hit: hit, hunting: hunting, release: release,
     spawnInFront: spawnInFront, grabMe: grabMe, peekNow: peekNow, state: state, info: info, events: function () { return lastEv.slice(); }, heard: function () { return heard; },
     setDebug: function (on) { debugOn = !!on; }, all: function () { return list; }, grabPhase: grabPhase };
 })();

@@ -655,7 +655,7 @@ var MapLoader = (function () {
   }
   function raiseDoors(doors, plats, doorH) {
     doors.forEach(function (d) {
-      if (d.seam || d.base) return;
+      if ((d.seam && !(d.wall && d.opening)) || d.base) return; // 2026-11-30: an open doorway in a wall counts (RIG-Circle's locker cell, 3.2 m up)
       var off = 0.4, a = d.axis === 'z' ? raisedTop(plats, d.x, d.z - off) : raisedTop(plats, d.x - off, d.z),
         b = d.axis === 'z' ? raisedTop(plats, d.x, d.z + off) : raisedTop(plats, d.x + off, d.z), top = a == null || b == null ? 0 : Math.min(a, b);
       if (top > 0.05) { d.base = q(top); d.h = q((d.h || doorH) + top); }
@@ -936,6 +936,13 @@ var MapLoader = (function () {
     // doors.js gives the panels their full height and world.js puts the lintel above). Before, it stood at 0 under a 1 m raised
     // floor: 1.6 m of headroom, the player could not pass and its status light hung at eye height.
     raiseDoors(doors, pieces.platforms, num(typeof CONFIG !== 'undefined' && CONFIG.doors && CONFIG.doors.height, 2.6));
+    // 2026-11-30 (RIG-Circle Office stairwell): the lintel over a doorway in a wall inside one room (buildWalls) counts its height
+    // from the raised floor under it too. Before, The RIG's Office cells (3.2 m up) had their 2.1 m lintels under the floor: sealed.
+    built.boxes.forEach(function (b) {
+      if (b.block !== false) return;
+      var mid = (b.from + b.to) / 2, t = b.fixed === 'x' ? raisedTop(pieces.platforms, b.at, mid) : raisedTop(pieces.platforms, mid, b.at);
+      if (t != null && t > 0.05) b.y0 = q(Math.min(b.y0 + t, b.y1));
+    });
 
     var ps = map.playerStart || {};
     var level = {
@@ -966,7 +973,10 @@ var MapLoader = (function () {
       playerStart: { x: num(ps.x, airSp ? (airSp.x0 + 2.2) : 2), z: num(ps.z, airSp ? (airSp.z0 + airSp.z1) / 2 : 3), yaw: num(ps.yaw, -Math.PI / 2) },
       // 2026-11-18 (R657, Ring Station): more than one start; game.js picks one at random each run (playerStart stays the first,
       // the one BluuPrints shows). Empty when the map has only playerStart.
-      playerStarts: (map.playerStarts || []).filter(on).map(function (p) { return { x: num(p.x, 0), z: num(p.z, 0), yaw: num(p.yaw, -Math.PI / 2) }; })
+      playerStarts: (map.playerStarts || []).filter(on).map(function (p) { return { x: num(p.x, 0), z: num(p.z, 0), yaw: num(p.yaw, -Math.PI / 2) }; }),
+      // 2026-11-30 The Circle (R2073, R2084): BluuPrints Circle spawns on this floor, { id, team: 'ffa' | 'marines' | 'raiders', x, z, yaw, floor }.
+      // The raid game ignores them; game.js reads them in a Circle match (rules/circle.js pickSpawn)
+      circleSpawns: (map.circleSpawns || []).filter(on).map(function (p) { return { id: p.id, team: p.team || 'ffa', x: num(p.x, 0), z: num(p.z, 0), yaw: num(p.yaw, 0), floor: floor }; })
     };
     placeFixtures(level.fixtures, spaces, doors, DW); // 2026-11-18: on the face of their wall (CONFIG.propModels.wallSnap)
     // F1 (2026-11-18): wall containers (wall cabinet, first aid box) hang at their y on the face of their wall, like the fixtures
@@ -984,6 +994,7 @@ var MapLoader = (function () {
     if (map.rules && map.rules.railLamps) level.railLamps = map.rules.railLamps; // 2026-11-27 (R1791, Depot Floor 1): lit only by lamps on the railings (rules/lights.js)
     if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27 (Asclepius Chemistry Lab): railed raised floors take their room's lower-wall skin on their sides (world.js)
     if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164, Asclepius): a lamp grid in big rooms (rules/lights.js)
+    if (map.rules && map.rules.blackouts) level.blackouts = true; // 2026-11-30 Moondocks rolling blackouts (rules/blackout.js, CONFIG.blackouts)
     // 2026-11-23 (Laurent, HUB: "lights ... come from real light sources, so wall fixtures and standing lamps"): map.lamps lists the
     // map's own lamps; with map.rules.mapLamps only these light it (no automatic ceiling or wall lamps; rules/lights.js)
     if (map.lamps) level.lamps = copy(map.lamps);
@@ -1132,6 +1143,7 @@ var MapLoader = (function () {
     if (map.rules && map.rules.railLamps) level.railLamps = map.rules.railLamps; // 2026-11-27 (R1791): see convert
     if (map.rules && map.rules.catwalkSkin) level.catwalkSkin = true; // 2026-11-27: see convert
     if (map.rules && map.rules.lampGrid) level.lampGrid = map.rules.lampGrid; // 2026-11-22 (R1164): see convert
+    if (map.rules && map.rules.blackouts) level.blackouts = true; // 2026-11-30: see convert
     // each floor's neverLock (map list + its hangar doors) was joined above; keep each id once
     if (map.neverLock || level.neverLock) level.neverLock = (map.neverLock || []).concat(level.neverLock || []).filter(function (id, i, a) { return a.indexOf(id) === i; });
     buildShafts(map, level, floors, start, warnings);

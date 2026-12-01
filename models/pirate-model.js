@@ -670,8 +670,29 @@ var PirateModel = (function () {
     return g;
   }
 
+  // 2026-11-30 The Circle C3: a bot draws its sidearm (or the main gun again). The gun in the right hand is replaced by the model of `id`
+  // (with its attachments); the animator holds it as `anim` (a weapon it knows: the gun's own id when it is one, else one like it).
+  var ANIM_GUNS = ['torch', 'bulkhead', 'p9', 'whisper', 'carbine', 'simplePistol', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle', 'pocketShotgun', 'muncher'];
+  function animKey(id) {
+    if (id === 'carbineQ') return 'carbine';
+    if (ANIM_GUNS.indexOf(id) >= 0) return id;
+    var d = (CONFIG.weapons || {})[id] || {};
+    if (d.like && ANIM_GUNS.indexOf(d.like) >= 0) return d.like; // the Bellow: held as the Whisper
+    return d.family === 'melee' || d.fireMode === 'flare' ? 'p9' : 'muncher'; // one hand: a Pipe, Crowbar, Shiv or the Flare Pistol held as a pistol [CLAUDE]
+  }
+  function swapGun(g, id, attach) {
+    var u = g && g.userData, P = u && u.parts; if (!P || !P.weapon) return false;
+    if (u.gun) P.weapon.remove(u.gun); // not disposed: weapon models may share cached geometry
+    var gun = weaponModel(id);
+    if (attach && window.AttachModels) { try { AttachModels.mountOn(gun, id, attach); } catch (e) {} }
+    gun.rotation.y = PI; gun.scale.setScalar(DEFAULTS.weaponScale);
+    P.weapon.add(gun);
+    u.gun = gun; u.gunId = id; u.weapon = animKey(id); u.muzzle = gun.userData.muzzle || gun.userData.parts && gun.userData.parts.muzzle || gun;
+    if (u.flame) { u.flame.parent && u.flame.parent.remove(u.flame); u.muzzle.add(u.flame); }
+    return true;
+  }
   return {
-    make: make, headgear: headgear,
+    make: make, headgear: headgear, swapGun: swapGun,
     // 2026-11-20 (V2): the head glow at level x its normal strength (1 = as built)
     setGlow: function (g, level) { var gl = g && g.userData && g.userData.glow; if (gl) for (var i = 0; i < gl.length; i++) gl[i].mat.emissiveIntensity = gl[i].base * level; },
     options: function () { return OPTIONS.map(function (x) { return { id: x.id, name: x.name, refs: x.refs }; }); },

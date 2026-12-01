@@ -60,7 +60,7 @@ var SwimAnim = (function () {
 
   function update(dt, p) {
     if (!camera) return;
-    var on = !!(p && (p.swimming || (p.pull && p.pull.fromWater)) && !(p.waterArmed && !(p.pull && p.pull.fromWater)) && !p.under); // 2026-11-27 Whipfins: no stroke while held or with the melee weapon out
+    var on = !!(p && (p.swimming || (p.pull && p.pull.fromWater)) && !(p.waterArmed && !(p.pull && p.pull.fromWater)) && !p.under && !p.waterPistol); // 2026-11-29: no stroke arms with a pistol out (R2016); 2026-11-27 Whipfins: no stroke while held or with the melee weapon out
     k = Math.max(0, Math.min(1, k + (on ? 1 : -1) * A().blend * dt));
     if (!rig && on) build();
     if (!rig) { if (p) p.swimView = null; return; }

@@ -107,6 +107,7 @@ var UI = (function () {
     $('dbgNoSpawn').onchange = function () { h.noSpawn(this.checked); };
     $('dbgClear').onclick = function () { h.clearPods(); };
     Array.prototype.forEach.call(document.querySelectorAll('[data-pirate]'), function (b) { b.onclick = function () { h.pirate(b.getAttribute('data-pirate')); }; });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-blackout]'), function (b) { b.onclick = function () { h.blackout(b.getAttribute('data-blackout')); }; }); // 2026-11-30 Moondocks blackouts
     Array.prototype.forEach.call(document.querySelectorAll('[data-phase]'), function (b) { b.onclick = function () { h.directorPhase(b.getAttribute('data-phase')); }; });
     $('dbgDirLog').onclick = function () { h.directorCopy(); };
     $('dbgPirateClear').onclick = function () { h.clearPirates(); };
@@ -115,6 +116,11 @@ var UI = (function () {
     $('dbgCentiSkip').onclick = function () { h.centipedeSkip(); };
     $('dbgCentiLog').onchange = function () { h.centipedeDebug(this.checked); };
     $('dbgLeechSpawn').onclick = function () { h.leech(); };          // Leech L3
+    if ($('dbgStalkPack')) { // 2026-11-30 Stalkers
+      $('dbgStalkPack').onclick = function () { h.stalkerPack(); }; $('dbgStalkGate').onclick = function () { h.stalkerGate(); };
+      $('dbgStalkRage').onclick = function () { h.stalkerEnrage(); }; $('dbgStalkExits').onclick = function () { h.stalkerExits(); };
+      $('dbgStalkClear').onclick = function () { h.stalkerClear(); }; $('dbgStalkLog').onchange = function () { h.stalkerDebug(this.checked); };
+    }
     if ($('dbgWhipSpawn')) { // 2026-11-27 Whipfins
       $('dbgWhipSpawn').onclick = function () { h.whipfin(); }; $('dbgWhipGrab').onclick = function () { h.whipfinGrab(); };
       $('dbgWhipPeek').onclick = function () { h.whipfinPeek(); }; $('dbgWhipClear').onclick = function () { h.whipfinClear(); };
@@ -245,7 +251,7 @@ var UI = (function () {
   function quickHud(st) {
     var el = $('quickHud'), Q = st.quick, QH = CONFIG.ui.quickHud || {}; if (!el || !Q) return;
     el.classList.toggle('hidden', QH.on === false);
-    var keys = Q.map(function (x, i) { return typeof Keybinds !== 'undefined' && Keybinds.name ? Keybinds.name('quick' + (i + 1)) : CONFIG.inventory.quick.labels[i]; });
+    var keys = Q.map(function (x, i) { var n = typeof Keybinds !== 'undefined' && Keybinds.name ? Keybinds.name('quick' + (i + 1)) : CONFIG.inventory.quick.labels[i]; return n === '?' && st.quickLabels ? st.quickLabels[i] : n; }); // The Circle's slots 5 and 6 have no binding: their labels (R2105)
     var pics = Q.map(function (it) { return it && typeof ItemLook !== 'undefined' ? ItemLook.picture(it, 1, 1) : null; }); // cached by ItemLook; null until its model is drawn
     var k = keys.join() + '|' + st.quickHeld + '|' + Q.map(function (it, i) { return it ? (it.item || it.med || it.kind) + (it.count || '') + (pics[i] ? 'p' : '') : '-'; }).join();
     if (k === quickKey) return; quickKey = k;
