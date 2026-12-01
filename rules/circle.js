@@ -157,7 +157,10 @@ var CircleRules = (function () {
       .map(function (q, i) { return { id: 'temp' + (i + 1), team: 'any', temp: true, x: (q.s.x0 + q.s.x1) / 2, z: (q.s.z0 + q.s.z1) / 2, yaw: 0, space: q.s.id }; });
   }
 
+  // 2026-12-01 (Laurent): an attachment of a rarity in CC.noAttachRarities (Epic, Prime) is never used in The Circle
+  function attachOk(CC, rarity) { return (CC.noAttachRarities || []).indexOf(rarity) < 0; }
+
   return { create: create, get: get, kill: kill, step: step, canHurt: canHurt, respawned: respawned, shielded: shielded, unshield: unshield, teamScore: teamScore, standings: standings,
-    leader: leader, winner: winner, spawnsFor: spawnsFor, pickSpawn: pickSpawn, spreadSpot: spreadSpot, board: board, feedLive: feedLive, tempSpawns: tempSpawns };
+    leader: leader, winner: winner, spawnsFor: spawnsFor, pickSpawn: pickSpawn, spreadSpot: spreadSpot, board: board, feedLive: feedLive, tempSpawns: tempSpawns, attachOk: attachOk };
 })();
 if (typeof module !== 'undefined') module.exports = CircleRules;

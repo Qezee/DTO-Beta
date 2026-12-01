@@ -31,7 +31,14 @@ var Circle = (function () {
 
   // ---- C3: the class inventory (R2071): two weapons with their attachments, the gear and the healing items ----
   function attachAll() { try { return JSON.parse(localStorage.getItem(AKEY) || 'null') || {}; } catch (e) { return {}; } }
-  function attachFor(clsId) { return attachAll()[clsId] || {}; }
+  function attRarity(id) { return PirateSpawn.attachRarity(CONFIG.loot, CONFIG.attachments, id); }
+  function attOk(id) { return CircleRules.attachOk(C(), attRarity(id)); } // 2026-12-01 (Laurent): no Epic or Prime attachment in The Circle
+  function clean(at) { // a saved set with any Epic or Prime pick taken off (picked before the rule)
+    var A = CONFIG.attachments, o = at || {};
+    (A.slots || []).forEach(function (slot) { if (o[slot] && !attOk(o[slot])) o = AttachRules.take(o, slot, A).attach; });
+    return o;
+  }
+  function attachFor(clsId) { var all = attachAll()[clsId] || {}, out = {}; for (var w in all) out[w] = clean(all[w]); return out; }
   function attachSet(clsId, wid, at) {
     var all = attachAll(); all[clsId] = all[clsId] || {};
     if (at && Object.keys(at).length) all[clsId][wid] = at; else delete all[clsId][wid];
@@ -53,29 +60,58 @@ var Circle = (function () {
   // Every attachment that fits a gun in a slot (R2085: any that fit, no limit)
   function fitting(wid, slot) {
     var A = CONFIG.attachments, I = A.items, out = [];
-    for (var k in I) if (I[k].slot === slot && AttachRules.fits(A, views(), wid, k)) out.push(k);
+    for (var k in I) if (I[k].slot === slot && attOk(k) && AttachRules.fits(A, views(), wid, k)) out.push(k);
     return out.sort(function (a, b) { return attName(a) < attName(b) ? -1 : 1; });
   }
+  // 2026-12-01 (Laurent: "show the items in item boxes similar to the inventory"): the kit as inventory tiles (InvUI.itemEl, the
+  // item's own picture and rarity colour), the gun's picture with its attachments on; an attachment slot is a box under the gun with
+  // the attachment's tile (or an empty box) and its list. Cell size: CELL px [CLAUDE].
+  var CELL = 44;
+  function mkItem(key) { try { return LootRules.pickItem(CONFIG.loot, key, null, function () { return 0; }, CONFIG.meds, CONFIG.weapons); } catch (e) { return null; } }
+  function tile(it, n, name, c) { // a tile's HTML holder; filled by fillTiles after the HTML is in
+    if (!it) return '';
+    tiles.push({ it: it, n: n, name: name, c: c || CELL });
+    return '<div class="circleTile" data-ti="' + (tiles.length - 1) + '"></div>';
+  }
+  var tiles = [];
+  function fillTiles(root) {
+    [].forEach.call(root.querySelectorAll('.circleTile[data-ti]'), function (holder) {
+      var q = tiles[+holder.dataset.ti]; if (!q) return;
+      var sz = InvRules.size(q.it), el = InvUI.itemEl(q.it, sz.w || 1, sz.h || 1, q.c);
+      el.style.position = 'relative'; el.style.left = el.style.top = '0';
+      if (q.n > 1) { var b = document.createElement('b'); b.className = 'stk'; b.textContent = q.n; el.appendChild(b); }
+      holder.title = q.name + (q.n > 1 ? ' x ' + q.n : '');
+      holder.appendChild(el);
+      var cap = document.createElement('div'); cap.className = 'circleCap'; cap.textContent = q.name; holder.appendChild(cap);
+    });
+  }
   function weaponBlock(cls, wid, label) {
-    var A = CONFIG.attachments, at = attachFor(cls.id)[wid] || {}, rows = '';
+    var A = CONFIG.attachments, at = attachFor(cls.id)[wid] || {}, slots = '';
+    var gun = mkItem('weapon:' + wid); if (gun) gun.attach = Object.keys(at).length ? at : null;
     if (AttachRules.hasSlots(A, wid)) A.slots.forEach(function (slot) {
       var ids = fitting(wid, slot); if (!ids.length) return;
-      rows += '<label class="circleSlot"><span>' + esc(A.slotNames[slot] || slot) + '</span><select data-cw="' + esc(wid) + '" data-cs="' + slot + '"><option value="">NONE</option>' +
-        ids.map(function (k) { return '<option value="' + esc(k) + '"' + (at[slot] === k ? ' selected' : '') + ' title="' + esc(AttachRules.summary(A, k)) + '">' + esc(attName(k)) + '</option>'; }).join('') + '</select></label>';
+      var cur = at[slot] && ids.indexOf(at[slot]) >= 0 ? at[slot] : '', ai = cur ? mkItem((A.items[cur].cat || 'attachment') + ':' + cur) : null;
+      slots += '<label class="circleSlot"><span>' + esc(A.slotNames[slot] || slot) + '</span>' +
+        (ai ? tile(ai, 1, attName(cur), 36) : '<div class="circleEmpty"></div>') +
+        '<select data-cw="' + esc(wid) + '" data-cs="' + slot + '"><option value="">NONE</option>' +
+        ids.map(function (k) { return '<option value="' + esc(k) + '"' + (cur === k ? ' selected' : '') + ' title="' + esc(AttachRules.summary(A, k)) + '">' + esc(attName(k)) + '</option>'; }).join('') + '</select></label>';
     });
-    return '<div class="circleGun"><div class="circleGunName"><span>' + label + '</span>' + esc(wName(wid)) + '</div>' + (rows ? '<div class="circleSlots">' + rows + '</div>' : '<div class="circleNone">No attachment slots</div>') + '</div>';
+    return '<div class="circleGun"><div class="circleHead">' + label + '</div><div class="circleGunRow">' + tile(gun, 1, wName(wid).toUpperCase()) +
+      (slots ? '<div class="circleSlots">' + slots + '</div>' : '<div class="circleNone">No attachment slots</div>') + '</div></div>';
   }
   function kitHtml(cls) {
-    var gear = [];
-    if (cls.armour) gear.push(itemName('armour:' + cls.armour));
-    if (cls.helmet) gear.push(itemName('helmet:' + cls.helmet) + (cls.mask ? ' + ' + itemName('helmet:' + cls.mask) : ''));
-    else gear.push('NO HELMET');
-    if (cls.light) gear.push(itemName('light:' + cls.light));
-    var use = (cls.grenades || []).map(function (g) { return (g[1] > 1 ? g[1] + ' x ' : '') + itemName('grenade:' + g[0]); })
-      .concat((cls.heals || []).map(function (q) { return (q[1] > 1 ? q[1] + ' x ' : '') + itemName(q[0]); }));
+    var gear = '', use = '';
+    if (cls.armour) gear += tile(mkItem('armour:' + cls.armour), 1, itemName('armour:' + cls.armour));
+    if (cls.helmet) gear += tile(mkItem('helmet:' + cls.helmet), 1, itemName('helmet:' + cls.helmet));
+    if (cls.mask) gear += tile(mkItem('helmet:' + cls.mask), 1, itemName('helmet:' + cls.mask));
+    if (cls.light) gear += tile(mkItem('light:' + cls.light), 1, itemName('light:' + cls.light));
+    (cls.grenades || []).forEach(function (g) { use += tile(mkItem('grenade:' + g[0]), g[1], itemName('grenade:' + g[0])); });
+    (cls.heals || []).forEach(function (q) { use += tile(mkItem(q[0]), q[1], itemName(q[0])); });
     return weaponBlock(cls, cls.weapon, 'WEAPON') + (cls.sidearm ? weaponBlock(cls, cls.sidearm, 'SIDEARM') : '') +
-      '<div class="circleGear"><span>GEAR</span>' + esc(gear.join('  /  ')) + '</div><div class="circleGear"><span>ITEMS</span>' + esc(use.join('  /  ')) + '</div>';
+      '<div class="circleRowT"><div><div class="circleHead">GEAR' + (cls.helmet ? '' : '  (NO HELMET)') + '</div><div class="circleTiles">' + gear + '</div></div>' +
+      '<div><div class="circleHead">ITEMS</div><div class="circleTiles">' + use + '</div></div></div>';
   }
+  function putKit(box, cls) { tiles = []; box.innerHTML = kitHtml(cls); fillTiles(box); }
   function onSlot(e) { // an attachment picked or taken off: saved at once for that class and weapon
     var sel = e.target.closest('select[data-cw]'); if (!sel) return;
     var box = sel.closest('[data-cls]'), clsId = box && box.dataset.cls; if (!clsId) return;
@@ -84,6 +120,7 @@ var Circle = (function () {
     else at = AttachRules.take(at, slot, A).attach;
     attachSet(clsId, wid, at);
     if (window.Sfx && Sfx.menuClick) Sfx.menuClick();
+    putKit(box, clsById(clsId)); // the gun's picture and the slot box show the new pick
   }
 
   function defaults() {
@@ -111,13 +148,23 @@ var Circle = (function () {
       '#circleDead { background: rgba(5,7,8,0.55); }',
       '.circleTable { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 14px; } .circleTable td, .circleTable th { padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.08); }',
       '.circleTable td.n, .circleTable th.n { text-align: right; } .circleTable tr.me td { color: var(--amber, #f0b030); }',
-      '#circleBtn { margin-top: 6px; }',
+      // 2026-12-01 (Laurent): THE CIRCLE is a tab on the right edge of the main menu panel, its word turned 90 degrees clockwise; in the demo too
+      '#circleTab { position: fixed; z-index: 11; width: 46px; height: 300px; padding: 0; margin: 0; display: flex; align-items: center; justify-content: center; cursor: pointer;',
+      '  background: rgba(10,8,4,0.92); border: 1.5px solid var(--amber-dim, #6b5a2e); border-left: none; color: var(--amber, #f0b030); font-family: var(--label, inherit); font-weight: 700; font-size: 20px; letter-spacing: 6px;',
+      '  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); box-shadow: inset 0 0 14px rgba(240,176,48,0.08); }',
+      '#circleTab span { writing-mode: vertical-rl; white-space: nowrap; } #circleTab:hover, #circleTab:focus, #circleTab.padFocus { background: var(--amber, #f0b030); color: var(--kInk, #111); outline: none; }',
+      '#menu.hidden #circleTab { display: none; }',
       '#circleSetup .panel, #circleDead .panel { max-width: 820px; max-height: calc(100vh - 24px); overflow-y: auto; }',
       '.circleKit { text-align: left; margin: 6px 0 10px; padding: 8px 10px; border: 1px solid rgba(255,255,255,0.08); background: rgba(0,0,0,0.25); font-size: 13px; }',
-      '.circleGun { margin: 4px 0 8px; } .circleGunName { letter-spacing: 0.08em; color: var(--amber, #f0b030); margin-bottom: 4px; } .circleGunName span, .circleGear span { display: inline-block; width: 74px; opacity: 0.6; color: #e8e2d0; }',
-      '.circleSlots { display: flex; flex-wrap: wrap; gap: 4px 12px; padding-left: 74px; } .circleSlot { display: flex; gap: 6px; align-items: center; font-size: 12px; } .circleSlot span { opacity: 0.7; width: 62px; }',
-      '.circleSlot select { background: #15181a; color: #e8e2d0; border: 1px solid var(--amber-dim, #6b5a2e); font: inherit; font-size: 12px; padding: 2px 4px; max-width: 170px; }',
-      '.circleNone { padding-left: 74px; opacity: 0.5; font-size: 12px; } .circleGear { margin: 3px 0; letter-spacing: 0.04em; }',
+      '.circleHead { letter-spacing: 0.1em; font-size: 12px; opacity: 0.7; margin: 2px 0 4px; }',
+      '.circleGun { margin: 4px 0 10px; } .circleGunRow { display: flex; gap: 14px; align-items: flex-start; }',
+      '.circleTile { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; vertical-align: top; } .circleTile .item { flex-shrink: 0; }',
+      '.circleCap { font-size: 10px; letter-spacing: 0.06em; opacity: 0.75; max-width: 150px; text-align: center; line-height: 1.15; }',
+      '.circleTiles { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; } .circleRowT { display: flex; gap: 26px; flex-wrap: wrap; margin-top: 4px; }',
+      '.circleSlots { display: flex; flex-wrap: wrap; gap: 8px 10px; } .circleSlot { display: flex; flex-direction: column; gap: 4px; align-items: center; font-size: 11px; width: 118px; } .circleSlot > span { opacity: 0.7; letter-spacing: 0.08em; }',
+      '.circleSlot .circleCap { display: none; } .circleEmpty { width: 32px; height: 32px; border: 1px dashed rgba(255,255,255,0.2); }',
+      '.circleSlot select { background: #15181a; color: #e8e2d0; border: 1px solid var(--amber-dim, #6b5a2e); font: inherit; font-size: 11px; padding: 2px 4px; width: 118px; }',
+      '.circleNone { opacity: 0.5; font-size: 12px; align-self: center; }',
       '#circleDeadClasses .circleRow { margin: 4px 0; }'
     ].join('\n'));
     document.head.appendChild(css);
@@ -173,8 +220,9 @@ var Circle = (function () {
     var cl = classesFor(set.mode, set.team); // Boarding Party: your side's five
     if (!cl.some(function (k) { return k.id === set.cls; })) set.cls = cl[0].id;
     html += row('CLASS', 'cls', cl.map(function (k) { return { v: k.id, t: k.name }; }));
-    html += '<div class="circleKit" data-cls="' + esc(set.cls) + '">' + kitHtml(clsById(set.cls)) + '</div>'; // C3: the class inventory, attachments set here
+    html += '<div class="circleKit" data-cls="' + esc(set.cls) + '"></div>'; // C3: the class inventory, attachments set here
     $('circleRows').innerHTML = html;
+    putKit($('circleRows').querySelector('.circleKit'), clsById(set.cls));
     [].forEach.call($('circleRows').querySelectorAll('button'), tick);
     var M = c.modes[set.mode], notes = [M.name + ': first ' + (M.teams ? 'team ' : '') + 'to ' + M.killsToWin + ' kills, ' + (c.timeLimit / 60) + ' min limit, ' + M.players + ' players.'];
     if (!set.bots) notes.push('Bots off: you are alone.'); else notes.push((M.players - 1) + ' bots, each with a random class' + (set.mode === 'boarding' ? ' of its side: ' + (M.players / 2) + ' ' + c.teams.marines.short + ' against ' + (M.players / 2) + ' ' + c.teams.raiders.short + (set.teamMarks === false ? '.' : ', your teammates marked over their heads.') : '.'));
@@ -283,7 +331,8 @@ var Circle = (function () {
     var m = deadM, me = CircleRules.get(m, 'you'), team = me && me.team, list = classesFor(m.mode, team), cur = deadCls;
     $('circleDeadClasses').innerHTML = '<div class="circleRow"><span>CLASS</span><div class="opts">' + list.map(function (k) {
       return '<button data-dcls="' + esc(k.id) + '"' + (k.id === cur ? ' class="on"' : '') + '>' + esc(k.name) + '</button>'; }).join('') + '</div></div>' +
-      '<div class="circleKit" data-cls="' + esc(cur) + '">' + kitHtml(clsById(cur)) + '</div>';
+      '<div class="circleKit" data-cls="' + esc(cur) + '"></div>';
+    putKit($('circleDeadClasses').querySelector('.circleKit'), clsById(cur));
     [].forEach.call($('circleDeadClasses').querySelectorAll('button'), tick);
   }
   function onDeadCls(e) {
@@ -326,12 +375,20 @@ var Circle = (function () {
   function init(handlers) {
     h = handlers;
     build();
-    setTimeout(function () { // after the HUB's save slots are put in (Hub.init), so THE CIRCLE sits below them
-      var start = $('startBtn'); if (!start) return;
-      var b = el('button', { id: 'circleBtn', 'class': 'big devOnly', title: 'The Circle: Free-For-All and Boarding Party with bots (the-circle-build-plan.md)' }, 'THE CIRCLE');
-      if (CONFIG.build && CONFIG.build.demo) b.style.display = 'none'; // not in the demo until it is finished [CLAUDE]
-      start.parentNode.insertBefore(b, start); tick(b);
+    setTimeout(function () { // after the HUB's save slots are put in (Hub.init)
+      var menu = $('menu'), panel = menu && menu.querySelector('.panel'); if (!panel) return;
+      // 2026-12-01 (Laurent): a tab on the panel's right edge (was a THE CIRCLE button above START, dev only); the demo has it too
+      var b = el('button', { id: 'circleTab', title: 'The Circle: Free-For-All and Boarding Party with bots' }, '<span>THE CIRCLE</span>');
+      menu.appendChild(b); tick(b);
       b.onclick = openSetup;
+      function place() { // beside the panel's right edge, below its top
+        if (menu.classList.contains('hidden')) return;
+        var r = panel.getBoundingClientRect(); if (!r.width) return;
+        b.style.left = Math.round(r.right - 1) + 'px'; b.style.top = Math.round(r.top + Math.min(90, r.height * 0.08)) + 'px';
+        b.style.height = Math.round(Math.max(160, Math.min(320, r.height * 0.36))) + 'px';
+      }
+      place(); window.addEventListener('resize', place);
+      new MutationObserver(place).observe(menu, { attributes: true, attributeFilter: ['class'] });
       var st = store();
       if (st.open && onMap()) { delete st.open; save(st); openSetup(); } // came back from loading RIG-Circle
     }, 0);

@@ -2441,15 +2441,16 @@ var Pirates = (function () {
   // o = { id, name, cls (a CONFIG.circle.classes entry), type (its look), x, z, yaw, difficulty, team }
   function circleSpawn(o) {
     var B = CONFIG.circle.bot, cls = o.cls, T = P().types[o.type] || {}, wid = cls.weapon;
-    // R2085: bots get a random fitting attachment set (the Rogue's roll)
-    var att = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, wid, attachRarity, Math.random);
+    // R2085: bots get a random fitting attachment set (the Rogue's roll); 2026-12-01 (Laurent): never Epic or Prime (a rarity with no weight)
+    var circleRarity = function (id) { var r = attachRarity(id); return CircleRules.attachOk(CONFIG.circle, r) ? r : 'none'; };
+    var att = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, wid, circleRarity, Math.random);
     var p = newPirate(o.type, o.x, o.z, o.yaw || 0, { weapon: wid, attach: att, circle: { id: o.id, name: o.name, team: o.team || null, cls: cls.id, light: cls.light, armour: cls.armour, helmet: cls.helmet, mask: cls.mask || null,
       D: B.difficulty[o.difficulty] || B.difficulty.normal, brain: CircleBot.create(Math.random) } });
     p.y = 0; p.placed = false;
     // C3 (R2092): the sidearm (its own random attachment set, R2085), the grenade and the healing items of its class
     var cb = p.cb; cb.arm = 'main'; cb.arms = { main: armOf(p), side: null };
     if (cls.sidearm && (B.noSide || []).indexOf(cls.sidearm) < 0) {
-      var sat = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, cls.sidearm, attachRarity, Math.random);
+      var sat = PirateSpawn.rollAttach(P().attachRoll, CONFIG.attachments, (CONFIG.weaponModels || {}).views, cls.sidearm, circleRarity, Math.random);
       cb.arms.side = makeArm(cls.sidearm, sat);
     }
     cb.items = botItems(cls); cb.regen = null; p.cbUse = null; p.cbGren = null; p.cbSwapT = 0;

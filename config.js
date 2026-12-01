@@ -10640,6 +10640,7 @@ CONFIG.circle = {
     marines: { name: 'THE EX-MARINES', short: 'EX-MARINES', colour: '#9fd0ff', look: 'exMarine' },
     raiders: { name: 'THE RAIDERS',    short: 'RAIDERS',    colour: '#ff6a5a', look: 'raider' }
   },
+  noAttachRarities: ['epic', 'prime'], // 2026-12-01 (Laurent) [FIXED]: Epic and Prime attachments are not offered in The Circle (setup and death screens) and bots never roll them; old picks are dropped (rules/circle.js attachOk)
   maps: [{ file: 'rig-circle', name: 'RIG-CIRCLE' }], // R2073: only RIG-Circle for now (levels/maps/rig-circle.json)
   timeLimit: 30 * 60,        // s [FIXED: R2079, 30 min]; then most kills wins, a tie is a draw (R2087)
   respawnWait: 5,            // s on the death screen before the respawn [FIXED: R2074]
