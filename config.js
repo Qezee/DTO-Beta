@@ -1542,6 +1542,9 @@ var CONFIG = {
             'helmet:securityHelmet': { price: 2 }, // Security Helmet,
             'helmet:weldingMask': { price: 2 }, // Welder Mask,
             'helmet:evaHelmet': { price: 3 }, // EVA Helmet,
+            'helmet:blackEvaHelmet': { price: 3 }, // Black EVA Helmet, [CLAUDE: as the EVA]
+            'helmet:officerHelmet': { price: 2 }, // Officer Helmet, [CLAUDE: as the Worker]
+            'helmet:poacherMask': { price: 2 }, // Poacher's Mask, [CLAUDE: as the Welder Mask]
             'helmet:militaryHelmet': { price: 6 }, // Military Helmet,
             'helmet:raiderHelmet': { price: 10 }, // Raider Helmet,
             'helmet:marineHelmet': { price: 10 }, // Marine Helmet,
@@ -1738,6 +1741,9 @@ var CONFIG = {
             'helmet:securityHelmet': { price: 2 }, // Security Helmet
             'helmet:weldingMask': { price: 2 }, // Welder Mask
             'helmet:evaHelmet': { price: 3 }, // EVA Helmet
+            'helmet:blackEvaHelmet': { price: 3 }, // Black EVA Helmet [CLAUDE: as the EVA]
+            'helmet:officerHelmet': { price: 2 }, // Officer Helmet [CLAUDE: as the Worker]
+            'helmet:poacherMask': { price: 2 }, // Poacher's Mask [CLAUDE: as the Welder Mask]
             'helmet:militaryHelmet': { price: 6 }, // Military Helmet
             'helmet:raiderHelmet': { price: 10 }, // Raider Helmet
             'helmet:marineHelmet': { price: 10 }, // Marine Helmet
@@ -3192,6 +3198,12 @@ var CONFIG = {
         { id: 'securityHelmet', name: 'Security Helmet', rarity: 'common',   grid: [2, 2] }, // the Worker Helmet in white (R1111); Common like it [CLAUDE]
         { id: 'weldingMask',    name: 'Welder Mask',     rarity: 'uncommon', grid: [2, 2] },
         { id: 'evaHelmet',      name: 'EVA Helmet',      rarity: 'uncommon', grid: [2, 2] },
+        // 2026-11-30 (Laurent): three more. Black EVA = the EVA in black; Officer = the Worker / Security hard hat in black and purple;
+        // Poacher's Mask = a gas mask, a mask like the Welder Mask with face Armour 1. Rarities as the piece each one copies [CLAUDE]; hand placed only for now
+        // (CONFIG.loot.handPlacedOnly, Laurent 2026-11-30)
+        { id: 'blackEvaHelmet', name: 'Black EVA Helmet', rarity: 'uncommon', grid: [2, 2] },
+        { id: 'officerHelmet',  name: 'Officer Helmet',  rarity: 'common',   grid: [2, 2] },
+        { id: 'poacherMask',    name: 'Poacher\'s Mask', rarity: 'uncommon', grid: [2, 2] },
         { id: 'militaryHelmet', name: 'Military Helmet', rarity: 'rare',     grid: [2, 2] },
         { id: 'raiderHelmet',   name: 'Raider Helmet',   rarity: 'rare',     grid: [2, 2], pirateOnly: true },
         { id: 'marineHelmet',   name: 'Marine Helmet',   rarity: 'rare',     grid: [2, 2], pirateOnly: true }, // 2026-11-22 (Laurent): the Raider Helmet in white, worn by Ex-Marines [CLAUDE: name, rarity as the Raider's]
@@ -3333,7 +3345,7 @@ var CONFIG = {
     // ??? box, Pirate or creature drop rolls them. They come only where Laurent places them himself (a map's ammo spot or a container's
     // fixed contents, by exact key such as 'ammo:plasma:quantum' or 'weapon:coil'). Map and furnishing passes never add them.
     // Keys: 'ammo:<type>' (every kind of that type) or 'weapon:<id>'. Traders are not loot (The Old Man's stock is separate).
-    handPlacedOnly: ['valuable:feralTomato' /* 2026-11-27 (Laurent): Feral Tomatoes only on the Hydroponics planters (CONFIG.loot.tomatoSpawn), never a random roll or shelf pool */, 'upgrade:lightstick' /* 2026-11-23 (Laurent): Light Sticks from the Scrapper only, never random loot */, 'storage:keyWallet', 'storage:medCase', 'storage:portableWardrobe' /* 2026-11-28 (Laurent): quest rewards only */, 'storage:trashCase', 'storage:ammoCase' /* 2026-11-28 [CLAUDE]: from the Matron only */, 'storage:craftsman' /* 2026-11-26 (Laurent): never a random roll; 2026-11-28 (Laurent) out of every pool too */, 'storage:weaponBox' /* 2026-11-28 (Laurent): never a random roll, in no pool, 400 Bolts in the shops */, 'ammo:plasma', 'weapon:arc', 'weapon:pulse', 'weapon:coil', 'weapon:blaster', 'weapon:welder', 'weapon:pulseCannon', 'weapon:hydra', 'weapon:carbineQ' /* 2026-11-28 (Laurent): the Marine Carbine only from the Ex-Marine's drop, in no loot pool */], // pulseCannon, hydra:: the 2026-11-21 Plasma weapons, same rule
+    handPlacedOnly: ['helmet:blackEvaHelmet', 'helmet:officerHelmet', 'helmet:poacherMask' /* 2026-11-30 (Laurent): hand placed only for now, never a random roll (traders still buy them) */, 'valuable:feralTomato' /* 2026-11-27 (Laurent): Feral Tomatoes only on the Hydroponics planters (CONFIG.loot.tomatoSpawn), never a random roll or shelf pool */, 'upgrade:lightstick' /* 2026-11-23 (Laurent): Light Sticks from the Scrapper only, never random loot */, 'storage:keyWallet', 'storage:medCase', 'storage:portableWardrobe' /* 2026-11-28 (Laurent): quest rewards only */, 'storage:trashCase', 'storage:ammoCase' /* 2026-11-28 [CLAUDE]: from the Matron only */, 'storage:craftsman' /* 2026-11-26 (Laurent): never a random roll; 2026-11-28 (Laurent) out of every pool too */, 'storage:weaponBox' /* 2026-11-28 (Laurent): never a random roll, in no pool, 400 Bolts in the shops */, 'ammo:plasma', 'weapon:arc', 'weapon:pulse', 'weapon:coil', 'weapon:blaster', 'weapon:welder', 'weapon:pulseCannon', 'weapon:hydra', 'weapon:carbineQ' /* 2026-11-28 (Laurent): the Marine Carbine only from the Ex-Marine's drop, in no loot pool */], // pulseCannon, hydra:: the 2026-11-21 Plasma weapons, same rule
     sectorLimits: {},        // 2026-11-12: meds, ammo, keys by Loot Board key, e.g. 'med:common:instant': ['medical'], 'ammo:fuel': [...], 'key:uncommon': [...]
     weaponSectors: {},       // 2026-11-12: e.g. coil: ['security'] limits a weapon to those Sectors (none listed = every Sector)
     realWeapons: ['p9', 'whisper', 'bulkhead', 'carbine', 'torch', 'furnace', 'flare', 'arc', 'pulse', 'coil', 'shiv', 'axe', 'hammer', 'muncher', 'torchPirate', 'crowbar', 'pipe', 'blaster', 'welder', 'pulseCannon', 'smg', 'rifle', 'bullpup', 'simplePistol', 'pocketShotgun', 'hydra'], // R41: every found weapon is real
@@ -4233,6 +4245,16 @@ var CONFIG = {
   // the legs (Heavy step, 10 legs) and the attack hiss. Still old sfx.js placeholders: every other sound.
   // Volumes are 0..1 gains; times in s; Hz.
   audio: {
+    // 2026-11-30 (Laurent: "the sound goes silent on The RIG - The Circle after a couple of shots in a row") [CLAUDE numbers]:
+    // the audio engine fell behind real time (every bot step is ~16 synth voices and an HRTF panner) and never caught up, since
+    // sounds end on the slowed audio clock while the game keeps adding them on the real one. Sfx now (1) builds no placed sound
+    // that is out of earshot (from() with a range at 0 loudness) and (2) drops placed world sounds while the audio clock runs
+    // below behind x real time (measured over every s), until it is back above recover x. Your own sounds always play.
+    // The real cause: finished sounds stayed wired into the mix until garbage collection and kept costing audio time; now each
+    // sound call is unplugged tailMs after its last source ends (filter rings and room tails fade in that time).
+    // Voice cap: at most maxWorld placed world sounds (Pirates, bots, doors, hits away from you) play at once, and a placed sound
+    // quieter than minLevel of full (its distance fall-off and door muffle) is not built at all. Your own sounds are never capped.
+    lagGuard: { on: true, every: 0.5, behind: 0.85, recover: 0.97, tailMs: 1500, maxWorld: 24, minLevel: 0.03 },
     // 2026-11-27 (Laurent): death screams. The player's death and every Pirate's death play one of his six downloads at random
     // (assets/audio/voice-death-1 to -6.mp3, cut by src/tools/cut-death-sounds.sh, embedded by tools/embed-voices.sh; Sfx.deathScream),
     // never the same one twice in a row [CLAUDE]. player: your own scream, not placed (vol, hp, lp Hz); foley: the old body-drop and
@@ -6021,7 +6043,12 @@ var CONFIG = {
       marineHelmet:   { slot: 'helmet', skull: 1, face: 1 },   // 2026-11-22: the Raider's in white (Ex-Marines), the same stats
       rogueHelmet:    { slot: 'helmet', skull: 2, face: 2 },   // Pirate-only (R1110)
       evaHelmet:      { slot: 'helmet', skull: 2, face: 2, muffle: true }, // muffles every sound you hear (R1109)
-      weldingMask:    { slot: 'mask',   skull: 0, face: 2 }    // face only (R1108); since 2026-11-26 a mask: worn alone in HEADGEAR, or on a helmet
+      weldingMask:    { slot: 'mask',   skull: 0, face: 2 },   // face only (R1108); since 2026-11-26 a mask: worn alone in HEADGEAR, or on a helmet
+      // 2026-11-30 (Laurent): the Black EVA works as the EVA (muffle too); the Officer as the Worker / Security but Level 2; the Poacher's Mask as the
+      // Welder Mask but face Armour 1
+      blackEvaHelmet: { slot: 'helmet', skull: 2, face: 2, muffle: true },
+      officerHelmet:  { slot: 'helmet', skull: 2, face: 0 },   // 2026-11-30 (Laurent): Level 2 (was 1, as the Worker)
+      poacherMask:    { slot: 'mask',   skull: 0, face: 1 }
     },
     // 2026-11-26 (Laurent): one HEADGEAR slot for helmets and masks. A mask (slot 'mask') goes onto a helmet like an attachment on a
     // gun and the two are one item (helmet.mask = the mask item), with the head light (TACTICAL) on the helmet as before.
@@ -6033,6 +6060,7 @@ var CONFIG = {
       default:        { top: 0.45, front: 0.01, scale: 1.0 },
       workerHelmet:   { top: 0.40, front: 0.0, scale: 1.0 },
       securityHelmet: { top: 0.40, front: 0.0, scale: 1.0 },
+      officerHelmet:  { top: 0.40, front: 0.0, scale: 1.0 },  // 2026-11-30: the same hard hat
       militaryHelmet: { top: 0.30, front: 0.01, scale: 1.0 }
     },
     // A head hit counts as a face hit when the shooter is within faceArc degrees of where the target faces (horizontal) [CLAUDE]
@@ -6051,6 +6079,25 @@ var CONFIG = {
       marineHelmet: { kind: 'rim', colour: '#06080a', tint: 'rgba(40,10,8,0.10)', inset: 0.07, round: 0.22, soft: 0.06, alpha: 0.94 }, // the Raider's visor
       rogueHelmet:  { kind: 'tint', tint: 'rgba(122,20,16,0.05)' }, // 2026-11-24 (Laurent, R1419): a light red tint, no dark edge; then "just a slight tint", in the visor's darker red (was 0.10, rgba(200,30,18); a rim before that) [CLAUDE: shade]
       evaHelmet:    { kind: 'rim', colour: '#0a0c0d', tint: 'rgba(150,170,180,0.05)', inset: 0.05, round: 0.38, soft: 0.05, alpha: 0.9, glare: 0.06 },
+      blackEvaHelmet: { kind: 'rim', colour: '#0a0c0d', tint: 'rgba(150,170,180,0.05)', inset: 0.05, round: 0.38, soft: 0.05, alpha: 0.9, glare: 0.06 }, // 2026-11-30: the EVA's
+      // 2026-11-30: the Poacher's Mask, a gas mask: kind 'lenses', dark all round two eyepieces (every field in visor.js, lensesPaint).
+      // Laurent: "Loop on the vision of the Poacher's mask": looks A to F to pick from (src/tools/visor-options.html); ?visor=C tries one
+      // in a raid. pick: the one the game shows. All looks [CLAUDE]
+      poacherMask: { pick: 'F', looks: { // 2026-11-30 (Laurent, R2097): F picked
+        // A: the first build, two round lenses, plain rubber rims
+        A: { kind: 'lenses', colour: '#050505', tint: 'rgba(60,70,50,0.10)', shape: 'circle', r: 0.30, gap: 0.46, y: 0.47, soft: 0.03, nose: 0.8, alpha: 0.97, frame: '#151515', glare: 0.05 },
+        // Every look: the lenses overlap at the screen centre so the crosshair stays clear; nose: the nose piece at the bottom centre
+        // B: big teardrop lenses pointing to the nose (a modern full-face respirator): the widest view, thin rims
+        B: { kind: 'lenses', colour: '#060606', tint: 'rgba(50,60,55,0.08)', shape: 'tear', rx: 0.36, ry: 0.31, pull: 0.12, gap: 0.52, y: 0.45, soft: 0.025, nose: 0.85, alpha: 0.97, frame: '#121212', rimW: 0.014, glare: 0.04, scratches: 6, scratchAlpha: 0.06 },
+        // C: ovals tilted up at the outer edge, a steel ring inside a thick rubber rim (an old military mask)
+        C: { kind: 'lenses', colour: '#040404', tint: 'rgba(70,72,50,0.12)', shape: 'oval', rx: 0.32, ry: 0.23, tilt: 0.22, gap: 0.48, nose: 0.8, y: 0.47, soft: 0.035, alpha: 0.98, frame: '#18191a', rimW: 0.03, ring: '#5a5e60', ringW: 0.006, glare: 0.05 },
+        // D: small, deep-set round lenses: tunnel vision, a heavy shadow inside the rims, a thick steel ring
+        D: { kind: 'lenses', colour: '#030303', tint: 'rgba(50,60,40,0.14)', shape: 'circle', r: 0.22, gap: 0.30, y: 0.47, soft: 0.07, nose: 0.9, alpha: 0.98, frame: '#101010', rimW: 0.035, ring: '#4a4e50', ringW: 0.01, glare: 0.06 },
+        // E: A's round lenses, used: breath fog over the bottom of each lens, scratches and grime round the edge
+        E: { kind: 'lenses', colour: '#050505', tint: 'rgba(70,75,55,0.12)', shape: 'circle', r: 0.30, gap: 0.46, y: 0.47, soft: 0.04, nose: 0.8, alpha: 0.97, frame: '#151515', glare: 0.04, fog: 0.28, fogH: 0.35, scratches: 14, scratchAlpha: 0.09, grime: 40 },
+        // F: B's teardrops, used: light fog, scratches, grime
+        F: { kind: 'lenses', colour: '#060606', tint: 'rgba(65,70,55,0.10)', shape: 'tear', rx: 0.36, ry: 0.31, pull: 0.12, gap: 0.52, y: 0.45, soft: 0.03, nose: 0.85, alpha: 0.97, frame: '#121212', rimW: 0.014, glare: 0.03, fog: 0.2, fogH: 0.3, scratches: 12, scratchAlpha: 0.08, grime: 30 }
+      } },
       weldingMask:  { kind: 'window', colour: '#050505', tint: 'rgba(20,40,30,0.18)', w: 0.72, h: 0.34, y: 0.47, soft: 0.02, alpha: 0.97, frame: '#000000', rivetColour: '#000000', rivets: 8 } // 2026-11-23 (Laurent): the grey metal of the overlay is pitch black
     },
     hud: { refuse: 'FACE COVERED: TAKE OFF YOUR HELMET OR MASK FIRST' } // the toast when you try to smoke or drink [CLAUDE wording]
@@ -8022,7 +8069,7 @@ var CONFIG = {
       storage: { leatherPouch: "C", metalCase: "C", rookBag: "C", weaponBox: "C", largeCase: "C", blackBag: "C", keyWallet: "C", giftBox: "C" /* 2026-11-23: the trader's Gift Box */, craftsman: "D" /* 2026-11-26: Laurent picked D (Branded, loop 2: LysCo, warm grey), to match its LysCo description (R1565; was C) */, medCase: "C", portableWardrobe: "C" /* 2026-11-28 [CLAUDE] until Laurent picks */, trashCase: "C", ammoCase: "C" /* 2026-11-28 [CLAUDE] until Laurent picks */ }, // keyWallet: R1271 the Rubber pouch (models/keycards.js buildWallet) // R418: Laurent picked loop C (Branded, loop 1) for all six
       light: { scavLight: "B", xls5Narrow: "A", blueTint: "A", xls5Wide: "A", hdWorklite: "B", dssSpot: "A", darksights: "D" },
       armour: { armourCommon: "A", armourUncommon: "A", armourRare: "A", armourEpic: "A", armourPrime: "A", scrapArmour: "A", scorchedIron: "A", pirateArmour1: "B", pirateArmour2: "B" },
-      helmet: { workerHelmet: "A", securityHelmet: "A", weldingMask: "A", evaHelmet: "A", militaryHelmet: "A", raiderHelmet: "A", marineHelmet: "A", rogueHelmet: "A" }, // 2026-11-21: one look each (models/helmets.js)
+      helmet: { workerHelmet: "A", securityHelmet: "A", weldingMask: "A", evaHelmet: "A", blackEvaHelmet: "A", officerHelmet: "A", poacherMask: "A", militaryHelmet: "A", raiderHelmet: "A", marineHelmet: "A", rogueHelmet: "A" }, // 2026-11-21: one look each (models/helmets.js)
       grenade: { nailGrenade: "B", flameGrenade: "B", noiseGrenade: "B" } }, // 2026-11-17: Laurent picked B, Scrap-made, for all three // R420: one look each (A and B show the same) // R417: Laurent picked A, Military salvage // R371: Laurent's flashlight picks; R372: Darksights D (loop 2) // Round 54: one pick per item (R224, R225 Upgrades all B; R226 Bio all A; R227 Valuables); items not listed stay rarity boxes until picked
     // 2026-11-26 (Laurent: Bolts are the currency, they need a more polished and distinct look in the slot): looks D, E, F for the
     // Bolts (models/bolt-money.js). Every number and colour [CLAUDE]. The stack shows as a pile: a stack of at least counts[i]

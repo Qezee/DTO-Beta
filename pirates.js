@@ -249,7 +249,7 @@ var Pirates = (function () {
     var C = P(), T = C.types[p.type], G = C.grey, g;
     if (modelOn()) {
       var opts = PirateModel.options(), opt = C.modelOption || (opts[0] && opts[0].id);
-      g = PirateModel.make(opt, { type: p.type, weapon: p.weaponId === 'torchPirate' ? 'torch' : ['bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup'].indexOf(p.weaponId) >= 0 ? p.weaponId : 'muncher', attach: p.attach, flashlight: !!T.flashlight, typeMarks: !!C.typeMarks }); // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin
+      g = PirateModel.make(opt, { type: p.type, weapon: p.weaponId === 'torchPirate' ? 'torch' : ['bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle', 'pocketShotgun'].indexOf(p.weaponId) >= 0 ? p.weaponId : 'muncher', attach: p.attach, flashlight: !!T.flashlight, typeMarks: !!C.typeMarks }); // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin
       g.userData.anim = true;
     } else {
       g = new THREE.Group();
@@ -1608,6 +1608,7 @@ var Pirates = (function () {
       }
     }
     p.fireAnimT = 0.25; p.flashT = P().light.muzzle.time; flashes.push({ x: o.x, z: o.z, t: P().light.muzzle.time });
+    p.lastShotAt = env.t; // 2026-11-30: the pump and the bolt after each shot (PirateAnim opts.shotAgo)
     if (!stream && typeof BulletFX !== 'undefined') BulletFX.muzzle(o, dir); // R371: a flash at the Pirate's muzzle
     var at = { x: p.x, z: p.z, spaces: [p.space], pirate: p }, nr = CONFIG.noise[wd.noise] || 0;
     if (stream) {
@@ -2542,6 +2543,12 @@ var Pirates = (function () {
     return null;
   }
 
+  // 2026-11-30: its reload for PirateAnim (opts.reload: s into it, its length; a shell-by-shell reload per shell). Drawn for the guns in PirateAnim.DEFAULTS.handle.reload
+  function reloadAnim(p) {
+    var w = p.w, wd = p.wd; if (!w || !wd || !(w.reloading > 0)) return null;
+    var len = wd.reloadMode === 'shell' ? wd.shellTime : wd.reloadTime; if (!(len > 0)) return null;
+    return { t: Math.max(0, len - w.reloading), len: len };
+  }
   function poseAll(dt, ctx) {
     var C = P(), t = (clockT += dt);
     list.forEach(function (p) {
@@ -2576,7 +2583,7 @@ var Pirates = (function () {
         var AKr = ((CONFIG.trust.lowReady || {}).ack || {}).rate || 6; // 2026-11-28: the low-ready acknowledgement, eased
         p.lrAckK = PirateLook.ease(p.lrAckK || 0, p.lrSpared && p.lrAckT > 0 ? 1 : 0, AKr, dt);
         p.animSteps = st === 'walk' || st === 'crouchWalk' || st === 'sprint'; // 2026-11-28: else the timer gives its steps (updatePirate)
-        var ev = PirateAnim.animate(m, st, t, dt, { lowAck: p.lrAckK, overLean: st === 'coverPeek' && p.coverLook === 'over' ? p.lookLean || 0 : 0, speed: p.moving, aimPitch: p.aimPitchS, lookYaw: p.lookYawS, spot: spotOn ? { t: p.spotT, kind: p.spotKind } : null, fireRate: C.shooting.fireRate[p.weaponId] || 0.3, progress: prog, cigLift: SmokeRules.pirateHand(p.smoke, CONFIG.smoking.candy && CONFIG.smoking.candy.pirateHand), peekEye: peekEye, lean: lean }) || [];
+        var ev = PirateAnim.animate(m, st, t, dt, { lowAck: p.lrAckK, overLean: st === 'coverPeek' && p.coverLook === 'over' ? p.lookLean || 0 : 0, speed: p.moving, aimPitch: p.aimPitchS, lookYaw: p.lookYawS, spot: spotOn ? { t: p.spotT, kind: p.spotKind } : null, fireRate: C.shooting.fireRate[p.weaponId] || 0.3, progress: prog, shotAgo: p.lastShotAt != null ? env.t - p.lastShotAt : null, reload: reloadAnim(p), cigLift: SmokeRules.pirateHand(p.smoke, CONFIG.smoking.candy && CONFIG.smoking.candy.pirateHand), peekEye: peekEye, lean: lean }) || [];
         if (p.smoke || m.userData.cig) Smoking.pirateView(m, p.mode === 'dead' ? null : p.smoke, dt); // R430: the cigarette at its lips
         ev.forEach(function (e) {
           if (e.type === 'footstep') footstep(p, ctx);

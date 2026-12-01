@@ -2526,7 +2526,7 @@ var ItemModels = (function () {
     med: ['testTubes', 'bloodSample', 'surgeryTools', 'antibiotics'], // 2026-11-17: unusable Medical items (NEWITEMS; viewer group 'medical') // batch 5; cigarette 2026-11-16 (R422); Contraband, Spring Stick 2026-11-16
     light: ['scavLight', 'xls5Narrow', 'blueTint', 'xls5Wide', 'hdWorklite', 'dssSpot', 'darksights'],
     armour: ['armourCommon', 'armourUncommon', 'armourRare', 'armourEpic', 'armourPrime', 'scrapArmour', 'scorchedIron', 'pirateArmour1', 'pirateArmour2'],
-    helmet: ['workerHelmet', 'securityHelmet', 'weldingMask', 'evaHelmet', 'militaryHelmet', 'raiderHelmet', 'marineHelmet', 'rogueHelmet'], // 2026-11-21 (models/helmets.js); marineHelmet 2026-11-22
+    helmet: ['workerHelmet', 'securityHelmet', 'weldingMask', 'evaHelmet', 'blackEvaHelmet', 'officerHelmet', 'poacherMask', 'militaryHelmet', 'raiderHelmet', 'marineHelmet', 'rogueHelmet'], // 2026-11-21 (models/helmets.js); marineHelmet 2026-11-22; three more 2026-11-30
     storage: ['leatherPouch', 'metalCase', 'rookBag', 'weaponBox', 'largeCase', 'blackBag', 'keyWallet', 'giftBox', 'craftsman', 'medCase', 'portableWardrobe', 'trashCase', 'ammoCase'], // trashCase, ammoCase 2026-11-28 // medCase, portableWardrobe 2026-11-28 // craftsman 2026-11-26 // keyWallet 2026-11-22 (models/keycards.js)
     grenade: ['nailGrenade', 'flameGrenade', 'noiseGrenade'] }; // 2026-11-17 (three looks, R446 to R454) // Storage items // R415 // R370c flashlights
   function has(sp) { return !!(sp && sp.kind === 'loot' && MODELLED[sp.cat] && MODELLED[sp.cat].indexOf(sp.item) >= 0); }

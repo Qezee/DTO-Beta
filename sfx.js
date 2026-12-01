@@ -81,16 +81,21 @@ var Sfx = (function () {
   var placerFn = null;
   function placed(at, range) { try { return placerFn ? placerFn(at, range || null) : null; } catch (e) { return null; } }
   // mo (2026-11-23): { doorMuffleHz, doorMuffleDb } in place of CONFIG.audio.mix's for this sound (a Pirate's steps carry through doors)
+  // 2026-11-30 (CONFIG.audio.lagGuard): heard is false after worldOut() when the place is out of earshot; then from() skips the sound
+  var heard = true;
+  function minK() { var L = CONFIG.audio.lagGuard; return L && L.on && L.minLevel ? L.minLevel : 0.001; }
   function worldOut(at, range, mo) {
+    heard = true;
     if (!ctx || !at || at.x == null) return master;
     var M = CONFIG.audio.mix, head = master, k = 1, pl = placed(at, range);
     if (pl) {
-      var g0 = ctx.createGain(); g0.gain.value = pl.k > 0.001 ? pl.k : 0;
-      if (pl.k <= 0.001) { g0.connect(master); return g0; } // not heard from here
+      if (!(pl.k > minK())) { heard = false; return null; } // not heard from here (or all but silent): nothing is built
       if (pl.muffled) { var fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = CONFIG.floorLinks.sound.floorMuffleHz; fl.connect(master); head = fl; }
+      var g0 = ctx.createGain(); g0.gain.value = pl.k;
       var pn0 = panner(pl.x, pl.z); pn0.connect(head); g0.connect(pn0); return g0;
     }
     if (range) { var dx = at.x - lis.x, dz = at.z - lis.z, dd = Math.sqrt(dx * dx + dz * dz); k = mo && mo.falloffPow ? (dd >= range ? 0 : Math.pow(1 - dd / range, mo.falloffPow)) : SoundKit.falloff(dd, range); } // mo.falloffPow (2026-11-28): a gentler fade (Pirate steps)
+    if (!(k > minK())) { heard = false; return null; } // 2026-11-30: out of earshot (or all but silent), nothing is built
     if (blocked(at)) {
       var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = (mo && mo.doorMuffleHz) || M.doorMuffleHz; lp.connect(master); head = lp;
       k *= SoundKit.dbToGain(mo && mo.doorMuffleDb != null ? mo.doorMuffleDb : M.doorMuffleDb);
@@ -99,9 +104,44 @@ var Sfx = (function () {
     if (k === 1) return pn;
     var g = ctx.createGain(); g.gain.value = k; g.connect(pn); return g;
   }
-  function dirOut(at) { return worldOut(at); }
+  var silentOut = null; // a place out of earshot for the callers that play into dirOut() themselves
+  function dirOut(at) { var o = worldOut(at); heard = true; if (o) return o; if (!silentOut) { silentOut = ctx.createGain(); silentOut.gain.value = 0; silentOut.connect(master); } return silentOut; }
+  // 2026-11-30 (CONFIG.audio.lagGuard): is the audio clock keeping up with real time? Measured from listen() (every frame)
+  var lagT = null, lagging = false;
+  function lagCheck() {
+    var L = CONFIG.audio.lagGuard; if (!ctx || !L || !L.on) { lagging = false; return; }
+    var now = performance.now() / 1000;
+    if (ctx.state !== 'running' || !lagT) { lagT = { w: now, a: ctx.currentTime }; return; }
+    var dw = now - lagT.w; if (dw < L.every) return;
+    var r = (ctx.currentTime - lagT.a) / dw; lagT = { w: now, a: ctx.currentTime };
+    if (dw > L.every * 4) return; // a hidden tab or a long hitch: no frames to judge by
+    lagging = lagging ? r < L.recover : r < L.behind;
+  }
   // setTimeout that keeps the sound where it started (a door's grind, an alarm's second beep)
-  function later(fn, ms) { var o = cur; setTimeout(function () { var prev = cur; cur = o; try { fn(); } finally { cur = prev; } }, ms); }
+  function later(fn, ms) {
+    var o = cur, v = o && o.__voice; if (v) v.n++; // keeps its voice plugged in until it has played (voices below)
+    setTimeout(function () {
+      var prev = cur, pc = collect; cur = o; collect = v ? [] : pc;
+      try { fn(); } finally { cur = prev; if (v) { var list = collect; collect = pc; voiceWatch(v, list); v.n--; voiceCheck(v); } }
+    }, ms);
+  }
+  // 2026-11-30 (Laurent: "the sound goes silent on The RIG - The Circle after a couple of shots in a row"): every sound call plays into
+  // its own voice (a gain into where it was going), unplugged once every source it started has ended plus tailMs (CONFIG.audio
+  // .lagGuard.tailMs, for filter rings and room tails). Finished sounds stayed wired into the mix until the browser's garbage
+  // collector freed them, and kept costing audio time: in a Circle fight they piled up into the thousands until the audio engine
+  // could no longer keep real time and went silent. Sources are counted as the call makes them (ctx.createBufferSource /
+  // createOscillator, wrapped in ensure()); a voice whose source never ends (a loop never stopped) stays plugged in, as before.
+  var collect = null, vStat = { made: 0, unplugged: 0, sources: 0, ended: 0 };
+  var worldVoices = 0, worldNext = false; // placed voices playing now (CONFIG.audio.lagGuard.maxWorld)
+  function voiceStart() { vStat.made++; var out = cur || master, bus = ctx.createGain(), v = { bus: bus, n: 0, done: false, world: worldNext }; if (v.world) worldVoices++; bus.__voice = v; bus.connect(out); cur = bus; return v; }
+  function voiceWatch(v, list) {
+    (list || []).forEach(function (s) { v.n++; vStat.sources++; var once = false; s.addEventListener('ended', function () { if (once) return; once = true; v.n--; vStat.ended++; voiceCheck(v); }); });
+  }
+  function voiceCheck(v) {
+    if (v.n > 0 || v.done) return;
+    var L = CONFIG.audio.lagGuard, ms = L && L.tailMs != null ? L.tailMs : 1500;
+    setTimeout(function () { if (v.n > 0 || v.done) return; v.done = true; vStat.unplugged++; if (v.world) worldVoices--; try { v.bus.disconnect(); } catch (e) {} }, ms);
+  }
 
   // 2026-11-21 (R1109, CONFIG.helmets.muffle): the EVA Helmet muffles everything you hear, about 60% quieter and dull
   var earLp = null, earG = null, muffled = false, underwater = false;
@@ -133,6 +173,9 @@ var Sfx = (function () {
     if (!ctx) {
       try {
         ctx = new (window.AudioContext || window.webkitAudioContext)();
+        ['createBufferSource', 'createOscillator'].forEach(function (m) { // voices (later()): count the sources a sound call makes
+          var f = ctx[m]; ctx[m] = function () { var n = f.apply(ctx, arguments); if (collect) collect.push(n); return n; };
+        });
         // 2026-11-21 (R1109): every sound goes through the ear: a low-pass and a gain the EVA Helmet closes (setMuffle)
         earLp = ctx.createBiquadFilter(); earLp.type = 'lowpass'; earLp.frequency.value = 20000; earLp.Q.value = 0.7;
         earG = ctx.createGain(); earG.gain.value = 1; earLp.connect(earG); earG.connect(ctx.destination);
@@ -844,7 +887,7 @@ var Sfx = (function () {
       Object.keys(lampNodes).forEach(function (id) { lampNodes[id].node.stop(); }); lampNodes = {};
     },
     // Each frame while playing: where the player is and faces (for direction)
-    listen: function (x, z, yaw) { lis.x = x; lis.z = z; lis.yaw = yaw; },
+    listen: function (x, z, yaw) { lis.x = x; lis.z = z; lis.yaw = yaw; lagCheck(); },
     // R288 / R293: muffled heartbeat below CONFIG.audio.lowHealth.below HP
     health: function (hp) { if (low && !muted) low.set(hp); else if (low) low.set(99); },
     // R287 / R292: the nearest lit lamps hum where they hang (low hum), silent with the power off.
@@ -1157,7 +1200,21 @@ var Sfx = (function () {
   // Every sound call ends by clearing the place set with from(), so the next sound is not placed by mistake
   Object.keys(api).forEach(function (k) {
     var f = api[k];
-    api[k] = function () { try { return f.apply(api, arguments); } finally { cur = null; curAt = null; } };
+    if (/^(listen|lamps|health|rain|fires|gargantuan|lighterFlame|chargeStop|setMuted|setMuffle|setUnderwater|setHum|stopBed|ready)$/.test(k)) { // every frame or settings: no voice
+      api[k] = function () { try { if (skipNext) return; return f.apply(api, arguments); } finally { cur = null; curAt = null; skipNext = false; } };
+      return;
+    }
+    api[k] = function () { // skipNext: from() placed it out of earshot, or the audio is behind; a call inside another joins its voice (2026-11-30)
+      var v = null, pc = collect;
+      try {
+        if (skipNext) return;
+        if (ctx && !muted && collect === null) { v = voiceStart(); collect = []; }
+        return f.apply(api, arguments);
+      } finally {
+        if (v) { var list = collect; collect = pc; voiceWatch(v, list); voiceCheck(v); }
+        cur = null; curAt = null; skipNext = false; worldNext = false;
+      }
+    };
   });
   // R280: place the next sound in the world. at: {x, z, spaces?}; range: fall-off distance in m (omit when the
   // volume passed to the sound already includes distance). Use: Sfx.from(pos, 20).thunk()
@@ -1167,7 +1224,12 @@ var Sfx = (function () {
   api.ready = function () { ensure(); return !!ctx; }; // start the audio (needs a click first); tool pages call this
   // 2026-11-21 (the Silencer): the next sound at v of its volume (on top of a place set with from()). Use: Sfx.quiet(0.00001).shot('whisper')
   api.quiet = function (v) { if (!ctx || muted) return api; var g = ctx.createGain(); g.gain.value = v; g.connect(cur || master); cur = g; return api; };
-  api.from = function (at, range, mo) { cur = ctx && !muted ? worldOut(at, range, mo) : null; curAt = at && at.x != null ? at : null; return api; };
+  var skipNext = false;
+  api.from = function (at, range, mo) {
+    var L = CONFIG.audio.lagGuard, full = !!(L && L.on && L.maxWorld && worldVoices >= L.maxWorld); // the voice cap: no new world sound until one ends
+    cur = ctx && !muted && !full ? worldOut(at, range, mo) : null; skipNext = !!(ctx && !muted && (full || !heard || lagging)); heard = true; worldNext = !skipNext; curAt = at && at.x != null ? at : null; return api; };
+  api.lagging = function () { return lagging; }; // debug / tests
+  api.voiceStats = function () { vStat.world = worldVoices; return vStat; }; // debug / tests (2026-11-30)
   // 2026-11-22 (Laurent: the Larva crunch "coming from the player's feet from his perspective"): the next sound comes from under
   // you, down and a little ahead, toward one foot (side -1 left, 1 right, 0 middle). p: { down, ahead, side } (CONFIG.larvae.game.underfoot).
   // A placed sound this close (under 0.4 m) was put in front of your face at ear height. Use: Sfx.underfoot(1, p).larvaCrunch(1)

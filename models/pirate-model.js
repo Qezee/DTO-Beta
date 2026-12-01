@@ -569,7 +569,7 @@ var PirateModel = (function () {
     o = o || {};
     var id = LOOKS[option] ? option : 'A', L = LOOKS[id], type = TYPES.indexOf(o.type) >= 0 ? o.type : 'bandit', raider = type === 'raider';
     if (TYPE_LOOK[type] === 'bare') L = Object.assign({}, L, BARE); // 2026-11-17 (Laurent): Rat and Seeker wear no armour
-    var weapon = ['torch', 'bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup'].indexOf(o.weapon) >= 0 ? o.weapon : 'muncher', J = DEFAULTS.joints; // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin // p9, whisper, carbine: the Mercenary's (2026-11-17)
+    var weapon = ['torch', 'bulkhead', 'p9', 'whisper', 'carbine', 'carbineQ', 'simplePistol', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle', 'pocketShotgun'].indexOf(o.weapon) >= 0 ? o.weapon : 'muncher', J = DEFAULTS.joints; // 2026-11-24: the Rogue's Slate-1, Kestrel, Gremlin; 2026-11-30: The Circle's T-00B, Vulcan-4, Ironwood, Pocket Shotgun (their own holds, pirate-anim.js) // p9, whisper, carbine: the Mercenary's (2026-11-17)
     var gunId = weapon; if (weapon === 'carbineQ') weapon = 'carbine'; // 2026-11-22: the Ex-Marine's Marine Carbine: look Q, held and animated as the Carbine
     var b = K.builder({ texelsPerMetre: DEFAULTS.texelsPerMetre });
     RAT_HEAD = RAT_HEADS[o.ratHead] ? o.ratHead : RAT_HEADS[DEFAULTS.ratHead] ? DEFAULTS.ratHead : 'A';

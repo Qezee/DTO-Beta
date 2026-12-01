@@ -53,8 +53,10 @@ var PirateAnim = (function () {
     // in spine space (m, R = -x, forward +z); poles are where the elbow points (spine space); left points are in the
     // weapon's grip space (z along the barrel, measured from the fore end, fore[weapon], for two-handed holds). Angles rad. [CLAUDE] tuning.
     hold: {
-      twoHanded: ['bulkhead', 'carbine', 'torch', 'smg', 'bullpup'], // 2026-11-24: the Rogue's Kestrel and Gremlin as the Carbine; its Slate-1 one-handed as the Whisper
-      fore: { bulkhead: 0.24, carbine: 0.22, torch: 0.22, smg: 0.16, bullpup: 0.2 },  // [CLAUDE: the Kestrel and Gremlin]     // m from the grip to the support hand along the barrel
+      twoHanded: ['bulkhead', 'carbine', 'torch', 'smg', 'bullpup', 't00b', 'vulcan', 'rifle'], // 2026-11-24: the Rogue's Kestrel and Gremlin as the Carbine; its Slate-1 one-handed as the Whisper. 2026-11-30: The Circle's T-00B, Vulcan-4, Ironwood (the Pocket Shotgun one-handed)
+      fore: { bulkhead: 0.24, carbine: 0.22, torch: 0.22, smg: 0.16, bullpup: 0.2, t00b: 0.4, vulcan: 0.34, rifle: 0.36 },  // [CLAUDE: the Kestrel and Gremlin; 2026-11-30 the T-00B on its pump, the Vulcan-4 ahead of its Fuel Cell, the Ironwood on its forend]     // m from the grip to the support hand along the barrel
+      foreY: { t00b: 0.045, vulcan: 0.02 },
+      aimFwd: { t00b: -0.06, vulcan: -0.03, rifle: -0.04 }, // 2026-11-30: m the aimed gun sits further forward (- = pulled back), so the straight support arm reaches the T-00B's pump and the forends of these long guns [CLAUDE, measured in the Pirate viewer] // 2026-11-30: m the support hand sits higher (a barrel tube higher over the grip than the Bulkhead's) [CLAUDE]
       vertical: { hand: [-0.3, 0.32, 0.17], pole: [-0.3, -1, 0.15], pitch: 1.4, roll: 1.45 },
       lowReady: { hand: [-0.12, 0.14, 0.14], pole: [-0.5, -1, -0.4], pitch: -0.45, yaw: 0.5, roll: 0.15, left: [0.04, -0.03, 0], leftPole: [0.6, -1, -0.1], sup: -1.3 },
       harries: { hand: [-0.05, 0.38, 0.5], pole: [-0.5, -1, -0.2], left: [0.04, -0.035, -0.07], leftPole: [0.7, -1, -0.1] },
@@ -62,7 +64,9 @@ var PirateAnim = (function () {
       shoulder: { hand: [-0.13, 0.31, 0.19], pole: [-1, -0.35, -0.1], left: [0.02, -0.06, 0], leftPole: [0.45, -1, 0], sup: -1.3, head: 0.14, tilt: 0.12 },
       sprintUp: 0.08           // m: the low-ready gun hand comes up a little while sprinting
     },
-    recoil: { muncher: { kick: 0.32, elbow: 0.35, spine: 0.07, decay: 13 }, carbine: { kick: 0.12, elbow: 0.25, spine: 0.04, decay: 16 }, p9: { kick: 0.3, elbow: 0.3, spine: 0.05, decay: 13 }, whisper: { kick: 0.18, elbow: 0.2, spine: 0.03, decay: 15 }, simplePistol: { kick: 0.22, elbow: 0.22, spine: 0.035, decay: 14 }, smg: { kick: 0.1, elbow: 0.2, spine: 0.03, decay: 17 }, bullpup: { kick: 0.13, elbow: 0.26, spine: 0.045, decay: 16 }, bulkhead: { kick: 0.42, elbow: 0.45, spine: 0.1, decay: 11 }, torch: { kick: 0.06, elbow: 0.08, spine: 0.015, decay: 9 } },
+    recoil: { muncher: { kick: 0.32, elbow: 0.35, spine: 0.07, decay: 13 }, carbine: { kick: 0.12, elbow: 0.25, spine: 0.04, decay: 16 }, p9: { kick: 0.3, elbow: 0.3, spine: 0.05, decay: 13 }, whisper: { kick: 0.18, elbow: 0.2, spine: 0.03, decay: 15 }, simplePistol: { kick: 0.22, elbow: 0.22, spine: 0.035, decay: 14 }, smg: { kick: 0.1, elbow: 0.2, spine: 0.03, decay: 17 }, bullpup: { kick: 0.13, elbow: 0.26, spine: 0.045, decay: 16 }, bulkhead: { kick: 0.42, elbow: 0.45, spine: 0.1, decay: 11 }, torch: { kick: 0.06, elbow: 0.08, spine: 0.015, decay: 9 },
+              // 2026-11-30 [CLAUDE]: the T-00B and the Ironwood kick like full rifle rounds, the Vulcan-4 as the Gremlin, the Pocket Shotgun hard for its size
+              t00b: { kick: 0.34, elbow: 0.38, spine: 0.085, decay: 12 }, rifle: { kick: 0.3, elbow: 0.34, spine: 0.08, decay: 11 }, vulcan: { kick: 0.11, elbow: 0.22, spine: 0.035, decay: 17 }, pocketShotgun: { kick: 0.42, elbow: 0.42, spine: 0.07, decay: 12 } },
     hit: { time: 0.5, back: 0.38, twist: 0.32, head: 0.45, arms: 0.5 },
     // 2026-11-17 (Laurent): the killing hit throws the Pirate onto its back fast, and it ends flat, every limb along the floor,
     // in one of several poses (picked per Pirate). time s; snap = share of the time the hit jolts the body before the fall
@@ -119,6 +123,36 @@ var PirateAnim = (function () {
     // 2026-11-28 (Laurent): a Mercenary acknowledging your low ready (opts.lowAck 0..1, the low-ready standoff, CONFIG.trust.lowReady):
     // its gun goes deeper than the usual carry, muzzle at the floor, so you see it worked. two: a long gun pulled in, muzzle down
     // past the carry; one: a pistol held low in front, muzzle at the floor (spine space, rad). Played over idle and walk. [CLAUDE]
+    // 2026-11-30 (Laurent: "new Pirate poses for holding and handling" the T-00B, Vulcan-4, Ironwood and Pocket Shotgun, The Circle's
+    // guns): laid on the shown pose (handleLayer). pump: after each shot the left hand racks the T-00B's pump (s after the shot, s back
+    // and forward, m back; CONFIG.weaponModels.motion when loaded). bolt: the Ironwood's bolt worked after each shot (timing and travel
+    // from CONFIG.weapons.rifle.bolt): the gun cants (rad roll) and dips (rad) while the right hand rises (m, spine space) to the knob.
+    // reload (opts.reload = { t: s into it, len: s }): the gun comes in to the chest (in: spine space; two = long guns, one = the Pocket
+    // Shotgun) and the left hand runs through keys [share, [x, y, z] in the weapon's grip space, on the gun 1 / off 0]. drum: the T-00B's
+    // drum off to the belt, a fresh one on, the pump racked; cell: the Vulcan-4's Fuel Cell the same, no rack; rounds: the Ironwood's bolt
+    // open, a round from the belt into the top port per shell (len = shellTime); break: the Pocket Shotgun broken open, the two shells out,
+    // two in, flicked shut. carry: shares where the drum, cell or shell rides in the hand [from, to]; swap: share it is hidden from, to
+    // (the old one goes in the pouch, a fresh one comes out); edge s: the reload pose easing in and out. [CLAUDE] every number.
+    handle: {
+      pump: { t00b: { delay: 0.12, time: 0.42, back: 0.07 } },
+      bolt: { rifle: { cant: 0.32, dip: 0.12, lift: [-0.02, 0.05, -0.06] } },
+      in: { two: { hand: [-0.1, 0.16, 0.2], pole: [-0.6, -1, -0.3], pitch: 0.12, yaw: 0.4, roll: 0.5 },
+            one: { hand: [-0.06, 0.16, 0.26], pole: [-0.6, -1, -0.2], pitch: -0.3, yaw: 0.45, roll: 0.25 } },
+      edge: 0.18,
+      reload: {
+        t00b: { kind: 'drum', part: 'mag', carry: [0.15, 0.72], swap: [0.4, 0.5], rack: [0.82, 0.98],
+                keys: [[0, [0.04, 0.015, 0.4], 1], [0.15, [0.03, -0.045, 0.17], 1], [0.32, [0.12, -0.3, 0.05], 0], [0.42, [0.16, -0.4, -0.04], 0],
+                       [0.55, [0.16, -0.4, -0.04], 0], [0.72, [0.03, -0.045, 0.17], 1], [0.8, [0.04, 0.015, 0.4], 1], [1, [0.04, 0.015, 0.4], 1]] },
+        vulcan: { kind: 'cell', part: 'mag', carry: [0.15, 0.75], swap: [0.42, 0.52],
+                  keys: [[0, [0.04, -0.01, 0.34], 1], [0.15, [0.03, -0.06, 0.23], 1], [0.34, [0.12, -0.3, 0.1], 0], [0.44, [0.16, -0.4, -0.04], 0],
+                         [0.56, [0.16, -0.4, -0.04], 0], [0.75, [0.03, -0.06, 0.23], 1], [0.88, [0.04, -0.01, 0.34], 1], [1, [0.04, -0.01, 0.34], 1]] },
+        rifle: { kind: 'rounds', part: 'shell', carry: [0, 0.62],
+                 keys: [[0, [0.14, -0.3, 0.02], 0], [0.45, [0.05, 0.09, 0.06], 1], [0.62, [0.04, 0.07, 0.05], 1], [1, [0.14, -0.3, 0.02], 0]] },
+        pocketShotgun: { kind: 'break', part: 'round', carry: [0.6, 0.78], swap: [0.38, 0.6], open: [0.06, 0.16], shut: [0.82, 0.9], turn: 0.95,
+                         keys: [[0, [0.02, -0.03, 0.15], 1], [0.16, [0.02, -0.06, 0.17], 1], [0.3, [0.03, 0.04, 0.06], 1], [0.42, [0.12, -0.25, 0], 0],
+                                [0.6, [0.15, -0.35, -0.05], 0], [0.76, [0.03, 0.04, 0.06], 1], [0.84, [0.02, -0.05, 0.16], 1], [1, [0.02, -0.03, 0.15], 1]] }
+      }
+    },
     ackLow: { two: { hand: [-0.1, 0.05, 0.16], pitch: -1.05, yaw: 0.3, roll: 0.1 },
               one: { hand: [-0.14, -0.02, 0.22], pole: [-0.6, -1, -0.2], pitch: -1.25, yaw: 0.15, roll: 0.15 } }
   };
@@ -194,7 +228,7 @@ var PirateAnim = (function () {
   function twoHanded(u) { return DEFAULTS.hold.twoHanded.indexOf(u.weapon) >= 0; }
   function reachR(p, w, pt, pole) { p.ikRW = w; p.ikRX = pt[0]; p.ikRY = pt[1]; p.ikRZ = pt[2]; p.ikRPX = pole[0]; p.ikRPY = pole[1]; p.ikRPZ = pole[2]; }
   function reachL(p, u, w, pt, pole, onFore) {
-    p.ikLW = w; p.ikLX = pt[0]; p.ikLY = pt[1]; p.ikLZ = pt[2] + (onFore ? DEFAULTS.hold.fore[u.weapon] || 0.25 : 0);
+    p.ikLW = w; p.ikLX = pt[0]; p.ikLY = pt[1] + (onFore ? DEFAULTS.hold.foreY[u.weapon] || 0 : 0); p.ikLZ = pt[2] + (onFore ? DEFAULTS.hold.fore[u.weapon] || 0.25 : 0);
     p.ikLPX = pole[0]; p.ikLPY = pole[1]; p.ikLPZ = pole[2];
   }
   function holdCarry(p, o, u, lampOn) { // not shooting: one-handed upright by the shoulder, two-handed at low ready
@@ -215,7 +249,7 @@ var PirateAnim = (function () {
     aimArms(p, o, lampOn);
     p.gunPitch = up; p.gunYaw = o.lookYaw; p.gunRoll = 0;
     var K = two ? H.shoulder : lampOn ? H.harries : H.cupped;
-    reachR(p, 1, [K.hand[0], K.hand[1] + up * 0.12, K.hand[2]], K.pole);
+    reachR(p, 1, [K.hand[0], K.hand[1] + up * 0.12, K.hand[2] + (two ? H.aimFwd[u.weapon] || 0 : 0)], K.pole);
     reachL(p, u, 1, K.left, K.leftPole, two);
     if (!lampOn) { p.supW = 1; p.supRoll = K.sup; }
     if (K.head) { p.headRX += K.head; p.headRZ -= K.tilt; p.spineRZ -= K.tilt * 0.3; } // cheek down onto the stock
@@ -588,6 +622,101 @@ var PirateAnim = (function () {
     return out;
   }
 
+  // ---- 2026-11-30 (DEFAULTS.handle): the T-00B's pump, the Ironwood's bolt and the four Circle guns' reloads, on the shown pose ----
+  var HANDLE_STATES = /^(idle|walk|crouchWalk|crouchIdle|sprint|aim|fire|coverDuck|coverPeek|coverRise)$/;
+  function seg(x, a, b) { return smooth((x - a) / (b - a)); }
+  function pumpCfg(id) { var H = DEFAULTS.handle.pump[id], M = typeof CONFIG !== 'undefined' && CONFIG.weaponModels && CONFIG.weaponModels.motion; return H && M ? { delay: M.pumpDelay, time: M.pumpTime, back: M.pumpBack } : H; }
+  function boltCfg() { var W = typeof CONFIG !== 'undefined' && CONFIG.weapons && CONFIG.weapons.rifle; return W && W.bolt ? W.bolt : { delay: 0.1, time: 0.82, lift: 1.05, back: 0.065, hand: { reach: 0.2, leave: 0.8 } }; }
+  function keysAt(keys, x) { // the left hand's point and grip at share x (smooth between keys)
+    for (var i = 0; i < keys.length - 1; i++) if (x <= keys[i + 1][0]) break;
+    var A = keys[Math.min(i, keys.length - 1)], B = keys[Math.min(i + 1, keys.length - 1)], k = B[0] > A[0] ? smooth((x - A[0]) / (B[0] - A[0])) : 1;
+    return { pt: [mix(A[1][0], B[1][0], k), mix(A[1][1], B[1][1], k), mix(A[1][2], B[1][2], k)], on: mix(A[2], B[2], k) };
+  }
+  // the gun parts' rest positions, once per gun (kept on the gun: a reset clears the animator's memory, not the parts)
+  function partBase(a, gun) {
+    if (gun.userData._handleBase) return gun.userData._handleBase;
+    var P = gun && gun.userData.parts || {}, b = {};
+    ['pump', 'slide', 'barrel', 'mag', 'shell', 'round'].forEach(function (k) { if (P[k]) b[k] = { p: P[k].position.clone(), r: P[k].rotation.clone(), v: P[k].visible }; });
+    return (gun.userData._handleBase = b);
+  }
+  // returns the pose to show; sets a.parts (what the gun's parts do this frame) for handleParts after apply
+  function handleLayer(model, a, state, shown, o, dt) {
+    var u = model.userData, id = u.weapon, H = DEFAULTS.handle, R = H.reload[id], pump = pumpCfg(id), bolt = H.bolt[id] ? boltCfg() : null;
+    a.parts = null;
+    if (!R && !pump && !bolt) return shown;
+    var live = HANDLE_STATES.test(state), out = a.hShow || (a.hShow = zero()), set = false, K;
+    KEYS.forEach(function (key) { out[key] = shown[key]; });
+    var parts = a.parts = { pump: 0, boltLift: 0, boltBack: 0, open: 0, carry: false, hide: false, seat: false };
+    if (a.sinceShot != null) a.sinceShot += dt;
+    // ---- the reload (opts.reload), eased in over edge s and out the same once it ends ----
+    var rl = live && R && o.reload && o.reload.len > 0 ? o.reload : null;
+    if (rl) { a.relIn = Math.min(1, (a.relIn || 0) + dt / H.edge); a.relOut = 0; }
+    else if (a.relIn > 0) { a.relIn = Math.max(0, a.relIn - dt / H.edge); }
+    if (R && a.relIn > 0) {
+      var x = rl ? clamp(rl.t / rl.len, 0, 1) : a.relX || 1; if (rl) a.relX = x;
+      var q = a.relQ || (a.relQ = zero()), two = twoHanded(u), I = two ? H.in.two : H.in.one, e = smooth(a.relIn);
+      KEYS.forEach(function (key) { q[key] = out[key]; });
+      reachR(q, 1, I.hand, I.pole); q.gunPitch = I.pitch + o.aimPitch * 0.2; q.gunYaw = I.yaw; q.gunRoll = I.roll;
+      var L = keysAt(R.keys, rl || R.kind !== 'rounds' ? x : 1);
+      q.ikLW = 1; q.ikLS = 0; q.ikLX = L.pt[0]; q.ikLY = L.pt[1]; q.ikLZ = L.pt[2]; q.ikLPX = 0.6; q.ikLPY = -1; q.ikLPZ = -0.1;
+      q.supW = L.on; q.supRoll = DEFAULTS.hold.lowReady.sup; q.lampW = 0;
+      if (R.rack && x > R.rack[0] && x < R.rack[1]) { var rk = Math.sin(Math.PI * (x - R.rack[0]) / (R.rack[1] - R.rack[0])), pc = pumpCfg(id) || { back: 0.07 }; q.ikLZ -= pc.back * rk; parts.pump = pc.back * rk; }
+      KEYS.forEach(function (key) { if (ARM_KEY.test(key)) out[key] = mix(out[key], q[key], e); });
+      if (R.kind === 'rounds') { parts.boltLift = e; parts.boltBack = e; } // the bolt stands open while it loads
+      if (R.kind === 'break') parts.open = e * seg(x, R.open[0], R.open[1]) * (1 - seg(x, R.shut[0], R.shut[1]));
+      parts.carry = !!rl && x >= R.carry[0] && x <= R.carry[1];
+      if (parts.carry) { // follow share: eased off its seat when taken from the gun, onto its seat at the end of the carry
+        var g0 = R.kind === 'drum' || R.kind === 'cell', bl = R.blend || 0.07;
+        parts.follow = Math.min(g0 ? seg(x, R.carry[0], R.carry[0] + bl) : 1, 1 - seg(x, R.carry[1] - bl, R.carry[1]));
+      }
+      parts.hide = !!rl && R.swap && x > R.swap[0] && x < R.swap[1];
+      if (R.kind === 'rounds') parts.hide = !rl || x > R.carry[1] || x < 0.02; // the loose round shows only on its way to the port
+      if (R.kind === 'break') parts.hide = parts.hide || (!!rl && x > 0.42 && x < R.carry[0]); // both shells dropped, the fresh pair still in the pouch
+      set = true;
+      if (rl && R.kind === 'rounds') a.boltShut = 0; // closes once the last round is in
+    }
+    if (!live) return set ? out : shown;
+    // ---- the pump after each shot ----
+    if (pump && a.sinceShot != null && !(a.relIn > 0)) {
+      var pu = (a.sinceShot - pump.delay) / pump.time;
+      if (pu > 0 && pu < 1) { var pk = Math.sin(Math.PI * pu); out.ikLZ -= pump.back * pk; parts.pump = pump.back * pk; set = true; }
+    }
+    // ---- the bolt after each shot (and shut after a reload) ----
+    if (bolt) {
+      var Bo = bolt, Hd = Bo.hand || { reach: 0.2, leave: 0.8 }, cu = -1, bu = -1;
+      if (a.sinceShot != null && !(a.relIn > 0)) cu = (a.sinceShot - Bo.delay) / Bo.time;
+      if (a.boltShut != null && !(o.reload) && cu < 0) { a.boltShut += dt; cu = 0.5 * Hd.leave + 0.5 * Hd.reach + a.boltShut / Bo.time; if (cu >= 1) a.boltShut = null; } // from open: forward and down
+      if (cu > 0 && cu < 1) {
+        var B = H.bolt[id], hk = seg(cu, 0, Hd.reach) * (1 - seg(cu, Hd.leave, 1)), RL = R && a.relIn > 0 ? 1 - smooth(a.relIn) : 1;
+        out.ikRX += B.lift[0] * hk * RL; out.ikRY += B.lift[1] * hk * RL; out.ikRZ += B.lift[2] * hk * RL; out.gunRoll += B.cant * hk * RL; out.gunPitch -= B.dip * hk * RL;
+        if (cu >= Hd.reach && cu <= Hd.leave) bu = (cu - Hd.reach) / (Hd.leave - Hd.reach);
+        if (bu >= 0) { parts.boltLift = Math.max(parts.boltLift, bu < 0.2 ? bu / 0.2 : bu < 0.8 ? 1 : (1 - bu) / 0.2); parts.boltBack = Math.max(parts.boltBack, bu < 0.2 ? 0 : bu < 0.45 ? (bu - 0.2) / 0.25 : bu < 0.55 ? 1 : bu < 0.8 ? (0.8 - bu) / 0.25 : 0); }
+        set = true;
+      }
+    }
+    return set ? out : shown;
+  }
+  // after apply: the gun's parts (pump, bolt, barrel; the drum, cell, round or shells in the left hand)
+  var HAND_PALM = 0.085; // m from the wrist to the palm's middle (the hand's -y)
+  function handleParts(model, a) {
+    var u = model.userData, gun = u.gun, Pp = gun && gun.userData.parts, pr = a.parts;
+    if (!Pp || !pr) return;
+    var b = partBase(a, gun), R = DEFAULTS.handle.reload[u.weapon], X = tmp(), sc = 1 / (gun.scale.x || 1);
+    if (Pp.pump && b.pump) Pp.pump.position.z = b.pump.p.z + pr.pump * sc; // back = the gun's +z (it faces -z)
+    if (Pp.slide && b.slide && u.weapon === 'rifle') { var Bo = boltCfg(); Pp.slide.rotation.z = b.slide.r.z + pr.boltLift * Bo.lift; Pp.slide.position.z = b.slide.p.z + pr.boltBack * Bo.back; }
+    if (Pp.barrel && b.barrel) Pp.barrel.rotation.x = b.barrel.r.x - pr.open * ((R && R.turn) || 0.95); // muzzle down
+    var key = R && R.part, part = key && Pp[key], pb = key && b[key];
+    if (!part || !pb) return;
+    part.visible = pb.v; part.position.copy(pb.p); part.rotation.copy(pb.r);
+    if (R.kind === 'rounds') part.visible = !pr.hide && pr.carry;
+    else if (pr.hide) part.visible = false;
+    if (pr.carry && !pr.hide && pr.follow > 0) { // rides in the left hand: its pivot at the palm, eased from and onto its seat
+      model.updateMatrixWorld(true);
+      u.parts.handL.localToWorld(X.v.set(0, -HAND_PALM, 0.02));
+      part.parent.worldToLocal(X.v); part.position.lerp(X.v, pr.follow);
+    }
+  }
+
   function animate(model, state, t, dt, opts) {
     var D = DEFAULTS, u = model.userData;
     if (!u || !u.parts) return [];
@@ -600,7 +729,7 @@ var PirateAnim = (function () {
       if (state === 'fire') a.shotT = 0;
       if (state === 'dead') { a.thud = false; a.deadLift = null; }
     } else a.stateT += dt;
-    var o = { speed: opts.speed || 0, aimPitch: opts.aimPitch || 0, lookYaw: opts.lookYaw || 0, progress: opts.progress, dt: dt, peekUp: opts.peekUp, peekEye: opts.peekEye, lean: opts.lean || 0, overLean: opts.overLean || 0 };
+    var o = { speed: opts.speed || 0, aimPitch: opts.aimPitch || 0, lookYaw: opts.lookYaw || 0, progress: opts.progress, dt: dt, peekUp: opts.peekUp, peekEye: opts.peekEye, lean: opts.lean || 0, overLean: opts.overLean || 0, reload: opts.reload || null };
 
     // Walk phase from the real speed (feet don't slide), footstep events at the plants
     if (state === 'walk' || state === 'crouchWalk' || state === 'sprint') {
@@ -614,8 +743,10 @@ var PirateAnim = (function () {
     // Fire: a shot at once, then every fireRate s; each kicks the recoil
     if (state === 'fire') {
       var fr = opts.fireRate > 0 ? opts.fireRate : D.fireRate, prevT = a.stateT - dt;
-      if (a.stateT === 0 || Math.floor(a.stateT / fr) > Math.floor(Math.max(0, prevT) / fr)) { events.push({ type: 'shot' }); a.recoil = 1; }
+      if (a.stateT === 0 || Math.floor(a.stateT / fr) > Math.floor(Math.max(0, prevT) / fr)) { events.push({ type: 'shot' }); a.recoil = 1; if (opts.shotAgo == null) a.sinceShot = -dt; }
     }
+    // 2026-11-30: the time since the last real shot when the game gives it (the pump and the bolt follow it), else the animator's own shots
+    if (opts.shotAgo != null) { if (a.lastShotAgo == null || opts.shotAgo < a.lastShotAgo) { a.sinceShot = opts.shotAgo - dt; if (state !== 'fire') a.recoil = 1; } a.lastShotAgo = opts.shotAgo; }
     var R = D.recoil[u.weapon] || D.recoil.muncher;
     a.recoil *= Math.exp(-R.decay * dt);
 
@@ -645,7 +776,9 @@ var PirateAnim = (function () {
     if (a.fresh !== false) { a.fresh = false; KEYS.forEach(function (key) { cur[key] = p[key]; }); }
     else KEYS.forEach(function (key) { cur[key] += (p[key] - cur[key]) * k; });
     var shown = ackLayer(model, a, state, spotLayer(model, a, state, cur, p, o, opts.spot, t), o, opts.lowAck); // 2026-11-28: the low-ready acknowledgement
+    shown = handleLayer(model, a, state, shown, o, dt); // 2026-11-30: pump, bolt, reloads (DEFAULTS.handle)
     apply(model, a, shown, o);
+    handleParts(model, a);
     if (state === 'dead') {
       if (a.deadLift !== null) { u.parts.hips.position.y += a.deadLift; model.updateMatrixWorld(true); }
       else { var y0 = u.parts.hips.position.y; groundAll(model, a); if (a.stateT > D.dead.time + 0.4) a.deadLift = u.parts.hips.position.y - y0; }
