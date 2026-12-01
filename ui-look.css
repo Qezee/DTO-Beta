@@ -215,6 +215,8 @@ body.invUp #hud > :not(#hpBox):not(#toast):not(#questNod):not(#hurt):not(#hurtFi
 /* ---------- main menu and extracted ---------- */
 #menu .panel { max-width: 780px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 22px 30px; }
 #menu h1 { font-size: 40px; margin-bottom: 4px; }
+#menu h1.logoH { margin: 2px 0 8px; line-height: 0; text-align: center; } /* 2026-12-01 (Laurent): the white logo image */
+#menu h1.logoH img { width: 300px; max-width: 70%; height: auto; filter: drop-shadow(0 0 10px rgba(var(--uiR),0.35)); user-select: none; }
 #menu table.controls { font-size: 11px; line-height: 1.25; }
 #menu table.controls td { padding: 2px 8px; border-bottom: 1px dotted rgba(var(--uiR),0.12); }
 #menu table.controls td:first-child { font-family: var(--label); font-size: 13px; letter-spacing: 0.5px; }

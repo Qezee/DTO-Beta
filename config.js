@@ -1505,95 +1505,108 @@ var CONFIG = {
           // CONFIG.hub.spaceMap ring lock). say: the line in the shop log [CLAUDE wording]
           giftItems: { 'valuable:soilJar': { flag: 'hub.soilJarGiven', say: 'RING STATION IS ON THE RAID MAP.' } },
           sells: {
-            'weapon:p9': { chance: 100, rolls: 1, always: true, price: 2 }, // P-9 SERVICE PISTOL
+            'weapon:p9': { chance: 100, rolls: 1, always: true, price: 4 }, // P-9 SERVICE PISTOL
             'weapon:whisper': { chance: 100, rolls: 2, always: false, price: 4 }, // WHISPER
             'weapon:torch': { chance: 100, rolls: 1, always: true, price: 4 }, // CUTTING TORCH
-            'weapon:shiv': { chance: 100, rolls: 1, always: true, price: 2 }, // SHIV
-            'weapon:crowbar': { chance: 100, rolls: 1, always: true, price: 3 }, // CROWBAR
+            'weapon:shiv': { chance: 100, rolls: 1, always: true, price: 4 }, // SHIV
+            'weapon:crowbar': { chance: 100, rolls: 1, always: true, price: 10 }, // CROWBAR
             'weapon:simplePistol': { chance: 100, rolls: 2, always: false, price: 4 }, // SLATE-1
-            'weapon:flare': { chance: 100, rolls: 1, always: false, price: 4 }, // FLARE PISTOL
-            'weapon:carbine': { chance: 100, rolls: 1, always: false, price: 8 }, // MILITARY CARBINE
-            'weapon:smg': { chance: 100, rolls: 1, always: false, price: 7 }, // Kestrel
-            'weapon:pocketShotgun': { chance: 100, rolls: 1, always: false, price: 6 }, // POCKET SHOTGUN
-            'weapon:welder': { chance: 100, rolls: 1, always: false, price: 8 }, // PLASMA WELDER
-            'weapon:bullpup': { chance: 100, rolls: 1, always: false, price: 12 }, // GREMLIN
-            'weapon:rifle': { chance: 100, rolls: 1, always: false, price: 14 }, // IRONWOOD
+            'weapon:flare': { chance: 100, rolls: 1, always: false, price: 8 }, // FLARE PISTOL
+            'weapon:carbine': { chance: 100, rolls: 1, always: false, price: 16 }, // MILITARY CARBINE
+            'weapon:smg': { chance: 100, rolls: 1, always: false, price: 12 }, // Kestrel
+            'weapon:pocketShotgun': { chance: 100, rolls: 1, always: false, price: 10 }, // POCKET SHOTGUN
+            'weapon:welder': { chance: 100, rolls: 1, always: false, price: 12 }, // PLASMA WELDER
+            'weapon:bullpup': { chance: 100, rolls: 1, always: false, price: 32 }, // GREMLIN
+            'weapon:rifle': { chance: 100, rolls: 1, always: false, price: 24 }, // IRONWOOD
             'ammo:light': { chance: 100, rolls: 1, always: true, price: 1 }, // LIGHT ROUNDS
-            'ammo:heavy': { chance: 100, rolls: 1, always: true, price: 1 }, // HEAVY ROUNDS
+            'ammo:heavy': { chance: 100, rolls: 1, always: true, price: 2 }, // HEAVY ROUNDS
             'ammo:shells': { chance: 100, rolls: 1, always: true, price: 1 }, // SCRAP SHELLS
-            'ammo:fuel': { chance: 100, rolls: 1, always: true, price: 1 }, // FUEL CELLS
+            'ammo:fuel': { chance: 100, rolls: 1, always: true, price: 2 }, // FUEL CELLS
             'ammo:heavy:frag': { chance: 100, rolls: 2, always: false, price: 6 }, // HEAVY FRAG ROUNDS
-            'ammo:shells:slug': { chance: 100, rolls: 2, always: false, price: 4 }, // SCRAP SLUGS
+            'ammo:shells:slug': { chance: 100, rolls: 2, always: false, price: 3 }, // SCRAP SLUGS
             'ammo:plasma': { chance: 100, rolls: 1, always: false, price: 10 }, // PLASMA CHARGES
             'ammo:flare': { chance: 100, rolls: 2, always: false, price: 3 }, // RED FLARES
             'ammo:flare:green': { chance: 100, rolls: 2, always: false, price: 3 }, // GREEN FLARES
             'ammo:flare:blue': { chance: 100, rolls: 1, always: false, price: 3 }, // BLUE FLARES
             'ammo:flare:yellow': { chance: 100, rolls: 1, always: false, price: 3 }, // YELLOW FLARES
             'ammo:flare:white': { chance: 100, rolls: 1, always: false, price: 3 }, // WHITE FLARES
-            'ammo:light:ap': { chance: 100, rolls: 1, always: false, price: 15 }, // LIGHT AP ROUNDS
-            'ammo:heavy:ap': { chance: 100, rolls: 1, always: false, price: 15 }, // HEAVY AP ROUNDS
-            'ammo:light:shock': { chance: 100, rolls: 1, always: false, price: 15 }, // LIGHT SHOCK ROUNDS
-            'ammo:shells:razor': { chance: 100, rolls: 1, always: false, price: 15 }, // RAZOR SHELLS
-            'ammo:shells:dragonspit': { chance: 100, rolls: 1, always: false, price: 15 }, // DRAGONSPIT SHELLS
-            'med:common:instant': { chance: 100, rolls: 1, always: true, price: 3 }, // Painkiller Injector
+            'ammo:light:ap': { chance: 100, rolls: 1, always: false, price: 10 }, // LIGHT AP ROUNDS
+            'ammo:heavy:ap': { chance: 100, rolls: 1, always: false, price: 12 }, // HEAVY AP ROUNDS
+            'ammo:light:shock': { chance: 100, rolls: 1, always: false, price: 8 }, // LIGHT SHOCK ROUNDS
+            'ammo:shells:razor': { chance: 100, rolls: 1, always: false, price: 10 }, // RAZOR SHELLS
+            'ammo:shells:dragonspit': { chance: 100, rolls: 1, always: false, price: 8 }, // DRAGONSPIT SHELLS
+            'med:common:instant': { chance: 100, rolls: 1, always: true, price: 2 }, // Painkiller Injector
             'med:common:overTime': { chance: 100, rolls: 1, always: true, price: 2 }, // Basic Medkit
-            'armour:armourCommon': { chance: 100, rolls: 1, always: true, price: 4 }, // Standard Plate
-            'armour:armourUncommon': { chance: 100, rolls: 2, always: false, price: 8 }, // Security Plate
-            'armour:armourRare': { chance: 100, rolls: 1, always: false, price: 12 }, // Officer Plate
-            'armour:armourEpic': { chance: 100, rolls: 1, always: false, price: 24 }, // Heavy Plate
+            'armour:armourCommon': { chance: 100, rolls: 1, always: true, price: 6 }, // Standard Plate
+            'armour:armourUncommon': { chance: 100, rolls: 2, always: false, price: 12 }, // Security Plate
+            'armour:armourRare': { chance: 100, rolls: 1, always: false, price: 28 }, // Officer Plate
+            'armour:armourEpic': { chance: 100, rolls: 1, always: false, price: 68 }, // Heavy Plate
             'grenade:nailGrenade': { chance: 100, rolls: 2, always: false, price: 4 }, // Nail Grenade
             'grenade:flameGrenade': { chance: 100, rolls: 2, always: false, price: 4 }, // Flame Grenade
-            'grenade:noiseGrenade': { chance: 100, rolls: 2, always: false, price: 3 }, // Noise Grenade
-            'upgrade:multitool': { chance: 100, rolls: 1, always: true, price: 10, lock: 'open' }, // Multitool: 2026-11-28 (Laurent) sold from the start of the game; 'open' = past his Rare lock (rules/stock.js). Always and 10 Bolts (the Scrapper's price) [CLAUDE]
+            'grenade:noiseGrenade': { chance: 100, rolls: 2, always: false, price: 4 }, // Noise Grenade
+            'upgrade:multitool': { chance: 100, rolls: 1, always: true, price: 16, lock: 'open' }, // Multitool: 2026-11-28 (Laurent) sold from the start of the game; 'open' = past his Rare lock (rules/stock.js). Always and 10 Bolts (the Scrapper's price) [CLAUDE]
             // 2026-11-28 (Laurent): a Storage item this trader gives as a quest reward is on the shelf, always, for 400 Bolts once that quest is done (lock: rules/stock.js)
-            'storage:rookBag': { chance: 100, rolls: 1, always: true, price: 12, lock: 'quest:improvisedPlumber' }, // Rook Bag (Improvised Plumber); 2026-11-28 (Laurent, R1947): the Matron's price, 12, not 400
+            'storage:rookBag': { chance: 100, rolls: 1, always: true, price: 32, lock: 'quest:improvisedPlumber' }, // Rook Bag (Improvised Plumber); 2026-11-28 (Laurent, R1947): the Matron's price, 12, not 400
             'storage:craftsman': { chance: 100, rolls: 1, always: true, price: 400, lock: 'quest:improvisedSecurity' }, // Craftsman (Improvised Security)
             'storage:weaponBox': { chance: 100, rolls: 1, always: true, price: 400, lock: 'quest:improvisedSecurity' } // Weapon Box (Improvised Security)
           },
           buys: {
-            'weapon:p9': { price: 1 }, // P-9 SERVICE PISTOL
+          // 2026-12-01 (Laurent): repriced from balance/item-prices-2026-12-01.md (what a trader pays = rarity x size x where found x used in raid x stack x quest;
+          // the shop price is 2x that; ammo kept as set; the 400-Bolt storage shop prices kept; Epsis colas at half)
+            'weapon:p9': { price: 2 }, // P-9 SERVICE PISTOL
             'weapon:whisper': { price: 2 }, // WHISPER
             'weapon:torch': { price: 2 }, // CUTTING TORCH
-            'weapon:shiv': { price: 1 }, // SHIV
+            'weapon:shiv': { price: 2 }, // SHIV
             'weapon:muncher': { price: 2 }, // MULCHER
             'weapon:torchPirate': { price: 2 }, // PIRATE CUTTING TORCH
-            'weapon:crowbar': { price: 1 }, // CROWBAR
+            'weapon:crowbar': { price: 5 }, // CROWBAR
             'weapon:simplePistol': { price: 2 }, // SLATE-1
             'weapon:arc': { price: 6 }, // ARC PISTOL
-            'weapon:flare': { price: 2 }, // FLARE PISTOL
-            'weapon:carbine': { price: 4 }, // MILITARY CARBINE
-            'weapon:carbineQ': { price: 4 }, // MARINE CARBINE
-            'weapon:smg': { price: 3 }, // Kestrel
-            'weapon:pocketShotgun': { price: 3 }, // POCKET SHOTGUN
+            'weapon:flare': { price: 4 }, // FLARE PISTOL
+            'weapon:carbine': { price: 8 }, // MILITARY CARBINE
+            'weapon:carbineQ': { price: 10 }, // MARINE CARBINE
+            'weapon:smg': { price: 6 }, // Kestrel
+            'weapon:pocketShotgun': { price: 5 }, // POCKET SHOTGUN
             'weapon:blaster': { price: 12 }, // BLASTER
             'weapon:welder': { price: 6 }, // PLASMA WELDER
-            'weapon:bulkhead': { price: 6 }, // BULKHEAD 12
-            'weapon:pulse': { price: 10 }, // PLASMA REPEATER
-            'weapon:bullpup': { price: 6 }, // GREMLIN
-            'weapon:rifle': { price: 7 }, // IRONWOOD
-            'weapon:pulseCannon': { price: 10 }, // PULSE CANNON
-            'weapon:furnace': { price: 20 }, // FURNACE
-            'weapon:coil': { price: 20 }, // COIL RIFLE
-            'weapon:hydra': { price: 100 }, // HYDRA
+            'weapon:bulkhead': { price: 14 }, // BULKHEAD 12
+            'weapon:pulse': { price: 20 }, // PLASMA REPEATER
+            'weapon:bullpup': { price: 16 }, // GREMLIN
+            'weapon:rifle': { price: 12 }, // IRONWOOD
+            'weapon:pulseCannon': { price: 20 }, // PULSE CANNON
+            'weapon:furnace': { price: 44 }, // FURNACE
+            'weapon:coil': { price: 39 }, // COIL RIFLE
+            'weapon:hydra': { price: 175 }, // HYDRA
             'ammo:plasma:powered': { price: 10 }, // Powered Charge,
             'ammo:plasma:ionized': { price: 20 }, // Ionized Charge,
             'ammo:plasma:quantum': { price: 50 }, // Quantum Charge,
-            'armour:armourPrime': { price: 60 }, // Palisade Plate,
-            'armour:scrapArmour': { price: 1 }, // Scrap Armour,
-            'armour:scorchedIron': { price: 6 }, // Scorched Iron,
-            'armour:pirateArmour1': { price: 3 }, // Brandsteel Plate,
-            'armour:pirateArmour2': { price: 4 }, // Black Brandsteel Plate,
-            'helmet:workerHelmet': { price: 2 }, // Worker Helmet,
-            'helmet:securityHelmet': { price: 2 }, // Security Helmet,
-            'helmet:weldingMask': { price: 2 }, // Welder Mask,
-            'helmet:evaHelmet': { price: 3 }, // EVA Helmet,
-            'helmet:blackEvaHelmet': { price: 3 }, // Black EVA Helmet, [CLAUDE: as the EVA]
-            'helmet:officerHelmet': { price: 2 }, // Officer Helmet, [CLAUDE: as the Worker]
-            'helmet:poacherMask': { price: 2 }, // Poacher's Mask, [CLAUDE: as the Welder Mask]
-            'helmet:militaryHelmet': { price: 6 }, // Military Helmet,
-            'helmet:raiderHelmet': { price: 10 }, // Raider Helmet,
-            'helmet:marineHelmet': { price: 10 }, // Marine Helmet,
-            'helmet:rogueHelmet': { price: 16 } // Rogue Helmet
+            'armour:armourPrime': { price: 120 }, // Palisade Plate,
+            'armour:scrapArmour': { price: 3 }, // Scrap Armour,
+            'armour:scorchedIron': { price: 39 }, // Scorched Iron,
+            'armour:pirateArmour1': { price: 7 }, // Brandsteel Plate,
+            'armour:pirateArmour2': { price: 14 }, // Black Brandsteel Plate,
+            'helmet:workerHelmet': { price: 3 }, // Worker Helmet,
+            'helmet:securityHelmet': { price: 3 }, // Security Helmet,
+            'helmet:weldingMask': { price: 6 }, // Welder Mask,
+            'helmet:evaHelmet': { price: 7 }, // EVA Helmet,
+            'helmet:blackEvaHelmet': { price: 8 }, // Black EVA Helmet, [CLAUDE: as the EVA]
+            'helmet:officerHelmet': { price: 16 }, // Officer Helmet, 2026-12-01 (Laurent): as the Military Helmet
+            'helmet:poacherMask': { price: 8 }, // Poacher's Mask, [CLAUDE: as the Welder Mask]
+            'helmet:militaryHelmet': { price: 14 }, // Military Helmet,
+            'helmet:raiderHelmet': { price: 14 }, // Raider Helmet,
+            'helmet:marineHelmet': { price: 14 }, // Marine Helmet,
+            'helmet:rogueHelmet': { price: 34 }, // Rogue Helmet
+            'weapon:pipe': { price: 5 }, // PIPE (2026-12-01 reprice)
+            'weapon:beluga': { price: 50 }, // ORCA (2026-12-01 reprice)
+            'weapon:vulcan': { price: 16 }, // VULCAN-4 (2026-12-01 reprice)
+            'weapon:strix': { price: 50 }, // STRIX (2026-12-01 reprice)
+            'armour:armourCommon': { price: 3 }, // Standard Plate (2026-12-01 reprice)
+            'armour:armourUncommon': { price: 6 }, // Security Plate (2026-12-01 reprice)
+            'armour:armourRare': { price: 14 }, // Officer Plate (2026-12-01 reprice)
+            'armour:armourEpic': { price: 34 }, // Heavy Plate (2026-12-01 reprice)
+            'grenade:nailGrenade': { price: 2 }, // Nail Grenade (2026-12-01 reprice)
+            'grenade:flameGrenade': { price: 2 }, // Flame Grenade (2026-12-01 reprice)
+            'grenade:noiseGrenade': { price: 2 } // Noise Grenade (2026-12-01 reprice)
           }
         },
         doctor: { // The Doctor
@@ -1602,38 +1615,53 @@ var CONFIG = {
           locks: { rare: 'quest:morbidCuriosity' /* 2026-11-26 (Laurent, R1557) */, epic: 'quest:TODO_QUEST_DOCTOR_EPIC', prime: 'quest:TODO_QUEST_DOCTOR_PRIME' },
           buysAll: true, buyPrice: 0, buysTypes: ['med', 'bio'], // fixed rules (2026-11-23), from config.js
           sells: {
-            'med:common:instant': { chance: 100, rolls: 1, always: true, price: 3 }, // Painkiller Injector
+            'med:common:instant': { chance: 100, rolls: 1, always: true, price: 2 }, // Painkiller Injector
             'med:common:overTime': { chance: 100, rolls: 1, always: true, price: 2 }, // Basic Medkit
             'med:common:bandage': { chance: 100, rolls: 1, always: true, price: 2 }, // Bandages (2026-11-28, Laurent: Bleed meds on the Doctor's shelf by rarity; price as the kit of its rarity [CLAUDE])
             'med:uncommon:instant': { chance: 100, rolls: 1, always: false, price: 6 }, // Combat Injector
-            'med:uncommon:overTime': { chance: 100, rolls: 1, always: false, price: 5 }, // Combat Kit
-            'med:uncommon:tourniquet': { chance: 100, rolls: 1, always: false, price: 5 }, // Tourniquet (2026-11-28)
-            'med:rare:instant': { chance: 100, rolls: 1, always: false, price: 12 }, // Collagen Stim
-            'med:rare:overTime': { chance: 100, rolls: 1, always: false, price: 10 }, // First Aid Kit
-            'med:rare:injector': { chance: 100, rolls: 1, always: false, price: 10 }, // Adrenaline Stim
-            'med:rare:hemoband': { chance: 100, rolls: 1, always: false, price: 10 }, // Hemoband (2026-11-28; opens with the Rare stock)
-            'med:epic:instant': { chance: 100, rolls: 1, always: false, price: 24 }, // Experimental Stim
-            'med:epic:overTime': { chance: 100, rolls: 1, always: false, price: 20 }, // Injury Kit
-            'med:epic:coagulant': { chance: 100, rolls: 1, always: false, price: 20 }, // Coagulant (2026-11-28; opens with the Epic stock)
+            'med:uncommon:overTime': { chance: 100, rolls: 1, always: false, price: 6 }, // Combat Kit
+            'med:uncommon:tourniquet': { chance: 100, rolls: 1, always: false, price: 6 }, // Tourniquet (2026-11-28)
+            'med:rare:instant': { chance: 100, rolls: 1, always: false, price: 18 }, // Collagen Stim
+            'med:rare:overTime': { chance: 100, rolls: 1, always: false, price: 20 }, // First Aid Kit
+            'med:rare:injector': { chance: 100, rolls: 1, always: false, price: 20 }, // Adrenaline Stim
+            'med:rare:hemoband': { chance: 100, rolls: 1, always: false, price: 16 }, // Hemoband (2026-11-28; opens with the Rare stock)
+            'med:epic:instant': { chance: 100, rolls: 1, always: false, price: 48 }, // Experimental Stim
+            'med:epic:overTime': { chance: 100, rolls: 1, always: false, price: 48 }, // Injury Kit
+            'med:epic:coagulant': { chance: 100, rolls: 1, always: false, price: 40 }, // Coagulant (2026-11-28; opens with the Epic stock)
             // 2026-11-28 (Laurent): a Storage item this trader gives as a quest reward is on the shelf, always, for 400 Bolts once that quest is done (lock: rules/stock.js)
             'storage:medCase': { chance: 100, rolls: 1, always: true, price: 400, lock: 'quest:doctorsApple' } // Med Case (The Doctor's Apple)
           },
           buys: {
-            'med:testTubes': { price: 6 }, // Test Tubes
-            'med:bloodSample': { price: 12 }, // Blood Sample
-            'med:surgeryTools': { price: 18 }, // Surgery Tools
-            'med:antibiotics': { price: 20 }, // Antibiotic Pill Bottle
-            'med:prime:instant': { price: 60 }, // Cocktail Stim
-            'med:prime:overTime': { price: 55 }, // Premium Kit
-            'bio:mandible': { price: 2 }, // Mandible
+          // 2026-12-01 (Laurent): repriced from balance/item-prices-2026-12-01.md (what a trader pays = rarity x size x where found x used in raid x stack x quest;
+          // the shop price is 2x that; ammo kept as set; the 400-Bolt storage shop prices kept; Epsis colas at half)
+            'med:testTubes': { price: 5 }, // Test Tubes
+            'med:bloodSample': { price: 13 }, // Blood Sample
+            'med:surgeryTools': { price: 16 }, // Surgery Tools
+            'med:antibiotics': { price: 12 }, // Antibiotic Pill Bottle
+            'med:prime:instant': { price: 85 }, // Cocktail Stim
+            'med:prime:overTime': { price: 85 }, // Premium Kit
+            'bio:mandible': { price: 1 }, // Mandible
             'bio:chitinPiece': { price: 1 }, // Chitin Piece
-            'bio:roachHead': { price: 3 }, // Roach Head
-            'bio:hybridChitin': { price: 5 }, // Hybrid Chitin Piece [FIXED: Laurent 2026-11-29, 5; Rare the same day]; was 3 [CLAUDE]
-            'bio:darkChitin': { price: 10 }, // Dark Chitin Chunk [FIXED: Laurent 2026-11-29, 10]; was 3 [CLAUDE] as the Dark Chitin Piece
-            'bio:chitinChunk': { price: 5 }, // Chitin Chunk
-            'bio:podFlesh': { price: 10 }, // Astropod Flesh
-            'bio:podOrgan': { price: 20 }, // Astropod Organ
-            'bio:broodGland': { price: 45 } // Brood Gland
+            'bio:roachHead': { price: 1 }, // Roach Head
+            'bio:hybridChitin': { price: 8 }, // Hybrid Chitin Piece [FIXED: Laurent 2026-11-29, 5; Rare the same day]; was 3 [CLAUDE]
+            'bio:darkChitin': { price: 7 }, // Dark Chitin Chunk [FIXED: Laurent 2026-11-29, 10]; was 3 [CLAUDE] as the Dark Chitin Piece
+            'bio:chitinChunk': { price: 4 }, // Chitin Chunk
+            'bio:podFlesh': { price: 5 }, // Astropod Flesh
+            'bio:podOrgan': { price: 13 }, // Astropod Organ
+            'bio:broodGland': { price: 90 }, // Brood Gland
+            'med:common:instant': { price: 1 }, // Painkiller Injector (2026-12-01 reprice)
+            'med:common:overTime': { price: 1 }, // Basic Medkit (2026-12-01 reprice)
+            'med:common:bandage': { price: 1 }, // Bandages (2026-12-01 reprice)
+            'med:uncommon:instant': { price: 3 }, // Combat Injector (2026-12-01 reprice)
+            'med:uncommon:overTime': { price: 3 }, // Combat Kit (2026-12-01 reprice)
+            'med:uncommon:tourniquet': { price: 3 }, // Tourniquet (2026-12-01 reprice)
+            'med:rare:instant': { price: 9 }, // Collagen Stim (2026-12-01 reprice)
+            'med:rare:overTime': { price: 10 }, // First Aid Kit (2026-12-01 reprice)
+            'med:rare:injector': { price: 10 }, // Adrenaline Stim (2026-12-01 reprice)
+            'med:rare:hemoband': { price: 8 }, // Hemoband (2026-12-01 reprice)
+            'med:epic:instant': { price: 24 }, // Experimental Stim (2026-12-01 reprice)
+            'med:epic:overTime': { price: 24 }, // Injury Kit (2026-12-01 reprice)
+            'med:epic:coagulant': { price: 20 } // Coagulant (2026-12-01 reprice)
           }
         },
         matron: { // The Matron
@@ -1643,55 +1671,69 @@ var CONFIG = {
           buysAll: true, buyPrice: 0, buysTypes: ['valuable', 'storage'], market: true, // 2026-11-23 (Laurent): also buys storage items
           sells: {
             'storage:leatherPouch': { chance: 100, rolls: 1, always: false, price: 4 }, // Leather Pouch
-            'storage:metalCase': { chance: 100, rolls: 1, always: false, price: 8 }, // Metal Case
-            'storage:blackBag': { chance: 100, rolls: 1, always: false, price: 6 }, // Black Bag
+            'storage:metalCase': { chance: 100, rolls: 1, always: false, price: 10 }, // Metal Case
+            'storage:blackBag': { chance: 100, rolls: 1, always: false, price: 14 }, // Black Bag
             'storage:keyWallet': { chance: 100, rolls: 1, always: false, price: 6 }, // Keycard Wallet
-            'storage:rookBag': { chance: 100, rolls: 1, always: false, price: 12 }, // Rook Bag
+            'storage:rookBag': { chance: 100, rolls: 1, always: false, price: 32 }, // Rook Bag
             'storage:weaponBox': { chance: 100, rolls: 1, always: false, price: 400 }, // Weapon Box (2026-11-28, Laurent: 400 Bolts wherever sold; was 15)
-            'storage:largeCase': { chance: 100, rolls: 1, always: false, price: 40 }, // Large Case
+            'storage:largeCase': { chance: 100, rolls: 1, always: false, price: 100 }, // Large Case
             'storage:trashCase': { chance: 100, rolls: 1, always: false, price: 400 }, // Trash Case (2026-11-28, Laurent R1942: 400 Bolts; Common, so always on her shelf)
             'storage:ammoCase': { chance: 100, rolls: 1, always: false, price: 400 }, // Ammo Case (2026-11-28, Laurent R1942: 400 Bolts)
             'valuable:rationCrackers': { chance: 100, rolls: 1, always: false, price: 2 }, // Ration Crackers
-            'valuable:flask': { chance: 100, rolls: 1, always: false, price: 3 }, // Alcohol Flask
+            'valuable:flask': { chance: 100, rolls: 1, always: false, price: 2 }, // Alcohol Flask
             'valuable:liteEpsis': { chance: 100, rolls: 1, always: false, price: 2 }, // Epsis Lite
-            'valuable:mre': { chance: 100, rolls: 1, always: false, price: 7 }, // MRE
-            'valuable:drinkingGlass': { chance: 100, rolls: 1, always: false, price: 6 }, // Drinking Glass
-            'valuable:redEpsis': { chance: 100, rolls: 1, always: false, price: 5 }, // Red Epsis Cola
-            'valuable:blueEpsis': { chance: 100, rolls: 1, always: false, price: 5 }, // Blue Epsis Cola
-            'valuable:waterBottle': { chance: 100, rolls: 1, always: false, price: 10 }, // Water Bottle
-            'valuable:ledPicture': { chance: 100, rolls: 1, always: false, price: 10 }, // LED Picture
-            'valuable:liquor': { chance: 100, rolls: 1, always: false, price: 15 }, // Liquor
-            'valuable:dietEpsis': { chance: 100, rolls: 1, always: false, price: 11 }, // Epsis Diet Cola
+            'valuable:mre': { chance: 100, rolls: 1, always: false, price: 8 }, // MRE
+            'valuable:drinkingGlass': { chance: 100, rolls: 1, always: false, price: 4 }, // Drinking Glass
+            'valuable:redEpsis': { chance: 100, rolls: 1, always: false, price: 4 }, // Red Epsis Cola
+            'valuable:blueEpsis': { chance: 100, rolls: 1, always: false, price: 4 }, // Blue Epsis Cola
+            'valuable:waterBottle': { chance: 100, rolls: 1, always: false, price: 16 }, // Water Bottle
+            'valuable:ledPicture': { chance: 100, rolls: 1, always: false, price: 8 }, // LED Picture
+            'valuable:liquor': { chance: 100, rolls: 1, always: false, price: 12 }, // Liquor
+            'valuable:dietEpsis': { chance: 100, rolls: 1, always: false, price: 10 }, // Epsis Diet Cola
             // 2026-11-28 (Laurent): a Storage item this trader gives as a quest reward is on the shelf, always, for 400 Bolts once that quest is done (lock: rules/stock.js)
             // Her Keycard Wallet (A Craving for Tomatoes) is already on her list above at 6 Bolts: kept as it was (one row per item).
             'storage:portableWardrobe': { chance: 100, rolls: 1, always: true, price: 400, lock: 'quest:recipesForLostSouls' } // Portable Wardrobe (Recipes for Lost Souls)
           },
           buys: {
+          // 2026-12-01 (Laurent): repriced from balance/item-prices-2026-12-01.md (what a trader pays = rarity x size x where found x used in raid x stack x quest;
+          // the shop price is 2x that; ammo kept as set; the 400-Bolt storage shop prices kept; Epsis colas at half)
             'valuable:cigarette': { price: 1 }, // Cigarette
             'valuable:rationCrackers': { price: 1 }, // Ration Crackers
             'valuable:flask': { price: 1 }, // Alcohol Flask
             'valuable:liteEpsis': { price: 1 }, // Epsis Lite
-            'valuable:mre': { price: 3 }, // MRE
-            'valuable:contraband': { price: 2 }, // Contraband
-            'valuable:drinkingGlass': { price: 3 }, // Drinking Glass
+            'valuable:mre': { price: 4 }, // MRE
+            'valuable:contraband': { price: 3 }, // Contraband
+            'valuable:drinkingGlass': { price: 2 }, // Drinking Glass
             'valuable:redEpsis': { price: 2 }, // Red Epsis Cola
             'valuable:blueEpsis': { price: 2 }, // Blue Epsis Cola
-            'valuable:waterBottle': { price: 5 }, // Water Bottle
-            'valuable:ledPicture': { price: 5 }, // LED Picture
-            'valuable:springStick': { price: 3 }, // Spring Stick
-            'valuable:liquor': { price: 7 }, // Liquor
+            'valuable:waterBottle': { price: 8 }, // Water Bottle
+            'valuable:ledPicture': { price: 4 }, // LED Picture
+            'valuable:springStick': { price: 6 }, // Spring Stick
+            'valuable:liquor': { price: 6 }, // Liquor
             'valuable:dietEpsis': { price: 5 }, // Epsis Diet Cola
-            'valuable:per4m': { price: 6 }, // PER4M
-            'valuable:coffee': { price: 12 }, // Coffee
-            'valuable:soilJar': { price: 16 }, // Jar of Soil
-            'valuable:plushie': { price: 18 }, // Plushie Animal
+            'valuable:per4m': { price: 16 }, // PER4M
+            'valuable:coffee': { price: 17 }, // Coffee
+            'valuable:soilJar': { price: 13 }, // Jar of Soil
+            'valuable:plushie': { price: 34 }, // Plushie Animal
             'valuable:superEpsis': { price: 13 }, // Super Epsis Cola
-            'valuable:sunAmulet': { price: 70 }, // Sun Amulet
+            'valuable:sunAmulet': { price: 46 }, // Sun Amulet
             'valuable:foodPaste': { price: 2 }, // Food Paste Tube (Laurent 2026-11-25)
-            'valuable:pillBottle': { price: 2 }, // Empty Pill Bottle (Laurent 2026-11-25)
-            'valuable:rags': { price: 2 }, // Rags (Laurent 2026-11-25)
-            'valuable:utensil': { price: 2 }, // Utensil (Laurent 2026-11-25)
-            'valuable:feralTomato': { price: 8 } // Feral Tomato (Laurent 2026-11-25)
+            'valuable:pillBottle': { price: 1 }, // Empty Pill Bottle (Laurent 2026-11-25)
+            'valuable:rags': { price: 1 }, // Rags (Laurent 2026-11-25)
+            'valuable:utensil': { price: 1 }, // Utensil (Laurent 2026-11-25)
+            'valuable:feralTomato': { price: 14 }, // Feral Tomato (Laurent 2026-11-25)
+            'storage:leatherPouch': { price: 2 }, // Leather Pouch (2026-12-01 reprice)
+            'storage:metalCase': { price: 5 }, // Metal Case (2026-12-01 reprice)
+            'storage:rookBag': { price: 16 }, // Rook Bag (2026-12-01 reprice)
+            'storage:weaponBox': { price: 25 }, // Weapon Box (2026-12-01 reprice)
+            'storage:largeCase': { price: 50 }, // Large Case (2026-12-01 reprice)
+            'storage:blackBag': { price: 7 }, // Black Bag (2026-12-01 reprice)
+            'storage:keyWallet': { price: 3 }, // Keycard Wallet (2026-12-01 reprice)
+            'storage:craftsman': { price: 16 }, // Craftsman (2026-12-01 reprice)
+            'storage:medCase': { price: 39 }, // Med Case (2026-12-01 reprice)
+            'storage:portableWardrobe': { price: 50 }, // Portable Wardrobe (2026-12-01 reprice)
+            'storage:trashCase': { price: 7 }, // Trash Case (2026-12-01 reprice)
+            'storage:ammoCase': { price: 4 } // Ammo Case (2026-12-01 reprice)
           }
         },
         prisoner: { // The Prisoner
@@ -1725,83 +1767,130 @@ var CONFIG = {
           locks: { rare: 'quest:weaponSpecialist' /* 2026-11-26 (Laurent, R1557) */, epic: 'quest:TODO_QUEST_SCRAPPER_EPIC', prime: 'quest:TODO_QUEST_SCRAPPER_PRIME' },
           buysAll: true, buyPrice: 0, buysTypes: ['*'], scrap: true, noHot: true, // fixed rules (2026-11-23), from config.js
           sells: {
-            'attachment:foregrip': { chance: 100, rolls: 1, always: false, price: 3 }, // Foregrip
-            'attachment:angledGrip': { chance: 100, rolls: 1, always: false, price: 5 }, // Angled Grip (2026-11-29, as the Foregrip) [CLAUDE: prices]
-            'attachment:weightedGrip': { chance: 100, rolls: 1, always: false, price: 9 }, // Weighted Grip
-            'attachment:sideGrip': { chance: 100, rolls: 1, always: false, price: 20 }, // Side Grip
-            'attachment:flashHider': { chance: 100, rolls: 1, always: false, price: 2 }, // Flash Hider
-            'attachment:ergoGrip': { chance: 100, rolls: 1, always: false, price: 3 }, // Ergo Grip
-            'attachment:redDot': { chance: 100, rolls: 1, always: false, price: 4 }, // GDS
-            'attachment:hoverdot': { chance: 100, rolls: 1, always: false, price: 7 }, // Hoverdot
-            'attachment:extMag': { chance: 100, rolls: 1, always: false, price: 6 }, // Ext. Mag
-            'attachment:fastMag': { chance: 100, rolls: 1, always: false, price: 6 }, // Fast Mag
-            'attachment:extClip': { chance: 100, rolls: 1, always: false, price: 4 }, // Ext. Clip
-            'attachment:fastClip': { chance: 100, rolls: 1, always: false, price: 4 }, // Fast Clip
-            'attachment:laserTip': { chance: 100, rolls: 1, always: false, price: 5 }, // Laser Tip
-            'attachment:compensator': { chance: 100, rolls: 1, always: false, price: 5 }, // Compensator
-            'attachment:choke': { chance: 100, rolls: 1, always: false, price: 5 }, // Choke
-            'attachment:elbowLock': { chance: 100, rolls: 1, always: false, price: 7 }, // Elbow Lock
-            'attachment:lightStock': { chance: 100, rolls: 1, always: false, price: 6 }, // Light Stock
-            'attachment:longsight': { chance: 100, rolls: 1, always: false, price: 15 }, // Longsight
-            'attachment:apex': { chance: 100, rolls: 1, always: false, price: 30 }, // Apex Sight
-            'attachment:drumMag': { chance: 100, rolls: 1, always: false, price: 16 }, // Drum Mag
-            'attachment:suppressor': { chance: 100, rolls: 1, always: false, price: 12 }, // Suppressor
-            'attachment:muffle': { chance: 100, rolls: 1, always: false, price: 7 }, // Muffle (2026-11-29) [CLAUDE: price, where the Suppressor is]
-            'attachment:predator': { chance: 100, rolls: 1, always: false, price: 17 }, // Predator Stock
-            'attachment:xls6RedLaser': { chance: 100, rolls: 1, always: false, price: 26 }, // XLS-6 Red Laser
-            'attachment:silencer': { chance: 100, rolls: 1, always: false, price: 30 }, // Silencer
+            'attachment:foregrip': { chance: 100, rolls: 1, always: false, price: 4 }, // Foregrip
+            'attachment:angledGrip': { chance: 100, rolls: 1, always: false, price: 6 }, // Angled Grip (2026-11-29, as the Foregrip) [CLAUDE: prices]
+            'attachment:weightedGrip': { chance: 100, rolls: 1, always: false, price: 14 }, // Weighted Grip
+            'attachment:sideGrip': { chance: 100, rolls: 1, always: false, price: 34 }, // Side Grip
+            'attachment:flashHider': { chance: 100, rolls: 1, always: false, price: 4 }, // Flash Hider
+            'attachment:ergoGrip': { chance: 100, rolls: 1, always: false, price: 4 }, // Ergo Grip
+            'attachment:redDot': { chance: 100, rolls: 1, always: false, price: 6 }, // GDS
+            'attachment:hoverdot': { chance: 100, rolls: 1, always: false, price: 6 }, // Hoverdot
+            'attachment:extMag': { chance: 100, rolls: 1, always: false, price: 8 }, // Ext. Mag
+            'attachment:fastMag': { chance: 100, rolls: 1, always: false, price: 8 }, // Fast Mag
+            'attachment:extClip': { chance: 100, rolls: 1, always: false, price: 8 }, // Ext. Clip
+            'attachment:fastClip': { chance: 100, rolls: 1, always: false, price: 6 }, // Fast Clip
+            'attachment:laserTip': { chance: 100, rolls: 1, always: false, price: 6 }, // Laser Tip
+            'attachment:compensator': { chance: 100, rolls: 1, always: false, price: 6 }, // Compensator
+            'attachment:choke': { chance: 100, rolls: 1, always: false, price: 6 }, // Choke
+            'attachment:elbowLock': { chance: 100, rolls: 1, always: false, price: 8 }, // Elbow Lock
+            'attachment:lightStock': { chance: 100, rolls: 1, always: false, price: 8 }, // Light Stock
+            'attachment:longsight': { chance: 100, rolls: 1, always: false, price: 20 }, // Longsight
+            'attachment:apex': { chance: 100, rolls: 1, always: false, price: 16 }, // Apex Sight
+            'attachment:drumMag': { chance: 100, rolls: 1, always: false, price: 28 }, // Drum Mag
+            'attachment:suppressor': { chance: 100, rolls: 1, always: false, price: 20 }, // Suppressor
+            'attachment:muffle': { chance: 100, rolls: 1, always: false, price: 10 }, // Muffle (2026-11-29) [CLAUDE: price, where the Suppressor is]
+            'attachment:predator': { chance: 100, rolls: 1, always: false, price: 20 }, // Predator Stock
+            'attachment:xls6RedLaser': { chance: 100, rolls: 1, always: false, price: 40 }, // XLS-6 Red Laser
+            'attachment:silencer': { chance: 100, rolls: 1, always: false, price: 48 }, // Silencer
             'attachment:booster': { chance: 100, rolls: 1, always: false, price: 6 }, // Booster (2026-11-29) [CLAUDE: prices, as their neighbours]
-            'attachment:bracer': { chance: 100, rolls: 1, always: false, price: 15 }, // Bracer Stock
-            'attachment:twinClip': { chance: 100, rolls: 1, always: false, price: 5 }, // Twin Clip
-            'attachment:stubGrip': { chance: 100, rolls: 1, always: false, price: 5 }, // Stub Grip
-            'attachment:lowlight': { chance: 100, rolls: 1, always: false, price: 24 }, // Lowlight Scope
-            'attachment:laserBlue': { chance: 100, rolls: 1, always: false, price: 5 }, // Blue Laser Tip
-            'attachment:laserRed': { chance: 100, rolls: 1, always: false, price: 5 }, // Red Laser Tip
+            'attachment:bracer': { chance: 100, rolls: 1, always: false, price: 18 }, // Bracer Stock
+            'attachment:twinClip': { chance: 100, rolls: 1, always: false, price: 8 }, // Twin Clip
+            'attachment:stubGrip': { chance: 100, rolls: 1, always: false, price: 6 }, // Stub Grip
+            'attachment:lowlight': { chance: 100, rolls: 1, always: false, price: 20 }, // Lowlight Scope
+            'attachment:laserBlue': { chance: 100, rolls: 1, always: false, price: 6 }, // Blue Laser Tip
+            'attachment:laserRed': { chance: 100, rolls: 1, always: false, price: 6 }, // Red Laser Tip
             'upgrade:metalPlates': { chance: 100, rolls: 1, always: false, price: 4 }, // Metal Plates
-            'upgrade:batteries': { chance: 100, rolls: 1, always: true, price: 1 }, // Batteries
-            'upgrade:brokenHolo': { chance: 100, rolls: 1, always: false, price: 1 }, // BPHS
-            'upgrade:lightstick': { chance: 100, rolls: 1, always: true, price: 1 }, // Light Stick
+            'upgrade:batteries': { chance: 100, rolls: 1, always: true, price: 2 }, // Batteries
+            'upgrade:brokenHolo': { chance: 100, rolls: 1, always: false, price: 2 }, // BPHS
+            'upgrade:lightstick': { chance: 100, rolls: 1, always: true, price: 4 }, // Light Stick
             'upgrade:wires': { chance: 100, rolls: 1, always: false, price: 4 }, // Wires
-            'weapon:pipe': { chance: 100, rolls: 1, always: false, price: 9 }, // Pipe (2026-11-28: a melee weapon now, was upgrade:pipe)
-            'upgrade:electricPanel': { chance: 100, rolls: 1, always: false, price: 13 }, // Small Electric Panel
-            'upgrade:toolbox': { chance: 100, rolls: 1, always: false, price: 18 }, // Toolbox
-            'upgrade:multitool': { chance: 100, rolls: 1, always: false, price: 10 }, // Multitool
-            'upgrade:sealingGel': { chance: 100, rolls: 1, always: false, price: 12 }, // Sealing Gel Can
-            'upgrade:holoScreen': { chance: 100, rolls: 1, always: false, price: 23 }, // Holographic Screen
-            'upgrade:holoChip': { chance: 100, rolls: 1, always: false, price: 24 }, // Holoscreen Chip
-            'upgrade:emc': { chance: 100, rolls: 1, always: false, price: 45 }, // EMC
-            'upgrade:fiberOptic': { chance: 100, rolls: 1, always: false, price: 36 }, // Fiber Optics Cable
+            'weapon:pipe': { chance: 100, rolls: 1, always: false, price: 10 }, // Pipe (2026-11-28: a melee weapon now, was upgrade:pipe)
+            'upgrade:electricPanel': { chance: 100, rolls: 1, always: false, price: 10 }, // Small Electric Panel
+            'upgrade:toolbox': { chance: 100, rolls: 1, always: false, price: 12 }, // Toolbox
+            'upgrade:multitool': { chance: 100, rolls: 1, always: false, price: 16 }, // Multitool
+            'upgrade:sealingGel': { chance: 100, rolls: 1, always: false, price: 10 }, // Sealing Gel Can
+            'upgrade:holoScreen': { chance: 100, rolls: 1, always: false, price: 40 }, // Holographic Screen
+            'upgrade:holoChip': { chance: 100, rolls: 1, always: false, price: 26 }, // Holoscreen Chip
+            'upgrade:emc': { chance: 100, rolls: 1, always: false, price: 32 }, // EMC
+            'upgrade:fiberOptic': { chance: 100, rolls: 1, always: false, price: 26 }, // Fiber Optics Cable
             'storage:craftsman': { chance: 100, rolls: 1, always: false, price: 400 } // Craftsman (2026-11-28, Laurent: 400 Bolts wherever sold; 2026-11-26 the Scrapper sold it for 50; Rare, so behind the Rare lock above)
           },
           buys: {
+          // 2026-12-01 (Laurent): repriced from balance/item-prices-2026-12-01.md (what a trader pays = rarity x size x where found x used in raid x stack x quest;
+          // the shop price is 2x that; ammo kept as set; the 400-Bolt storage shop prices kept; Epsis colas at half)
             'ammo:plasma:powered': { price: 10 }, // Powered Charge
             'ammo:plasma:ionized': { price: 20 }, // Ionized Charge
             'ammo:plasma:quantum': { price: 50 }, // Quantum Charge
-            'armour:armourPrime': { price: 60 }, // Palisade Plate
-            'armour:scrapArmour': { price: 1 }, // Scrap Armour
-            'armour:scorchedIron': { price: 6 }, // Scorched Iron
-            'armour:pirateArmour1': { price: 3 }, // Brandsteel Plate
-            'armour:pirateArmour2': { price: 4 }, // Black Brandsteel Plate
-            'helmet:workerHelmet': { price: 2 }, // Worker Helmet
-            'helmet:securityHelmet': { price: 2 }, // Security Helmet
-            'helmet:weldingMask': { price: 2 }, // Welder Mask
-            'helmet:evaHelmet': { price: 3 }, // EVA Helmet
-            'helmet:blackEvaHelmet': { price: 3 }, // Black EVA Helmet [CLAUDE: as the EVA]
-            'helmet:officerHelmet': { price: 2 }, // Officer Helmet [CLAUDE: as the Worker]
-            'helmet:poacherMask': { price: 2 }, // Poacher's Mask [CLAUDE: as the Welder Mask]
-            'helmet:militaryHelmet': { price: 6 }, // Military Helmet
-            'helmet:raiderHelmet': { price: 10 }, // Raider Helmet
-            'helmet:marineHelmet': { price: 10 }, // Marine Helmet
-            'helmet:rogueHelmet': { price: 16 }, // Rogue Helmet
-            'light:scavLight': { price: 1 }, // Scavenger Light
-            'light:xls5Narrow': { price: 2 }, // XLS-5 Narrow
-            'light:blueTint': { price: 2 }, // Blue Tint
-            'light:xls5Wide': { price: 3 }, // XLS-5 Wide
-            'light:hdWorklite': { price: 5 }, // HD Worklite
-            'light:dssSpot': { price: 5 }, // DSS Spot Light
-            'light:darksights': { price: 40 }, // Darksights
+            'armour:armourPrime': { price: 120 }, // Palisade Plate
+            'armour:scrapArmour': { price: 3 }, // Scrap Armour
+            'armour:scorchedIron': { price: 39 }, // Scorched Iron
+            'armour:pirateArmour1': { price: 7 }, // Brandsteel Plate
+            'armour:pirateArmour2': { price: 14 }, // Black Brandsteel Plate
+            'helmet:workerHelmet': { price: 3 }, // Worker Helmet
+            'helmet:securityHelmet': { price: 3 }, // Security Helmet
+            'helmet:weldingMask': { price: 6 }, // Welder Mask
+            'helmet:evaHelmet': { price: 7 }, // EVA Helmet
+            'helmet:blackEvaHelmet': { price: 8 }, // Black EVA Helmet [CLAUDE: as the EVA]
+            'helmet:officerHelmet': { price: 16 }, // Officer Helmet, 2026-12-01 (Laurent): as the Military Helmet
+            'helmet:poacherMask': { price: 8 }, // Poacher's Mask [CLAUDE: as the Welder Mask]
+            'helmet:militaryHelmet': { price: 14 }, // Military Helmet
+            'helmet:raiderHelmet': { price: 14 }, // Raider Helmet
+            'helmet:marineHelmet': { price: 14 }, // Marine Helmet
+            'helmet:rogueHelmet': { price: 34 }, // Rogue Helmet
+            'light:scavLight': { price: 2 }, // Scavenger Light
+            'light:xls5Narrow': { price: 3 }, // XLS-5 Narrow
+            'light:blueTint': { price: 3 }, // Blue Tint
+            'light:xls5Wide': { price: 7 }, // XLS-5 Wide
+            'light:hdWorklite': { price: 17 }, // HD Worklite
+            'light:dssSpot': { price: 20 }, // DSS Spot Light
+            'light:darksights': { price: 70 }, // Darksights
             'upgrade:motherboard': { price: 80 }, // Motherboard
-            'upgrade:fuelCanister': { price: 3 } // Small Fuel Canister (2026-11-25, Laurent: 3 Bolts, the Scrapper buys)
+            'upgrade:fuelCanister': { price: 1 }, // Small Fuel Canister (2026-11-25, Laurent: 3 Bolts, the Scrapper buys)
+            'upgrade:metalPlates': { price: 2 }, // Metal Plates (2026-12-01 reprice)
+            'upgrade:batteries': { price: 1 }, // Batteries (2026-12-01 reprice)
+            'upgrade:wires': { price: 2 }, // Wires (2026-12-01 reprice)
+            'upgrade:electricPanel': { price: 5 }, // Small Electric Panel (2026-12-01 reprice)
+            'upgrade:toolbox': { price: 6 }, // Toolbox (2026-12-01 reprice)
+            'upgrade:holoScreen': { price: 20 }, // Holographic Screen (2026-12-01 reprice)
+            'upgrade:holoChip': { price: 13 }, // Holoscreen Chip (2026-12-01 reprice)
+            'upgrade:multitool': { price: 8 }, // Multitool (2026-12-01 reprice)
+            'upgrade:sealingGel': { price: 5 }, // Sealing Gel Can (2026-12-01 reprice)
+            'upgrade:emc': { price: 16 }, // EMC (2026-12-01 reprice)
+            'upgrade:fiberOptic': { price: 13 }, // Fiber Optics Cable (2026-12-01 reprice)
+            'upgrade:brokenHolo': { price: 1 }, // BPHS (2026-12-01 reprice)
+            'upgrade:lightstick': { price: 2 }, // Light Stick (2026-12-01 reprice)
+            'attachment:redDot': { price: 3 }, // GDS (2026-12-01 reprice)
+            'attachment:hoverdot': { price: 3 }, // Hoverdot (2026-12-01 reprice)
+            'attachment:longsight': { price: 10 }, // Longsight (2026-12-01 reprice)
+            'attachment:apex': { price: 8 }, // Apex Sight (2026-12-01 reprice)
+            'attachment:lowlight': { price: 10 }, // Lowlight Scope (2026-12-01 reprice)
+            'attachment:extMag': { price: 4 }, // Ext. Mag (2026-12-01 reprice)
+            'attachment:fastMag': { price: 4 }, // Fast Mag (2026-12-01 reprice)
+            'attachment:drumMag': { price: 14 }, // Drum Mag (2026-12-01 reprice)
+            'attachment:extClip': { price: 4 }, // Ext. Clip (2026-12-01 reprice)
+            'attachment:fastClip': { price: 3 }, // Fast Clip (2026-12-01 reprice)
+            'attachment:twinClip': { price: 4 }, // Twin Clip (2026-12-01 reprice)
+            'attachment:foregrip': { price: 2 }, // Foregrip (2026-12-01 reprice)
+            'attachment:angledGrip': { price: 3 }, // Angled Grip (2026-12-01 reprice)
+            'attachment:weightedGrip': { price: 7 }, // Weighted Grip (2026-12-01 reprice)
+            'attachment:sideGrip': { price: 17 }, // Side Grip (2026-12-01 reprice)
+            'attachment:stubGrip': { price: 3 }, // Stub Grip (2026-12-01 reprice)
+            'attachment:laserTip': { price: 3 }, // Laser Tip (2026-12-01 reprice)
+            'attachment:laserBlue': { price: 3 }, // Blue Laser Tip (2026-12-01 reprice)
+            'attachment:laserRed': { price: 3 }, // Red Laser Tip (2026-12-01 reprice)
+            'attachment:xls6RedLaser': { price: 20 }, // XLS-6 Red Laser (2026-12-01 reprice)
+            'attachment:suppressor': { price: 10 }, // Suppressor (2026-12-01 reprice)
+            'attachment:muffle': { price: 5 }, // Muffle (2026-12-01 reprice)
+            'attachment:silencer': { price: 24 }, // Silencer (2026-12-01 reprice)
+            'attachment:compensator': { price: 3 }, // Compensator (2026-12-01 reprice)
+            'attachment:flashHider': { price: 2 }, // Flash Hider (2026-12-01 reprice)
+            'attachment:choke': { price: 3 }, // Choke (2026-12-01 reprice)
+            'attachment:booster': { price: 3 }, // Booster (2026-12-01 reprice)
+            'attachment:elbowLock': { price: 4 }, // Elbow Lock (2026-12-01 reprice)
+            'attachment:ergoGrip': { price: 2 }, // Ergo Grip (2026-12-01 reprice)
+            'attachment:predator': { price: 10 }, // Predator Stock (2026-12-01 reprice)
+            'attachment:lightStock': { price: 4 }, // Light Stock (2026-12-01 reprice)
+            'attachment:bracer': { price: 9 } // Bracer Stock (2026-12-01 reprice)
           }
         }
       }
@@ -3248,7 +3337,7 @@ var CONFIG = {
         // Poacher's Mask = a gas mask, a mask like the Welder Mask with face Armour 1. Rarities as the piece each one copies [CLAUDE]; hand placed only for now
         // (CONFIG.loot.handPlacedOnly, Laurent 2026-11-30)
         { id: 'blackEvaHelmet', name: 'Black EVA Helmet', rarity: 'uncommon', grid: [2, 2] },
-        { id: 'officerHelmet',  name: 'Officer Helmet',  rarity: 'common',   grid: [2, 2] },
+        { id: 'officerHelmet',  name: 'Officer Helmet',  rarity: 'rare',     grid: [2, 2] },
         { id: 'poacherMask',    name: 'Poacher\'s Mask', rarity: 'uncommon', grid: [2, 2] },
         { id: 'militaryHelmet', name: 'Military Helmet', rarity: 'rare',     grid: [2, 2] },
         { id: 'raiderHelmet',   name: 'Raider Helmet',   rarity: 'rare',     grid: [2, 2], pirateOnly: true },
@@ -3386,7 +3475,7 @@ var CONFIG = {
       ]
     },
     // A5 table 6 [FIXED: R27]. Found weapons come with an empty magazine.
-    weaponsByRarity: { common: ['p9', 'whisper', 'torch', 'shiv', 'muncher', 'torchPirate', 'crowbar', 'simplePistol'], uncommon: ['arc', 'flare', 'carbine', 'smg', 'pocketShotgun', 'blaster', 'welder', 'pipe' /* 2026-11-28: the Pipe, Uncommon as the item was [CLAUDE] */], rare: ['bulkhead', 'pulse', 'axe', 'hammer', 'bullpup', 'rifle', 'pulseCannon'], epic: ['furnace', 'coil'], prime: ['hydra'] }, // 2026-11-21 new weapons' rarities [CLAUDE placeholders]; // melee: Shiv Common, Axe and Hammer Rare (Laurent)
+    weaponsByRarity: { common: ['p9', 'whisper', 'torch', 'shiv', 'muncher', 'torchPirate', 'simplePistol'], uncommon: ['crowbar' /* 2026-12-01 (Laurent): Uncommon */, 'arc', 'flare', 'carbine', 'smg', 'pocketShotgun', 'blaster', 'welder', 'pipe' /* 2026-11-28: the Pipe, Uncommon as the item was [CLAUDE] */], rare: ['bulkhead', 'pulse', 'axe', 'hammer', 'bullpup', 'rifle', 'pulseCannon'], epic: ['furnace', 'coil'], prime: ['hydra'] }, // 2026-11-21 new weapons' rarities [CLAUDE placeholders]; // melee: Shiv Common, Axe and Hammer Rare (Laurent)
     // 2026-11-21 (Laurent) [FIXED]: Plasma Charges (every kind) and the Plasma weapons are never random loot: no container, rack,
     // ??? box, Pirate or creature drop rolls them. They come only where Laurent places them himself (a map's ammo spot or a container's
     // fixed contents, by exact key such as 'ammo:plasma:quantum' or 'weapon:coil'). Map and furnishing passes never add them.
@@ -3414,7 +3503,7 @@ var CONFIG = {
     // A5 table 5: ammo is always Common, 1x1, found in these stacks
     // R386/R387 (2026-11-16): Shells (Bulkhead, Mulcher) stack like Ballistics Rounds: 10 a find, 30 a cell; ammo finds split evenly
     // between the types listed here (the order is the order everywhere: loot rolls, Loot Board, BluuPrints, item viewer)
-    ammoFound: { light: 20, heavy: 20, shells: 10, fuel: 60, plasma: 10, flare: 2 }, // flare: Flares a find (2026-11-21) [CLAUDE]
+    ammoFound: { light: 6, heavy: 6, shells: 6, fuel: 60, plasma: 10, flare: 1 } /* 2026-12-01 (Laurent): stacks start at 6 (Light, Heavy, Shells), a Flare is 1; Fuel Cell and Plasma Charge stay one cell */, // flare: Flares a find (2026-11-21) [CLAUDE]
     keyLevel: { uncommon: 1, rare: 2, epic: 3 }, // R208: a found key's level follows its rarity (Level 1 Uncommon, 2 Rare, 3 Epic)
                              // 2026-11-22 (R1246): key levels are gone; kept only so old saves load. No level key is made any more
     rarityLabel: { unique: 'Key' }, // 2026-11-22 (R1252): every key has the rarity "Key" (id 'unique', its green); shown in place of the id
@@ -10076,8 +10165,8 @@ CONFIG.weaponAnim.t00b = 'bulkhead';
   var sec = L.pools.shelfLoot.add.security; if (sec.indexOf('weapon:t00b') < 0) sec.push('weapon:t00b');
   CONFIG.weaponTest.loadout.push('t00b');
   var om = CONFIG.hub.stock.traders.oldMan;
-  om.sells['weapon:t00b'] = { chance: 100, rolls: 1, always: false, price: 5 }; // [CLAUDE]
-  om.buys['weapon:t00b'] = { price: 2 };
+  om.sells['weapon:t00b'] = { chance: 100, rolls: 1, always: false, price: 6 }; // [CLAUDE]; 2026-12-01 reprice (was 5)
+  om.buys['weapon:t00b'] = { price: 3 }; // 2026-12-01 reprice (was 2)
 })();
 
 // 2026-11-29 (Laurent: "Change the design of the ironwood to something like this and the Slate-1 to something like the second

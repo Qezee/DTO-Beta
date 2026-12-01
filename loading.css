@@ -53,6 +53,8 @@
 #loadScreen .ldKicker { font-size: 11px; letter-spacing: 5px; color: rgba(var(--txtR),0.6); }
 #loadScreen .ldTitle { font-family: var(--label); font-weight: 700; font-size: 44px; line-height: 1.05; letter-spacing: 5px; text-shadow: var(--glow);
   border-bottom: 3px solid rgb(var(--uiR)); padding-bottom: 8px; margin: 2px 0 22px; }
+#loadScreen .ldLogo { line-height: 0; padding-bottom: 14px; } /* 2026-12-01 (Laurent): the logo on the boot screen (worn) */
+#loadScreen .ldLogo img { width: 100%; max-width: 360px; height: auto; }
 #loadScreen .ldWord { display: flex; align-items: flex-end; height: 64px; font-family: var(--label); font-weight: 700; font-size: 64px; line-height: 1; letter-spacing: 10px;
   color: #140d02; }
 #loadScreen .ldTxt { background: rgb(var(--uiR)); padding: 4px 6px 0 14px; box-shadow: 0 0 18px rgba(var(--uiR),0.35); }

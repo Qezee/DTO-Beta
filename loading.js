@@ -11,7 +11,7 @@ var Loading = (function () {
   // ship loading from the HUB menu's SHIP button or after a raid (ship). The words on each are placeholders to change.
   var KINDS = {
     raid: { top: 'RAID TRANSIT', kicker: 'DESTINATION', hint: 'PLEASE STAND BY', steps: function (o) { return ['CODE', 'MAP FILE ' + up(o.file), 'GEOMETRY', 'DOORS AND POWER', 'LOOT AND SPAWNS', 'AUDIO']; } },
-    boot: { top: 'SYSTEM START', kicker: 'STARTING', hint: 'PLEASE STAND BY', title: 'DESPITE THE ODDS', steps: function (o) { return ['CODE', 'MODELS', 'SOUNDS', 'MAP FILE ' + up(o.map), 'SAVES', 'MENU']; } },
+    boot: { top: 'SYSTEM START', kicker: 'STARTING', hint: 'PLEASE STAND BY', title: 'DESPITE THE ODDS', logo: 'logo/dto-logo-worn3-crop.png', steps: function (o) { return ['CODE', 'MODELS', 'SOUNDS', 'MAP FILE ' + up(o.map), 'SAVES', 'MENU']; } },
     save: { top: 'SAVE LINK', kicker: 'LOADING SAVE', hint: 'PLEASE STAND BY', steps: function (o) { return ['SAVE FILE', 'CHARACTER', 'STASH', 'TRADERS', o.to || 'HUB']; } },
     ship: { top: 'RETURN TRANSIT', kicker: 'DESTINATION', hint: 'PLEASE STAND BY', title: 'SHIP', steps: function (o) { return ['CODE', 'MAP FILE ' + up(o.file), 'GEOMETRY', 'TRADERS', 'YOUR QUARTERS', 'AUDIO']; } }
   };
@@ -57,7 +57,8 @@ var Loading = (function () {
       '<div class="ldTop"><span>' + K.top + '</span><span class="ldTopMid">//////////</span><span>LINK ' + esc(up(o.kind === 'save' ? 'save' : o.file || o.map || 'map')) + '</span></div>' +
       (o.model && o.model.url ? model(o.model) : radar()) +
       '<div class="ldMain">' +
-        '<div class="ldKicker">' + K.kicker + '</div><div class="ldTitle">' + esc(name) + '</div>' +
+        '<div class="ldKicker">' + K.kicker + '</div>' +
+        (K.logo && !o.name ? '<div class="ldTitle ldLogo"><img src="' + K.logo + '" alt="' + esc(name) + '"></div>' : '<div class="ldTitle">' + esc(name) + '</div>') + // 2026-12-01 (Laurent): the logo on the boot screen (worn)
         '<div class="ldWord"><span class="ldTxt">LOADING</span><span class="ldDots"><b>.</b><b>.</b><b>.</b></span><span class="ldCursor"></span></div>' +
         '<div class="ldBar"><div class="ldFill"></div><div class="ldSegs"></div></div>' +
         '<div class="ldBarRow"><span class="ldState">RECEIVING</span><span class="ldReady">READY</span></div>' +
