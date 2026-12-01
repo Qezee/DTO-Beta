@@ -11,6 +11,7 @@ var CombatRules = (function () {
     if (w.like && weapons[w.like]) { var own = w, lk = weapons[own.like]; w = {}; for (var k0 in lk) w[k0] = lk[k0]; for (var k1 in own) w[k1] = own[k1]; }
     for (var k in base) out[k] = base[k];
     for (var k2 in w) out[k2] = w[k2];
+    out.penOwn = 'penetration' in w; // 2026-12-01: the weapon (or its `like`) sets its own Penetration, not the defaults' (see penetration())
     if (id !== 'p9' && w.like !== 'p9') { // P-9-only conventions that should not leak into other weapons
       if (!('falloffStart' in w)) { out.falloffStart = 0; out.falloffMin = 1; }
       if (!('ammoPerRound' in w)) out.ammoPerRound = 1;
@@ -213,7 +214,10 @@ var CombatRules = (function () {
   // ballistic and melee weapons use their own stat (melee default 0)
   function penetration(src, P) {
     if (!src) return 0;
-    if (src.family === 'fuel' || src.family === 'plasma') return P.family[src.family];
+    // 2026-12-01 (Laurent: "use the sheet", "Welder at 1"): a Fuel or Plasma weapon that sets its own penetration (weaponDef's penOwn:
+    // the 2026-11-29 sheet's 0 on the Torch, Furnace, Flare, Vulcan, Basilisk; the Welder's 1; the Coil's 2) uses it; otherwise the
+    // family value (Fuel 1, Plasma 2), never the weapon defaults' 1.
+    if (src.family === 'fuel' || src.family === 'plasma') return src.penOwn ? src.penetration : P.family[src.family];
     if (src.penetration !== undefined) return src.penetration;
     return P.family[src.family] || 0;
   }
