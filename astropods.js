@@ -100,7 +100,7 @@ var Astropods = (function () {
     opts = opts || {};
     var C = CONFIG.astropods, S = C.size, SC = C.surfaces;
     var sp = LevelGraph.spaceAt(LEVEL, x, z);
-    var size = typeof opts.size === 'number' ? Math.max(S.min, Math.min(S.max, opts.size)) : PodSize.roll(S, sp ? sp.kind : 'room', Math.random, opts.t);
+    var size = typeof opts.size === 'number' ? Math.max(S.min, Math.min(S.max, opts.size)) : PodSize.roll(S, sp ? sp.kind : 'room', Math.random, opts.t, opts.mangler ? null : opts.late); // opts.late: the map's late-big gate (Spawner, 2026-12-01)
     // 2026-11-18 (Laurent): body = how big it is in the world (model, hitboxes, collision, reach) = size x bodyScale.
     // size alone still sets HP, damage, speed, Armour, colour, sounds, eating and drops.
     var body = size * (typeof C.bodyScale === 'number' ? C.bodyScale : 1);

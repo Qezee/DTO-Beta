@@ -212,7 +212,8 @@
       isAttach: isAttach, attachTo: attachTo, detachFrom: detachFrom, gearToWeapon: gearToWeapon, // 2026-11-17: weapon attachments
       isBattery: isBattery, lightCharge: lightCharge, batteryInto: batteryInto, batteryOut: batteryOut, // 2026-11-22: batteries in lights (the Dossier)
       quickPut: quickPut, quickTake: quickTake, // 2026-11-16: quick slots
-      full: function () { UI.toast('INVENTORY FULL'); Sfx.deny(); }, toast: function (t) { UI.toast(t); } });
+      full: function () { UI.toast('INVENTORY FULL'); Sfx.deny(); }, toast: function (t) { UI.toast(t); },
+      closeBox: function () { if (!invOpen || !openBox) return; Sfx.boxClose(openBox); Spawner.setLooting(false); openBox = null; InvUI.show(inv, null); } }); // 2026-12-01 (Laurent): the container window's X: it closes, your grid stays open (as walking away)
     spacesById = LevelGraph.byId(LEVEL);
     helmetDebug(); // 2026-11-21: debug panel, Helmets group
 
@@ -2006,7 +2007,7 @@
     InvUI.show(inv, openBox);
     // 2026-11-28 (Laurent): the visor (Welder Mask window, helmet rims) stays on while the inventory is open, under it (#visor z 4, #inv z 8); was hidden (2026-11-21)
   }
-  function closeInv(quiet, sound) {
+  function closeInv(quiet, sound, byEsc) {
     if (!invOpen) return;
     invOpen = false;
     if (!quiet || sound) { if (openBox) Sfx.boxClose(openBox); else Sfx.invClose(); } // 2026-11-25: the zip shut, or the container's lid and latch (not when the game closes it)
@@ -2017,7 +2018,9 @@
     document.body.classList.remove('invHolo', 'invUp');
     InvUI.hide();
     if (window.Visor) Visor.hide(false);
-    if (!quiet && (state === 'playing' || state === 'walk') && !noLock && !debugOpen) lock(); // 2026-11-23: in the HUB too (an item taken in hand)
+    // 2026-12-01 (Laurent: "pressing esc closes inventory and doesn't open the menu"): closed with Esc, the lock waits for that Esc to be
+    // let go (as resume(true)): asked for while it is down, the browser dropped the lock to the same Esc and the pause screen opened
+    if (!quiet && (state === 'playing' || state === 'walk') && !noLock && !debugOpen) { if (byEsc) { lockOnEscUp = true; escResumeAt = performance.now(); } else lock(); } // 2026-11-23: in the HUB too (an item taken in hand)
   }
 
   function rarityCounts() {
@@ -2094,11 +2097,11 @@
     state = 'menu';
     Hub.open(tab, trader);
   }
-  function walkInv(open) {
+  function walkInv(open, byEsc) {
     if (open) { rangeLeave(); openInv(null); walkPrompt(''); return; } // 2026-11-28: out of the range's free ammo first
     closeInv(true, true); // 2026-11-25: with its close sound
     var sv = Save.current(); if (sv) { sv.loadout = stripMarks(snapshotLoadout()); Save.write(); }
-    if (!noLock && !debugOpen) lock();
+    if (!noLock && !debugOpen) { if (byEsc) { lockOnEscUp = true; escResumeAt = performance.now(); } else lock(); } // 2026-12-01: closed with Esc, lock on its keyup
   }
   // The terminal's START RAID while the ship is loaded: load the raid map (the one picked in the list, else the last one raided), and go
   // 2026-11-22 space map (raid-map-plan.md): START RAID on a dot. The map loaded now starts at once; another map reloads the page
@@ -2222,7 +2225,7 @@
   function walkTick(dt, a) {
     if (a.pause) { walkPause(); return; } // 2026-11-26 (Laurent): Esc in the HUB shows the settings (pause) screen, not the HUB menu
     if (invOpen) {
-      if (a.inventory || a.escape || a.interact) walkInv(false);
+      if (a.inventory || a.escape || a.interact) walkInv(false, a.escape && !a.inventory && !a.interact);
       return;
     }
     if (a.inventory) { if (colaLocked() || player.using) Sfx.deny(); else { Sfx.menuClick && Sfx.menuClick(); walkMenu('stash'); } return; } // 2026-11-26 (Laurent): Tab opens the HUB menu's Stash tab (as F at the locker), not the inventory alone
@@ -2252,6 +2255,7 @@
     colaUpdate(dt); foodUpdate(dt);
     HeldView.update(dt, player.using ? 1 - player.using.left / player.using.total : -1, -1, -1, smokeHide() === 'all');
     HealthRules.step(player, dt, CONFIG.player.maxHp);
+    Stamina.step(dt); // 2026-12-01 (Laurent): the HUB refills stamina too (sprint and the range drained it, nothing refilled it)
     if (window.Watch) {
       var cstW = Smoking.state();
       Watch.step(dt, a, { blocked: watchBlock, busy: !!(player.using || colaLocked() || (cstW && (cstW.state === 'toMouth' || cstW.state === 'light'))), force: false, holo: false, inv: '', dead: false });
@@ -3344,7 +3348,7 @@
     }
     // R280: from the door, muffled when it is shut between you and it (e.g. it closed behind you, seen from the far side)
     if (e === 'slide') { if (jam) Sfx.from(at).doorGrind(v, CONFIG.doors.jammedOpenTime * (1 - CONFIG.doors.unlockFraction)); else Sfx.from(at).doorSlide(v); if (v > 0.5) onNoise('door', n, at); }
-    else if (e === 'closing' && jam) Sfx.from(at).doorGrind(v, CONFIG.doors.closeTime);
+    else if (e === 'closing') { if (jam) Sfx.from(at).doorGrind(v, CONFIG.doors.closeTime); else Sfx.from(at).doorShut(v); } // 2026-12-01 (Laurent): unjammed doors sound as they start closing too
     else if (e === 'closed') { Sfx.from(at).doorClose(v); if (v > 0.5) onNoise('door', n, at); }
     else if (e === 'reopen') Sfx.from(at).doorSlide(v * 0.6);
   }
@@ -3420,7 +3424,7 @@
     if (!circle && run.time >= closeAt && exNow !== 'countdown' && exNow !== 'green') { airlockCloses(); return; }
     // Inventory open = the mouse is free: you can walk (R35) but not look, sprint, jump or shoot; the world keeps running
     if (invOpen) {
-      if (a.inventory || a.escape || a.interact) { closeInv(); a.interact = false; }
+      if (a.inventory || a.escape || a.interact) { closeInv(false, false, a.escape && !a.inventory && !a.interact); a.interact = false; }
       a.lookX = a.lookY = 0;
       a.moveX *= CONFIG.player.invMoveSpeed; a.moveZ *= CONFIG.player.invMoveSpeed;
       a.sprint = a.jump = a.fire = a.fireHeld = a.aim = a.reload = a.melee = a.interactHeld = false; a.slot = -1; a.cycle = 0;

@@ -276,7 +276,8 @@ var Dossier = (function () {
         out.push({ title: 'MASK', tiles: [mk ? { label: it.mask ? it.mask.name.toUpperCase() : 'MASK', item: it.mask || null, empty: !it.mask, take: it.mask ? function () { if (H() && H().maskOff) H().maskOff(it); } : null, tip: it.mask ? 'On this helmet: click to take it off (into your grid).' : 'Drop a mask on this helmet to put it on.' }
           : { label: 'NO MASK', item: null, empty: true, none: true, tip: 'This helmet covers the face: it takes no mask.' }] });
       }
-      out.push({ title: 'FLASHLIGHT', tiles: [{ label: 'HEAD LIGHT', item: hl.light, ctx: hl.light ? { at: hl.at } : null, empty: !hl.light }] });
+      out.push({ title: 'FLASHLIGHT', tiles: [{ label: 'HEAD LIGHT', item: hl.light, ctx: hl.light ? { at: hl.at } : null, empty: !hl.light, light: hl.light ? { piece: it, at: hl.at } : null, // 2026-12-01: drag it off
+        tip: hl.light ? 'Drag the light out to take it off (a click puts it in your grid). Right-click: its Dossier.' : '' }] });
     }
     if (lightId(it)) {
       var at = (cx && cx.at) || { item: it }, c = chargeOf(at), has = c != null && c >= 0;
@@ -304,6 +305,7 @@ var Dossier = (function () {
           var ie = H().tile(t.item, 1, 1, px); ie.style.left = '2px'; ie.style.top = '2px'; ie.title = ''; sq.appendChild(ie);
           ie.oncontextmenu = function (e) { e.preventDefault(); e.stopPropagation(); show(t.item, null, t.ctx); };
           if (t.bat && H().dragBattery) ie.onmousedown = function (e) { if (e.button === 0) H().dragBattery(e, t.bat, t.item); };
+          if (t.light && H().dragHeadLight) { ie.style.cursor = 'grab'; ie.onmousedown = function (e) { if (e.button === 0) { e.stopPropagation(); H().dragHeadLight(e, t.light.piece, t.item, t.light.at); } }; } // 2026-12-01 (Laurent): the head light moves from here
           if (t.take) { ie.style.cursor = 'pointer'; ie.onclick = function (e) { if (e.button === 0) { e.stopPropagation(); t.take(); } }; } // 2026-11-26: a mask off its helmet
         } else sq.innerHTML = '<span class="free">' + (t.none ? '&mdash;' : 'EMPTY') + '</span>';
         if (t.level != null) { var lv = document.createElement('i'); lv.className = 'dsLvl'; lv.innerHTML = '<b style="height:' + Math.round(clamp(t.level) * 100) + '%"></b>'; sq.appendChild(lv); }

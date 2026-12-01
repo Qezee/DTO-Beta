@@ -26,7 +26,14 @@ var LightRules = (function () {
       var x = stand ? L.x : L.x + f[0] * wallT, z = stand ? L.z : L.z + f[1] * wallT;
       var sp = LevelGraph.spaceAt(level, x + f[0] * 0.3, z + f[1] * 0.3) || LevelGraph.spaceAt(level, x, z); if (!sp) return null;
       var h = L.h != null ? L.h : C.wall.height;
-      return { id: L.id || ('lamp' + i), space: sp.id, kind: 'wall', stand: stand, x: x, y: h + floorUnder(level, sp, x + f[0] * 0.6, z + f[1] * 0.6), z: z, nx: f[0], nz: f[1] };
+      var d = { id: L.id || ('lamp' + i), space: sp.id, kind: 'wall', stand: stand, x: x, y: h + floorUnder(level, sp, x + f[0] * 0.6, z + f[1] * 0.6), z: z, nx: f[0], nz: f[1] };
+      // 2026-12-01 (Laurent, RIG-Circle Office window: warm yellow lights seen from the Work Bay): a map lamp may carry its own
+      // colour (col: number or '#rrggbb', over its room's), be a long strip (kind 'strip', len m along axis 'x' | 'z', hung at h:
+      // a glowing bar, its light from the middle) and be always on (always: never rolled off or faulty, Moth zone or not)
+      if (L.col != null) d.col = typeof L.col === 'string' ? parseInt(L.col.replace('#', ''), 16) : L.col;
+      if (L.always) d.always = true;
+      if (L.kind === 'strip') { d.stand = true; d.nx = d.nz = 0; d.strip = { len: L.len || 2, axis: L.axis === 'x' ? 'x' : 'z' }; }
+      return d;
     }).filter(Boolean);
   }
   function place(level, C, doorWidth, wallT) {
@@ -130,6 +137,7 @@ var LightRules = (function () {
     return lamps.map(function (lp) {
       var never = C.neverOffKinds.indexOf(spacesById[lp.space].kind) >= 0;
       var r1 = rand(), r2 = rand();
+      if (lp.always) return { on: true, faulty: false };                     // 2026-12-01: a map lamp marked always (still 2 draws)
       if (spacesById[lp.space].moth) return { on: false, faulty: false };   // Moth zones keep their lamps, always off (R559)
       var on = never || r1 >= C.offChance;
       return { on: on, faulty: on && r2 < C.faultyChance };
@@ -191,6 +199,7 @@ var LightRules = (function () {
       var hw = corridor ? 0.25 : 0.65, hd = corridor ? 0.25 : 0.21;
       return { minX: def.x - hw, maxX: def.x + hw, minY: ceilY - 0.13, maxY: ceilY, minZ: def.z - hd, maxZ: def.z + hd };
     }
+    if (def.strip) { var sx = def.strip.axis === 'x' ? def.strip.len / 2 : 0.06, sz = def.strip.axis === 'z' ? def.strip.len / 2 : 0.06; return { minX: def.x - sx, maxX: def.x + sx, minY: def.y - 0.06, maxY: def.y + 0.06, minZ: def.z - sz, maxZ: def.z + sz }; }
     if (def.stand) { var r = def.rail ? 0.09 : 0.06; return { minX: def.x - r, maxX: def.x + r, minY: def.y - r, maxY: def.y + r, minZ: def.z - r, maxZ: def.z + r }; }
     var nx = def.nx || 0, nz = def.nz || 0, ax = def.x + nx * 0.17, az = def.z + nz * 0.17; // from the wall out to the face
     return { minX: nx ? Math.min(def.x, ax) : def.x - 0.18, maxX: nx ? Math.max(def.x, ax) : def.x + 0.18, minY: def.y - 0.12, maxY: def.y + 0.12,

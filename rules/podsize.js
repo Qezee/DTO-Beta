@@ -24,7 +24,10 @@ var PodSize = (function () {
   // Step 2 (not tiny): rollNormal, the same roll as before tiny ones existed.
   // t (optional): seconds into the run. With S.timeRamp, small ones are likelier early and big ones grow likelier
   // as the run goes on (Laurent, 2026-11-11). Without t (debug spawns, old tests) the roll is the plain one.
-  function roll(S, kind, rand, t) {
+  // late (optional, 2026-12-01 Laurent: "On the RIG raid, Astropods 0.8x or bigger only spawn after the 7th minute"):
+  // { size, after }: before `after` s into the run, the roll stays under `size` (evenly in [S.min, size)). No t = no gate.
+  function roll(S, kind, rand, t, late) {
+    if (late && typeof t === 'number' && t < late.after && late.size > S.min) return S.min + (Math.min(late.size, S.max) - S.min) * rand() * 0.999999;
     var tc = tinyChance(S, kind) * rampAt(S, t, 'tinyMul');
     if (tc > 0 && rand() < Math.min(tc, 0.95)) return S.min + (lo(S) - S.min) * rand();
     return rollNormal(S, kind, rand, t);
@@ -36,6 +39,11 @@ var PodSize = (function () {
     // Time ramp on top of the space's lean: u^e, e > 1 leans small (early), e < 1 leans big (late)
     u = Math.pow(u, rampAt(S, t, 'lean'));
     return lo(S) + (maxFor(S, kind) - lo(S)) * u;
+  }
+  // The late-big gate for a map file (S.lateBig = { maps: [...], size, after }), or null when the map has none
+  function lateFor(S, mapFile) {
+    var L = S.lateBig;
+    return L && mapFile && (L.maps || []).indexOf(mapFile) >= 0 ? { size: L.size, after: L.after } : null;
   }
   // S.timeRamp = { fullAt, tinyMul: [start, end], lean: [start, end] }: linear from t = 0 to t = fullAt, then held.
   // Returns 1 (no change) when there is no ramp or no t.
@@ -193,6 +201,6 @@ var PodSize = (function () {
     return L.rarityTables[(L.sectorRarity[sector] || L.sectorRarity.common)[0]];
   }
 
-  return { soundBand: soundBand, roll: roll, rollNormal: rollNormal, rampAt: rampAt, tinyChance: tinyChance, isTiny: isTiny, headArmourLevel: headArmourLevel, maxFor: maxFor, speedMul: speedMul, maxHp: maxHp, contactPerSec: contactPerSec, armourLevel: armourLevel, colour: colour,
+  return { soundBand: soundBand, roll: roll, lateFor: lateFor, rollNormal: rollNormal, rampAt: rampAt, tinyChance: tinyChance, isTiny: isTiny, headArmourLevel: headArmourLevel, maxFor: maxFor, speedMul: speedMul, maxHp: maxHp, contactPerSec: contactPerSec, armourLevel: armourLevel, colour: colour,
     contactDamage: contactDamage, biteDamage: biteDamage, biteHits: biteHits, dropChance: dropChance, rarityWeights: rarityWeights, rollDrop: rollDrop, canEat: canEat, sectorTable: sectorTable, signed: signed };
 })();

@@ -74,7 +74,7 @@ var Spawner = (function () {
     var spSp = (spot.space && LEVEL.spaces.filter(function (s) { return s.id === spot.space; })[0]) || LevelGraph.spaceAt(LEVEL, spot.x + jx, spot.z + jz);
     var inCenti = !!(spSp && spSp.centipede);
     Astropods.spawn(spot.x + jx, spot.z + jz, Math.random() * Math.PI * 2, { emerge: true, surface: spot.surface, seg: spot.seg, y: spot.y, t: ctx.t,
-      mangler: isM && !inCenti });
+      mangler: isM && !inCenti, late: PodSize.lateFor(CONFIG.astropods.size, LEVEL.keyMap && LEVEL.keyMap.file) }); // 2026-12-01: no 0.8x+ before minute 7 on The RIG
     var d = Math.sqrt((spot.x - ctx.player.x) * (spot.x - ctx.player.x) + (spot.z - ctx.player.z) * (spot.z - ctx.player.z));
     Sfx.from({ x: spot.x, z: spot.z }).emerge(Math.max(0, 1 - d / CONFIG.astropods.skitterSoundRange)); // R280: from where it comes up
     SpawnRules.spawned(st, cfg, ctx.t); lastAt = ctx.t;

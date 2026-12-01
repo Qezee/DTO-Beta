@@ -1283,3 +1283,19 @@ body.tradePopUp #hub { z-index: 12; } /* the pop-up inside #hub above the INVENT
 #quickHud .qs b { position: absolute; left: 2px; top: 1px; font: 700 9px/10px var(--mono); color: rgb(var(--uiR)); text-shadow: 0 0 2px #000, 0 0 2px #000; }
 #quickHud .qs.on b { color: var(--txt); }
 #quickHud .qs s { position: absolute; right: 3px; bottom: 1px; font: 700 8px/9px var(--mono); text-decoration: none; color: var(--txt); text-shadow: 0 0 2px #000; }
+
+/* 2026-12-01 (Laurent): an X at the top right of the container and storage (case) windows closes them; the header ends short of it */
+#invBox, .invCaseP { position: relative; }
+#invBox > .invHead, .invCaseP > .invHead { margin-right: 26px; }
+.invX { position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+  font-family: var(--mono); font-size: 15px; line-height: 1; color: var(--kAmber); border: 1.5px solid var(--kOut); cursor: pointer; z-index: 5; user-select: none; }
+.invX:hover { background: var(--kAmber); color: var(--kInk); }
+/* TAKE ALL under the container's loot */
+#invBoxFoot { display: flex; justify-content: center; margin-top: 6px; }
+#invBoxTakeAll { border: none; border-radius: 0; padding: 4px 14px; font-size: 13px; background: linear-gradient(90deg, var(--kLo), rgba(var(--uiR),0.03)); box-shadow: inset 3px 0 0 var(--kAcc); cursor: pointer; }
+#invBoxTakeAll:hover:not(:disabled) { background: var(--kAmber); color: var(--kInk); text-shadow: none; }
+#invBoxTakeAll:disabled { opacity: 0.35; cursor: default; }
+/* 2026-12-01 (Laurent): a storage item's NAME button sits at the bottom left, under its grid */
+.invCaseFoot { display: flex; justify-content: flex-start; margin-top: 6px; }
+.invCaseFoot .invCaseX { float: none; margin: 0; padding: 2px 10px 1px; font-size: 12px; color: var(--kAmber); border: 1.5px solid var(--kOut); }
+.invCaseFoot .invCaseX:hover { background: var(--kAmber); color: var(--kInk); }

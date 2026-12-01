@@ -257,7 +257,7 @@
    "roomKind": "office",
    "furnish": "privateOffice",
    "centipede": true,
-   "moth": true
+   "lamp": "#ffbe55"
   },
   {
    "id": "s30",
@@ -14014,7 +14014,7 @@
   }
  ],
  "elevators": [],
- "notes": "Work Bay repair deck (2026-11-19): sketches/the-rig/workbay-pass.js\nWork Officer Quarters cut from the Office (2026-11-19): sketches/the-rig/quarters-pass.js\nOffice refurnished after the quarters cut (2026-11-19): sketches/the-rig/office-refurnish.js\nLocker Room laid out as a locker room (2026-11-19): sketches/the-rig/lockerroom-pass.js\nROOM ??? stair landing, 3 m clear past the bottom step (2026-11-19): sketches/the-rig/stair-landing-pass.js\nheight changes, Office raised 3.2 m and Crew Quarters sunk 3.2 m (2026-11-20): sketches/the-rig/height-pass.js\nAdmin catwalk, upper office and two lower offices, Admin grown 3 m west (2026-11-21): sketches/the-rig/admin-catwalk-pass.js\nTunnel pass (2026-11-30): the map moved to Floor 2 (floors at 0, 6, 14 m); Service Tunnel on Floor 1 with stairwells sw-s (Main Corridor) and sw-n (Guard Room); Office Stairwell from the Work Officer Quarters down to Storage A: sketches/circle/tunnel-pass.py\nTunnel pass 2 (2026-11-30): north stairwell into the CQ Corridor (sunk stair room svWn3), Guard Room door gone; always dry (no Water Tank flood); Floor 1 Storage C to F with drums and crates off the tunnel: sketches/circle/tunnel-pass-2.py\nTunnel pass 3 (2026-11-30): stairwells with 3 m flights (stair areas 7 x 9 m), CQ Corridor stair 5.5 m wide: sketches/circle/tunnel-pass-3.py\nLocker cell pass (2026-11-30): fxw-s1-2 runs across the quarters with an open stretch, so the locker cell is its own piece for routes: sketches/circle/locker-cell-pass.py\nLocker cell pass (2026-11-30): fxw-s1-1 runs across the quarters with an open stretch, so the locker cell is its own piece for routes; bed fx-s30-1 moved out of its doorway: sketches/circle/locker-cell-pass.py\nLayout traps pass (2026-11-30): CQ3 cover cabinet out of the alcove opening, Supervisor raised floor to the wall: sketches/circle/layout-traps-pass.py\nOffice glass pass (2026-12-01): Office (still raised 3.2 m) grown east to the Work Bay, a window wall from the Office floor up looking down into the Bay, furniture off the glass: sketches/circle/office-glass-pass.py\nOffice raise pass (2026-12-01): window on the Office north 4.5 m only, Office and Work Officer Quarters raised to 5.2 m, second flights in the Office and the Office Stairwell: sketches/circle/office-raise-pass.py\nUnlock pass (2026-12-01): no door keys on RIG-Circle (d2, d9, d10, d19, d20): sketches/circle/unlock-pass.py",
+ "notes": "Work Bay repair deck (2026-11-19): sketches/the-rig/workbay-pass.js\nWork Officer Quarters cut from the Office (2026-11-19): sketches/the-rig/quarters-pass.js\nOffice refurnished after the quarters cut (2026-11-19): sketches/the-rig/office-refurnish.js\nLocker Room laid out as a locker room (2026-11-19): sketches/the-rig/lockerroom-pass.js\nROOM ??? stair landing, 3 m clear past the bottom step (2026-11-19): sketches/the-rig/stair-landing-pass.js\nheight changes, Office raised 3.2 m and Crew Quarters sunk 3.2 m (2026-11-20): sketches/the-rig/height-pass.js\nAdmin catwalk, upper office and two lower offices, Admin grown 3 m west (2026-11-21): sketches/the-rig/admin-catwalk-pass.js\nTunnel pass (2026-11-30): the map moved to Floor 2 (floors at 0, 6, 14 m); Service Tunnel on Floor 1 with stairwells sw-s (Main Corridor) and sw-n (Guard Room); Office Stairwell from the Work Officer Quarters down to Storage A: sketches/circle/tunnel-pass.py\nTunnel pass 2 (2026-11-30): north stairwell into the CQ Corridor (sunk stair room svWn3), Guard Room door gone; always dry (no Water Tank flood); Floor 1 Storage C to F with drums and crates off the tunnel: sketches/circle/tunnel-pass-2.py\nTunnel pass 3 (2026-11-30): stairwells with 3 m flights (stair areas 7 x 9 m), CQ Corridor stair 5.5 m wide: sketches/circle/tunnel-pass-3.py\nLocker cell pass (2026-11-30): fxw-s1-2 runs across the quarters with an open stretch, so the locker cell is its own piece for routes: sketches/circle/locker-cell-pass.py\nLocker cell pass (2026-11-30): fxw-s1-1 runs across the quarters with an open stretch, so the locker cell is its own piece for routes; bed fx-s30-1 moved out of its doorway: sketches/circle/locker-cell-pass.py\nLayout traps pass (2026-11-30): CQ3 cover cabinet out of the alcove opening, Supervisor raised floor to the wall: sketches/circle/layout-traps-pass.py\nOffice glass pass (2026-12-01): Office (still raised 3.2 m) grown east to the Work Bay, a window wall from the Office floor up looking down into the Bay, furniture off the glass: sketches/circle/office-glass-pass.py\nOffice raise pass (2026-12-01): window on the Office north 4.5 m only, Office and Work Officer Quarters raised to 5.2 m, second flights in the Office and the Office Stairwell: sketches/circle/office-raise-pass.py\nUnlock pass (2026-12-01): no door keys on RIG-Circle (d2, d9, d10, d19, d20): sketches/circle/unlock-pass.py\nOffice window lamps (2026-12-01): warm yellow strip lamps over the Office window, seen from the Work Bay: sketches/circle/office-window-lamps-pass.py\nWarm Office (2026-12-01): Office lamps warm yellow, Moth zone tick off (no Moths in The Circle): sketches/circle/office-warm-pass.py",
  "cellLooks": [
   {
    "id": "fxb-s1-cell",
@@ -14154,6 +14154,56 @@
    "z": -11.3,
    "floor": 2,
    "id": "cs12"
+  }
+ ],
+ "lamps": [
+  {
+   "id": "ow-head",
+   "floor": 2,
+   "kind": "strip",
+   "x": -1.3,
+   "z": -9.25,
+   "h": 9.7,
+   "len": 4.1,
+   "axis": "z",
+   "col": "#ffbe55",
+   "always": true
+  },
+  {
+   "id": "ow-in1",
+   "floor": 2,
+   "kind": "strip",
+   "x": -2.3,
+   "z": -9.25,
+   "h": 4.0,
+   "len": 3.6,
+   "axis": "z",
+   "col": "#ffbe55",
+   "always": true
+  },
+  {
+   "id": "ow-in2",
+   "floor": 2,
+   "kind": "strip",
+   "x": -3.3,
+   "z": -9.25,
+   "h": 4.0,
+   "len": 3.6,
+   "axis": "z",
+   "col": "#ffbe55",
+   "always": true
+  },
+  {
+   "id": "ow-in3",
+   "floor": 2,
+   "kind": "strip",
+   "x": -4.3,
+   "z": -9.25,
+   "h": 4.0,
+   "len": 3.6,
+   "axis": "z",
+   "col": "#ffbe55",
+   "always": true
   }
  ]
 }

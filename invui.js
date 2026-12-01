@@ -44,6 +44,11 @@ var InvUI = (function () {
   // hooks: { take(item) -> true if handled outside the grid (a new weapon), changed(), use(item), canUse(item) }
   function init(hooks) {
     h = hooks; cell = CONFIG.inventory.cellPx;
+    // 2026-12-01 (Laurent): the container window's X (closes it, your grid stays open) and TAKE ALL under its loot
+    $('invBoxClose').addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    $('invBoxClose').onclick = function () { if (!drag && !carry && h.closeBox) h.closeBox(); };
+    $('invBoxFoot').addEventListener('mousedown', function (e) { e.stopPropagation(); });
+    $('invBoxTakeAll').onclick = function () { takeAll(); };
     if (typeof Dossier !== 'undefined') Dossier.hooks = dossierHooks(); // 2026-11-22: the Dossier's parts (attachments, ammo, head light, battery)
     // Gamepad highlight and carried-item ghost: made here if the page lacks them (an old cached index.html
     // without them crashed the game the first time the controller touched the inventory)
@@ -307,7 +312,15 @@ var InvUI = (function () {
         return { light: it.headLight || null, at: it.headLight ? { item: it.headLight } : null };
       },
       maskOff: function (it) { if (!open || shopOn() || !h.maskOff(it)) return; h.changed(); render(); }, // 2026-11-26: the mask off a helmet, from its Dossier
-      dragBattery: function (e, at, bat) { if (!open || shopOn()) return; startDrag(e, bat, 'dsBat', at); }
+      dragBattery: function (e, at, bat) { if (!open || shopOn()) return; startDrag(e, bat, 'dsBat', at); },
+      // 2026-12-01 (Laurent: "a flashlight worn on a helmet or mask should be moveable from the dossier"): its HEAD LIGHT tile drags
+      // like the FLASHLIGHT slot when the piece is worn; on a piece in a grid, the light comes off that piece (from 'dsHead')
+      dragHeadLight: function (e, piece, light, at) {
+        if (!open || shopOn() || drag || carry || e.button !== 0) return;
+        if (at && at.gear) { if (light === h.gear()) startDragRun(e, light, 'gear'); return; }
+        if (!piece || piece.headLight !== light) return;
+        dsHeadOf = piece; startDragRun(e, light, 'dsHead');
+      }
     };
   }
   // Can attachment it go in the Dossier slot a ({ att, target, weapon })? Its own slot, and it fits that weapon
@@ -371,11 +384,13 @@ var InvUI = (function () {
     list.style.minHeight = sz.h ? '0' : ''; list.style.height = '';
     // 2026-11-17 (Laurent): nothing ever runs off the bottom (a dead Pirate can carry 25+ items). Until 2026-11-20 the cells shrank to fit;
     // 2026-11-20 (Laurent): "all grid blocks the same size, always": the cells never shrink now; the list scrolls instead
-    var room = sz.h ? bp.offsetHeight - list.offsetTop - 16 : H - bp.getBoundingClientRect().top - list.offsetTop - 24; // on screen (the HUB moves #inv down)
+    var ft = $('invBoxFoot') ? $('invBoxFoot').offsetHeight + 6 : 0; // 2026-12-01: TAKE ALL under the list
+    var room = (sz.h ? bp.offsetHeight - list.offsetTop - 16 : H - bp.getBoundingClientRect().top - list.offsetTop - 24) - ft; // on screen (the HUB moves #inv down)
     fillBox(list, cell);
     list.style.maxHeight = Math.max(cell + 8, room) + 'px'; list.style.overflowY = 'auto';
     if (sz.h) list.style.height = Math.max(40, room) + 'px';
     var left = box.items.length - box.revealed;
+    $('invBoxTakeAll').disabled = !box.revealed || shopOn();
     $('invBoxState').textContent = Loot.searched(box) ? (box.items.length ? 'Searched: ' + box.items.length + (box.items.length > 1 ? ' items' : ' item') : 'Searched: empty')
       : 'Searching... ' + box.revealed + ' / ' + box.items.length + ' found';
     $('invBoxState').style.setProperty('--sp', (box.items.length ? 100 * box.revealed / box.items.length : 100).toFixed(1) + '%'); // UI revamp U3: the search ring
@@ -408,9 +423,11 @@ var InvUI = (function () {
     var p = $(cid(n));
     if (!p) {
       p = document.createElement('div'); p.className = 'invPanel hidden invCaseP'; p.id = cid(n); p._slot = n;
-      p.innerHTML = '<div class="invHead"><span id="' + cid(n, 'Name') + '" class="invCaseN"></span> <span id="' + cid(n, 'Used') + '"></span><a id="' + cid(n, 'Close') + '" class="invCaseX" title="Close the case">CLOSE</a><a id="' + cid(n, 'Nick') + '" class="invCaseX" title="Give this storage item a name of your own">NAME</a></div><div id="' + cid(n, 'Wrap') + '" class="gridWrap"><div id="' + cid(n, 'Grid') + '" class="invCaseG"><div id="' + cid(n, 'Hl') + '" class="invCaseHlC"></div></div></div>';
+      p.innerHTML = '<div class="invHead"><span id="' + cid(n, 'Name') + '" class="invCaseN"></span> <span id="' + cid(n, 'Used') + '"></span></div><a id="' + cid(n, 'Close') + '" class="invX" title="Close">&#x2715;</a><div id="' + cid(n, 'Wrap') + '" class="gridWrap"><div id="' + cid(n, 'Grid') + '" class="invCaseG"><div id="' + cid(n, 'Hl') + '" class="invCaseHlC"></div></div></div><div class="invCaseFoot"><a id="' + cid(n, 'Nick') + '" class="invCaseX" title="Give this storage item a name of your own">NAME</a></div>'; // 2026-12-01 (Laurent): NAME bottom left, under the grid
       $('invSideL').appendChild(p); // 2026-11-16: left of the centred inventory
-      $(cid(n, 'Close')).onclick = function () { closeCase(caseAt[n]); };
+      $(cid(n, 'Close')).addEventListener('mousedown', function (e) { e.stopPropagation(); }); // 2026-12-01: the X top right (was a CLOSE link in the title bar)
+      $(cid(n, 'Close')).onclick = function () { if (!drag && !carry) closeCase(caseAt[n]); };
+      p.querySelector('.invCaseFoot').addEventListener('mousedown', function (e) { e.stopPropagation(); }); // not a click on the screen behind
       $(cid(n, 'Nick')).onclick = function (e) { if (caseAt[n]) askNick(caseAt[n], $(cid(n, 'Name')), e); }; // 2026-11-28 (Laurent): name storage items
     }
     return p;
@@ -455,7 +472,7 @@ var InvUI = (function () {
     // 2026-11-20 (Laurent): the cells stay at full size; a big case (or a panel made smaller with its corner) scrolls instead
     ccell = cell;
     var cw = $(cid(n, 'Wrap')), mw = Math.max(cell * 2, Math.min(CONFIG.inventory.casePanelPx || 440, room)), mh = Math.max(cell * 2, room);
-    if (sz && sz.w) { mw = Math.max(cell, Math.min(sz.w, window.innerWidth - 2 * PM) - 31); mh = Math.max(cell, Math.min(sz.h, window.innerHeight - 2 * PM) - (cw.offsetTop || 46) - 16); }
+    if (sz && sz.w) { mw = Math.max(cell, Math.min(sz.w, window.innerWidth - 2 * PM) - 31); mh = Math.max(cell, Math.min(sz.h, window.innerHeight - 2 * PM) - (cw.offsetTop || 46) - 16 - ((p.querySelector('.invCaseFoot') || {}).offsetHeight || 0)); } // 2026-12-01: room for NAME under the grid
     cw.style.maxWidth = mw + 'px'; cw.style.maxHeight = mh + 'px';
     g.style.width = C.cols * ccell + 'px'; g.style.height = C.rows * ccell + 'px'; g.style.backgroundSize = ccell + 'px ' + ccell + 'px';
     Array.prototype.slice.call(g.querySelectorAll('.item')).forEach(function (e) { e.remove(); });
@@ -799,7 +816,9 @@ var InvUI = (function () {
   // Double-click / double tap A on an item in your grid or the worn grid: use a med, take a weapon, equip a light or armour
   function useIt(it) { return (usable(it) && h.use(it)) || (it.kind === 'weapon' && h.equip(it)) || (h.isLight(it) && h.equipGear(it, 'inv')) || (h.isArmour(it) && h.equipArmour(it, 'inv')) || (headOf(it) && h[HEADZ[headOf(it)].eq](it, 'inv')); }
   // Take an item out of where it is: your grid, the worn grid, the open case, or the container. Returns false if it was not there.
+  var dsHeadOf = null; // 2026-12-01: the helmet or mask (not worn) whose head light is being dragged off its Dossier
   function takeOut(from, it) {
+    if (from === 'dsHead') { if (!dsHeadOf || dsHeadOf.headLight !== it) return false; delete dsHeadOf.headLight; return true; }
     if (from === 'worn') return !!wg() && InvRules.remove(wg(), it);
     if (from === 'kc') return !!kg() && InvRules.remove(kg(), it);
     if (from === 'inv') return InvRules.remove(inv, it);
@@ -811,6 +830,7 @@ var InvUI = (function () {
   }
   var quickFrom = -1; // 2026-11-16: the quick slot an item being moved came from (so putBack can return it)
   function putBack(from, it, x, y, rot) { // undo takeOut
+    if (from === 'dsHead') { if (dsHeadOf && !dsHeadOf.headLight) dsHeadOf.headLight = it; return; }
     if (from === 'box') Loot.put(box, it);
     else if (from === 'quick' && quickFrom >= 0 && !inv.quick[quickFrom]) inv.quick[quickFrom] = it;
     else { var g0 = from === 'case' ? (caseOut || cs).inner : from === 'worn' && wg() ? wg() : from === 'kc' && kg() ? kg() : from === 'stash' && st ? st : inv; if (!InvRules.place(g0, it, x, y, rot)) InvRules.autoAdd(g0, it, CONFIG.loot.stackLimit); }
@@ -1006,6 +1026,7 @@ var InvUI = (function () {
     for (var i = 0; i < els.length; i++) if (overEl(els[i], e)) return +els[i].getAttribute('data-quick');
     return -1;
   }
+  function overDs(e) { var d0 = $('dossier'); if (!d0 || typeof Dossier === 'undefined' || !Dossier.shown()) return false; var r = d0.getBoundingClientRect(); return e.clientX >= r.left && e.clientX < r.right && e.clientY >= r.top && e.clientY < r.bottom; } // 2026-12-01
   function overEl(el, e) { // the inventory panel's slots: not when a floating panel covers the spot (2026-11-18)
     if (!el || topAt(e)) return false;
     var r = el.getBoundingClientRect();
@@ -1485,6 +1506,22 @@ var InvUI = (function () {
     if (InvRules.autoAdd(inv, it, L)) return true;
     return !!(wg() && InvRules.canHold(inv.worn, it) && InvRules.autoAdd(wg(), it, L));
   }
+  // 2026-12-01 (Laurent: "a take all button at the bottom of container's loot grid"): every item found so far, in order, as a click
+  // on each (a weapon to a free hand slot, a grenade to a free quick slot, then your grid, then the worn bag); stops at the first
+  // that does not fit (INVENTORY FULL), the rest stay in the container
+  function takeAll() {
+    if (!open || !box || drag || carry || shopOn()) return;
+    var got = 0, L = CONFIG.loot.stackLimit;
+    var found = box.items.slice(0, box.revealed);
+    for (var i = 0; i < found.length; i++) {
+      var it = found[i];
+      if (!Loot.take(box, it)) continue;
+      if (!h.take(it) && !toChar(it)) { Loot.put(box, it); h.full(); break; }
+      got++;
+    }
+    if (got && window.Sfx && Sfx.pickup) Sfx.pickup();
+    h.changed(); render();
+  }
   function boxToChar(it) {
     if (!box || !Loot.take(box, it)) return;
     if (!h.take(it) && !toChar(it)) { Loot.put(box, it); h.full(); }
@@ -1646,7 +1683,7 @@ var InvUI = (function () {
     if (kp.inside) showHl(khl, kg(), inv.wallet, cell, drag.item, kp.x, kp.y, drag.rot, kp.cx, kp.cy); else if (khl) khl.style.display = 'none';
     var ks0 = $('invKeySlot'); if (ks0) { var okk = drag.from !== 'keys' && overKeys(e), good = InvRules.isWallet(drag.item) || (InvRules.isKeycard(drag.item) && !!kg()); ks0.classList.toggle('ok', okk && good); ks0.classList.toggle('bad', okk && !good); }
     $('invBox').classList.toggle('drop', (drag.from === 'inv' || drag.from === 'case' || drag.from === 'worn' || drag.from === 'quick') && overBox(e));
-    $('inv').classList.toggle('discard', (drag.from === 'inv' || drag.from === 'quick' || equipped(drag.from) || drag.from === 'case' || drag.from === 'worn' || drag.from === 'attach' || drag.from === 'dsBat') && floorOk(e));
+    $('inv').classList.toggle('discard', (drag.from === 'inv' || drag.from === 'quick' || equipped(drag.from) || drag.from === 'case' || drag.from === 'worn' || drag.from === 'attach' || drag.from === 'dsBat' || drag.from === 'dsHead') && floorOk(e));
     clearSlotMarks();
     var hs = drag.from !== 'hand' ? overHand(e) : -1, hel = hs >= 0 ? $('invWeapon' + hs) : null;
     if (hel) { var hw = h.hands()[hs], di = drag.item; hel.classList.add(di.kind === 'ammo' ? (hw && hw.ammo === di.family && CONFIG.ammoKinds[hw.ammo] ? 'ok' : 'bad') : di.kind === 'weapon' ? 'ok' : h.isAttach(di) ? (attOk(di, hs) ? 'ok' : 'bad') : 'bad'); }
@@ -1726,6 +1763,7 @@ var InvUI = (function () {
     var it = d.item, L = CONFIG.loot;
     if (typeof Dossier !== 'undefined' && Dossier.markBattery) Dossier.markBattery(null, false);
     if ((d.from === 'dsBat' || isBat(it)) && batteryDrop(e, d)) { h.changed(); render(); return; } // 2026-11-22 (Laurent): batteries in and out of lights
+    if (d.from === 'dsHead') { headLightDrop(e, d, ssp); dsHeadOf = null; h.changed(); render(); return; } // 2026-12-01: a head light off its helmet's Dossier
     if (typeof Dossier !== 'undefined' && Dossier.markAtt) Dossier.markAtt(null, function () { return false; });
     var dat = d.moved && typeof Dossier !== 'undefined' && Dossier.attAt ? Dossier.attAt(e) : null;
     if (dat) { // 2026-11-22 (Laurent): an attachment dropped on a slot of a weapon's Dossier goes on that weapon (in hand, in your grid or in the stash)
@@ -1757,7 +1795,7 @@ var InvUI = (function () {
       var gsp = gridSpot(e, d);
       if (!d.moved) h.unequipGear();
       else if (gsp.inside) { if (!InvRules.canPlace(inv, it, gsp.x, gsp.y, d.rot)) deny(); else h.unequipGear({ x: gsp.x, y: gsp.y, rot: d.rot }); }
-      else if (floorOk(e)) h.unequipGear('floor');
+      else if (floorOk(e) && !overDs(e)) h.unequipGear('floor'); // 2026-12-01: let go on the Dossier (dragged from its HEAD LIGHT tile): it stays on
       h.changed(); render(); return;
     }
     if (headZ(d.from) && d.moved && ssp.inside) { var hzs = d.from; slotToStash(function (to) { return h[HEADZ[hzs].un](to); }, ssp, d); h.changed(); render(); return; } // 2026-11-21 HUB H3
@@ -1916,6 +1954,22 @@ var InvUI = (function () {
     else if (own && overBox(e)) { takeOut(d.from, it); Loot.put(box, it); }
     else if (own && floorOk(e)) { takeOut(d.from, it); h.discard(it); } // dropped outside: falls on the floor (R36, R39)
     h.changed(); render();
+  }
+
+  // 2026-12-01: the head light dragged off a helmet or mask that is not worn (its Dossier's HEAD LIGHT tile). A click: into your
+  // loadout; on FLASHLIGHT: equipped; on a grid (yours, the worn bag, an open case, the stash): at that spot; on the container: in
+  // it; off every panel: on the floor. Anywhere else it stays on the piece
+  function headLightDrop(e, d, ssp) {
+    var it = d.item;
+    if (!d.moved) { if (takeOut('dsHead', it) && !toChar(it)) { putBack('dsHead', it); h.full(); } return; }
+    if (overGear(e)) { if (takeOut('dsHead', it) && !h.equipGear(it, 'box')) putBack('dsHead', it); return; }
+    var sp = gridSpot(e, d), cp = caseSpot(e, d), wsp = wornSpot(e, d);
+    if (ssp.inside) { if (!dropInto(st, null, it, 'dsHead', ssp.x, ssp.y, d.rot, ssp.cx, ssp.cy)) deny(); }
+    else if (sp.inside) { if (!dropInto(inv, null, it, 'dsHead', sp.x, sp.y, d.rot, sp.cx, sp.cy)) deny(); }
+    else if (cp.inside && cs) { if (!dropInto(cs.inner, cs, it, 'dsHead', cp.x, cp.y, d.rot, cp.cx, cp.cy)) deny(); }
+    else if (wsp.inside && wg()) { if (!dropInto(wg(), inv.worn, it, 'dsHead', wsp.x, wsp.y, d.rot, wsp.cx, wsp.cy)) deny(); }
+    else if (box && overBox(e)) { if (takeOut('dsHead', it)) Loot.put(box, it); }
+    else if (floorOk(e) && !overDs(e)) { if (takeOut('dsHead', it)) h.discard(it); } // let go on the Dossier: it stays on
   }
 
   // 2026-11-27 (Laurent: "Quest in inventory tab while in raid"): INVENTORY and QUESTS tabs over the raid's inventory screen (not in

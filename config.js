@@ -2670,7 +2670,11 @@ var CONFIG = {
       // increase progressively"]. Linear from the run start to fullAt s, then held. Numbers are Claude defaults (D-log).
       // tinyMul: tinyChance x this (start, end). lean: the non-tiny roll's u becomes u^lean (above 1 = smaller, below 1 = bigger).
       // fullAt 600 s matches the spawn ramp reaching its fastest rate (about 10 min). Debug spawns (no run time) skip it.
-      timeRamp: { fullAt: 600, tinyMul: [1.6, 0.5], lean: [3.0, 0.6] }
+      timeRamp: { fullAt: 600, tinyMul: [1.6, 0.5], lean: [3.0, 0.6] },
+      // 2026-12-01 (Laurent): "On the Rig-Raid, Astropod 0.8x or bigger only spawn after the 7th minute". On these map files,
+      // Spawner Astropods before `after` s into the run roll evenly under `size` (so only tiny ones). Manglers and debug spawns
+      // are not gated [CLAUDE]. test-map = The RIG (The Circle is rig-circle, not gated).
+      lateBig: { maps: ['test-map'], size: 0.8, after: 420 }
     },
     // Bio-class drop when slain [Laurent: about 20%, more and better from bigger ones, less and low rarity from smaller ones]
     bio: {

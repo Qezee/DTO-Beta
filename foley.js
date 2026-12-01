@@ -284,13 +284,14 @@ var Foley = (function () {
 
   // ---------------- Doors and glass ----------------
   // Regular door opening over `dur` s (the panels' slide): a pressure release, the motor, the track, and the stop
-  function doorOpen(ctx, out, t, v, p, dur) {
-    dur = dur || 0.65;
+  // o.shut (2026-12-01, Laurent): the same slide as the door starts to close; no end stop or end hiss (doorClose plays the panels meeting)
+  function doorOpen(ctx, out, t, v, p, dur, o) {
+    dur = dur || 0.65; var shut = !!(o && o.shut);
     var vol = v * p.vol, end = t + dur;
     if (p.hiss) { // 2026-11-13 (Laurent: more hiss on doors): a long pressure release at the start, a second one as it stops
       nz(ctx, out, t, { type: 'highpass', f: 2600, f2: 1600, vol: vol * p.hiss, attack: 0.008, decay: p.hissLen });
       nz(ctx, out, t, { type: 'bandpass', f: 4200, f2: 2600, q: 0.7, vol: vol * p.hiss * 0.6, attack: 0.02, decay: p.hissLen * 1.4 });
-      if (p.hissEnd) nz(ctx, out, end - 0.06, { type: 'highpass', f: 3000, f2: 1800, vol: vol * p.hiss * p.hissEnd, attack: 0.01, decay: p.hissLen * 0.8 });
+      if (p.hissEnd && !shut) nz(ctx, out, end - 0.06, { type: 'highpass', f: 3000, f2: 1800, vol: vol * p.hiss * p.hissEnd, attack: 0.01, decay: p.hissLen * 0.8 });
     }
     var m = ctx.createOscillator(); m.type = 'sawtooth'; m.frequency.setValueAtTime(p.motorF, t);
     m.frequency.linearRampToValueAtTime(p.motorF * p.motorRise, t + dur * 0.4); m.frequency.linearRampToValueAtTime(p.motorF * 0.8, end);
@@ -302,6 +303,7 @@ var Foley = (function () {
     } else held(ctx, out, t, ml, vol * p.motor, 0.06, dur - 0.12, 0.08);
     var tr = noiseSrc(ctx, t, end), tl = filt(ctx, 'bandpass', p.trackF, 0.9); tr.connect(tl);
     held(ctx, out, t, tl, vol * p.track, 0.08, dur - 0.14, 0.06);
+    if (shut) return;
     nz(ctx, out, end - 0.02, { type: 'lowpass', f: 260, vol: vol * p.stop, attack: 0.002, decay: 0.14 });
     thud(ctx, out, end - 0.02, 70, vol * p.stop * 0.7, 0.14);
     if (p.stopRing) ring(ctx, out, end - 0.02, 240, vol * p.stopRing, 0.4);

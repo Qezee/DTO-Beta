@@ -997,7 +997,7 @@ var MapLoader = (function () {
     if (map.rules && map.rules.blackouts) level.blackouts = true; // 2026-11-30 Moondocks rolling blackouts (rules/blackout.js, CONFIG.blackouts)
     // 2026-11-23 (Laurent, HUB: "lights ... come from real light sources, so wall fixtures and standing lamps"): map.lamps lists the
     // map's own lamps; with map.rules.mapLamps only these light it (no automatic ceiling or wall lamps; rules/lights.js)
-    if (map.lamps) level.lamps = copy(map.lamps);
+    if (map.lamps) level.lamps = copy(map.lamps.filter(function (L) { return L.floor == null || on(L); })); // 2026-12-01: only this floor's (a lamp with no floor: every floor, as before)
     if (map.rules && map.rules.mapLamps) level.mapLamps = true;
     var lampsNow = lampsOnProps(level.lamps || [], (map.props || []).filter(on), true); // 2026-11-23 (Laurent: "do the same for asclepius"): every map
     if (lampsNow.length || level.lamps) level.lamps = lampsNow;

@@ -472,6 +472,7 @@ var Sfx = (function () {
     sizzle: function () { fol('sizzle', 1); },
     doorGrind: function (v, dur) { fol('grind', v, dur); },
     doorSlide: function (v) { var D = CONFIG.doors; fol('doorOpen', v, D.openTime * (1 - D.unlockFraction)); },
+    doorShut: function (v) { fol('doorOpen', v, CONFIG.doors.closeTime, { shut: true }); }, // 2026-12-01 (Laurent): the slide as a door starts closing; doorClose at the end
     boxOpen: function (b) { boxSound('open', b); },   // 2026-11-25: b = the container (its type picks the sound, CONFIG.audio.containerSounds)
     rummage: function (b) { boxSound('rummage', b); },
     unzip: function () { if (!uiRec('inv-open')) fol('unzip', 1); }, // 2026-11-25: a recording in assets/audio/ui/ wins

@@ -860,12 +860,18 @@ var World = (function () {
         var col = sp.kind === 'airlock' ? P.lightAirlock : corr ? P.lightCorridor : P.lightRoom, face;
         var tint = typeof SectorSkins !== 'undefined' ? SectorSkins.lampColour(sp) : null; // 2026-11-17: Sector lamp colour
         if (tint != null) col = tint;
+        if (def.col != null) col = def.col; // 2026-12-01: a map lamp's own colour (rules/lights.js)
         var faceMat = new THREE.MeshBasicMaterial({ color: col });
         if (def.kind === 'ceiling') {
           var cy0 = SpaceShape.ceilAt(sp, def.x, def.z); // 2026-11-23: a sloped ceiling's height over the lamp
           addBox(group, corr ? 0.5 : 1.3, 0.1, corr ? 0.5 : 0.42, def.x, cy0 - 0.05, def.z, mm.metal);
           face = new THREE.Mesh(new THREE.BoxGeometry(corr ? 0.38 : 1.1, 0.02, corr ? 0.38 : 0.28), faceMat);
           face.position.set(def.x, cy0 - 0.11, def.z);
+        } else if (def.strip) { // 2026-12-01 (RIG-Circle Office window): a long strip lamp: a thin housing, its glowing bar under it
+          var sxl = def.strip.axis === 'x' ? def.strip.len : 0.16, szl = def.strip.axis === 'z' ? def.strip.len : 0.16;
+          addBox(group, sxl + 0.04, 0.05, szl + 0.04, def.x, def.y + 0.04, def.z, mm.metal);
+          face = new THREE.Mesh(new THREE.BoxGeometry(def.strip.axis === 'x' ? def.strip.len : 0.1, 0.03, def.strip.axis === 'z' ? def.strip.len : 0.1), faceMat);
+          face.position.set(def.x, def.y, def.z); faceMat.fog = false; // it glows through the fog, as in Laurent's reference picture
         } else if (def.stand) { // 2026-11-23 HUB: a standing lamp's prop is its fixture; only a small glowing bulb where the light is
           if (def.rail) addBox(group, 0.16, 0.12, 0.16, def.x, def.y - 0.08, def.z, mm.metal); // 2026-11-27 (R1791): a lamp on a railing: a small housing under its bulb
           face = new THREE.Mesh(new THREE.SphereGeometry(def.rail ? 0.07 : 0.035, 8, 6), faceMat);
