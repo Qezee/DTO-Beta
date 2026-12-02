@@ -123,6 +123,7 @@ var CONFIG = {
     gravity: 13,             // m/s²
     radius: 0.35,            // collision size
     stepTolerance: 0.05,     // m: a box whose top is this close to your feet doesn't block you (no automatic step-up)
+    stepSmooth: { rate: 14, max: 0.35, snapDown: 0.3 }, // 2026-12-02 (Laurent: no staggering of the screen on stairs) [CLAUDE numbers]: each step up or down eases the eye over it (rate /s, max m of eye lag); walking down onto ground at most snapDown m lower keeps your feet on it instead of a small fall
     lintelReach: 1.0,        // m [CLAUDE] 2026-11-28: the wall over a doorway stops you once your feet are within this of its underside (climbed up beside the door), never on an ordinary jump (peak 0.81 m; lowest doorway 2.1 m)
     nearSolids: 4,           // m [CLAUDE] 2026-11-24 performance: each frame the player's step and push-out read only the solids within this of you (a frame's move is well under 1 m)
     weaponNear: true,        // [CLAUDE] 2026-11-24 performance part 5: the low-ready check and the Torch's floor fire read only the boxes near them (game.js weaponNear); false = the whole list, to compare

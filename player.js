@@ -97,6 +97,7 @@ var Input = (function () {
     for (var qi = 0; qi < QK.length; qi++) if (ap('quick' + (qi + 1))) a.quick = qi; // 2026-11-16: quick slots on 3 to 6 (2026-11-25: through the bindings)
     if (ap('weapon1')) a.slot = 0;
     if (ap('weapon2')) a.slot = 1;
+    if (ap('swapWeapon')) a.cycle = 1;   // 2026-12-02 (Laurent): swap primary and secondary (2 held at most, so the next slot is the other one)
     var SG = C.speedGauge;
     a.speedStep = 0;
     if (SG && SG.on) {
@@ -267,7 +268,7 @@ var Player = (function () {
       gait: CONFIG.player.speedGauge ? CONFIG.player.speedGauge.start : 1, gaitT: 99, // 2026-11-20: the speed gauge's level (rules/gait.js) and s since it last changed
       gaitBefore: 0, gaitResetT: 99, // R955: the level a sprint reset left, and s since (a double L3 toggles from it)
       gaitF: 1, // the walking level as 0 (crouch speed) .. 1 (full walk): game.js scales your footstep sound with it
-      pull: null, climbing: false, climbDip: 0, airBase: 0, fallTop: 0, fallDrop: 0, lastFall: 0, // ledge grab and fall damage (rules/climb.js, v1.67)
+      pull: null, climbing: false, climbDip: 0, stepEye: 0, airBase: 0, fallTop: 0, fallDrop: 0, lastFall: 0, // ledge grab and fall damage (rules/climb.js, v1.67)
       water: null, swimming: false, swim: null, swimView: null, under: null, waterArmed: false, // under: 2026-11-27 Whipfins (dragged down or floating up); waterArmed: melee out in the water // 2026-11-27: the deep flood under you (game.js), on its surface, the stroke state, the stroke's view offsets
       seat: null // 2026-11-22: sitting (rules/seat.js spot + phase 'down' | 'sit' | 'up', t, out: where you stood); game.js seatStep
     };
@@ -341,12 +342,16 @@ var Player = (function () {
     var sprintSpeed = stam ? stam.sprintSpeed(C.walkSpeed, C.sprintSpeed) : C.sprintSpeed;
     var speed = crouching ? C.crouchSpeed : sprinting ? sprintSpeed : gait ? gait.speed : C.walkSpeed;
     if (CONFIG.stats && CONFIG.stats.fx) speed *= CONFIG.stats.fx.speedMul; // 2026-11-29: the Speed stat (walk, sprint, crouch)
-    if (a.aimMul) speed *= a.aimMul; // 2026-11-21: aiming a gun slows you (CONFIG.aim.walkMul; Predator and Light Stocks quicken it)
+    if (a.aimMul && p.onGround) speed *= a.aimMul; // 2026-11-21: aiming a gun slows you (CONFIG.aim.walkMul; Predator and Light Stocks quicken it); 2026-12-02 (Laurent): not in mid-air
     if (p.wading) { var wfx = CONFIG.stats && CONFIG.stats.fx, wslow = 1 - CONFIG.hazards.flood.speedMul; speed *= 1 - wslow * (wfx && wfx.wadeSlowMul != null ? wfx.wadeSlowMul : 1); } // R575: 60% of walking (crouch-walking, sprinting) pace; 2026-11-29: Speed shrinks the slowdown (R1976)
     if (p.slowT > 0) speed *= typeof HealthRules !== 'undefined' ? HealthRules.slowFactor(p, C.hurtSlow.factor) : C.hurtSlow.factor; // hurt: half speed whatever the gait; one factor, never stacked (Injector cuts it)
 
     var fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
     var tx = (fx * a.moveZ + rx * a.moveX) * speed, tz = (fz * a.moveZ + rz * a.moveX) * speed;
+    if (!p.onGround && a.aim) { // 2026-12-02 (Laurent): aiming in mid-air never slows the jump (a sprint jump keeps its speed; you still steer)
+      var tl = Math.hypot(tx, tz), vl = Math.hypot(p.vx, p.vz);
+      if (tl > 1e-3 && vl > tl) { tx *= vl / tl; tz *= vl / tl; }
+    }
     var k = Math.min(1, C.acceleration * (CONFIG.stats && CONFIG.stats.fx && CONFIG.stats.fx.accelMul || 1) * dt * (p.onGround ? 1 : 0.25)); // 2026-11-29: Speed, full speed sooner (R1976)
     p.vx += (tx - p.vx) * k; p.vz += (tz - p.vz) * k;
 
@@ -364,10 +369,18 @@ var Player = (function () {
       if (stam) { stam.spend(stam.cost('jump')); jv = stam.jumpSpeed(jv); } // pay first: the jump that empties the bar is already weaker
       p.vy = jv; p.onGround = false; p.airTime = 0;
     }
+    var SS = C.stepSmooth;
     if (p.onGround) {
       var g0 = PropRules.groundAt(solids, p.x, p.z, C.radius, p.y, step);
-      if (g0 < p.y - 1e-6) { p.onGround = false; p.vy = 0; p.airTime = 0; } // walked off an edge: fall
-      else p.y = g0;
+      // 2026-12-02 (Laurent: stairs): a step down within snapDown keeps you on the ground (no small fall each step)
+      if (g0 < p.y - 1e-6 && SS && p.y - g0 <= SS.snapDown) { p.stepEye = (p.stepEye || 0) + (p.y - g0); p.y = g0; }
+      else if (g0 < p.y - 1e-6) { p.onGround = false; p.vy = 0; p.airTime = 0; } // walked off an edge: fall
+      else { if (SS && g0 > p.y + 1e-6 && g0 - p.y <= SS.max) p.stepEye = (p.stepEye || 0) - (g0 - p.y); p.y = g0; } // a step up: the eye eases up after the feet
+    }
+    if (p.stepEye) { // the eye catches up with the feet over a step (eyeHeight adds it)
+      p.stepEye *= Math.exp(-(SS ? SS.rate : 14) * dt);
+      if (SS) p.stepEye = Math.max(-SS.max, Math.min(SS.max, p.stepEye));
+      if (Math.abs(p.stepEye) < 1e-4) p.stepEye = 0;
     }
     if (!p.onGround) {
       var prevY = p.y;
@@ -554,7 +567,7 @@ var Player = (function () {
     if (p.seat) { var k = seatK(p.seat), stand = p.y + C.eyeHeight; return stand + (p.seat.y + CONFIG.seats.eye - stand) * k; }
     var bob = p.onGround ? Math.sin(p.bobPhase) * C.headBob * (1 - p.crouchAmt * 0.5) : 0;
     if (p.swimming && p.swimView) bob += p.swimView.y; // 2026-11-27: the stroke's bob (anim/swim-anim.js)
-    return p.y + C.eyeHeight + (C.crouchEyeHeight - C.eyeHeight) * p.crouchAmt + bob - (p.climbDip || 0);
+    return p.y + C.eyeHeight + (C.crouchEyeHeight - C.eyeHeight) * p.crouchAmt + bob - (p.climbDip || 0) + (p.stepEye || 0); // stepEye: 2026-12-02 stairs smoothing
   }
 
   // F3 (v1.67): move a climber to the other floor's coordinates (rules/shaft.js cross): everything measured in x and y moves

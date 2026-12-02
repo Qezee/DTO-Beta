@@ -1213,8 +1213,8 @@
     var it = inv.quick[i];
     if (!it) { UI.toast(quickName(i) + ' IS EMPTY'); Sfx.deny(); return false; }
     quickSel = i;
-    if (usable(it)) return useMedFromGrid(it); // a med or Batteries: used at once (a Battery comes off its stack)
-    return holdItem(it, 'inv');                // anything else in hand, like G
+    // 2026-12-02 (Laurent): nothing from a quick slot is used at once; a med or Batteries comes into your hand too and Fire uses it
+    return holdItem(it, 'inv');                // in hand, like G
   }
   // D-pad left / right: the previous / next filled slot from the one in hand (or the last one stepped to)
   function quickStep(dir) {
@@ -3875,7 +3875,7 @@
     // Round 53 (R205): a keycard swipe unlocking a door takes keyTime; walking out of reach or putting the key away cancels it
     if (run.keyDoor) {
       var kd = Doors.all().filter(function (q) { return q.def.id === run.keyDoor; })[0], kk = kd ? (run.keyShown || heldKey()) : null;
-      if (!kd || !kk || !Doors.powered(kd) || !DoorRules.keyFits(kd.state, kk) || Math.hypot(kd.def.x - player.x, kd.def.z - player.z) > (CONFIG.player.doorReach || CONFIG.player.interactRange) || invOpen
+      if (!kd || !kk || !Doors.powered(kd) || !DoorRules.keyFits(kd.state, kk) || Doors.reachDist(kd, player.x, player.z) > (CONFIG.player.doorReach || CONFIG.player.interactRange) || invOpen
         || (run.keyShown && (held || !Weapons.holstered()))) { // 2026-11-23: a key out for the swipe only: taking a weapon or item in hand cancels it
         keyStop();
       } else if ((run.keyT += dt) >= CONFIG.doors.keyTime) {
@@ -3902,17 +3902,17 @@
     var d = Doors.target(player.x, player.z, player.yaw, inSwim() ? Player.eyeHeight(player) : undefined); // 2026-11-29 diving: in the water a door must be at your eyes' height
     var reach = reachTest();
     var ct = invOpen ? null : Loot.target(player.x, player.z, player.yaw, reach, Player.eyeHeight(player), player.pitch); // 2026-11-19: close and aimed at
-    if (ct && d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < ct.dist) ct = null;
+    if (ct && d && d.reachDist < ct.dist) ct = null;
     // Items on the floor come first when they're closest
     // Fix 2026-11-11: looking straight at a floor item always means pick it up, even right next to a door or container
     var fl = invOpen ? null : Loot.dropTarget(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player), reach);
-    if (fl && !fl.looking && ((ct && ct.dist < fl.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < fl.dist))) fl = null;
+    if (fl && !fl.looking && ((ct && ct.dist < fl.dist) || (d && d.reachDist < fl.dist))) fl = null;
     // Brief v0.57: the fusebox, when it's the nearest thing in front of you (a floor item you look straight at still wins)
     var fb = invOpen ? null : Power.target(player.x, player.z, player.yaw);
-    if (fb && ((fl && fl.looking) || (ct && ct.dist < fb.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < fb.dist))) fb = null;
+    if (fb && ((fl && fl.looking) || (ct && ct.dist < fb.dist) || (d && d.reachDist < fb.dist))) fb = null;
     // F4: an elevator call button or floor panel, when it is the nearest thing in front of you
     var et = invOpen ? null : Elevator.target(player.x, player.z, player.yaw, player.pitch, Player.eyeHeight(player));
-    if (et && ((fl && fl.looking) || (ct && ct.dist < et.dist) || (fb && fb.dist < et.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < et.dist))) et = null;
+    if (et && ((fl && fl.looking) || (ct && ct.dist < et.dist) || (fb && fb.dist < et.dist) || (d && d.reachDist < et.dist))) et = null;
     if (!et && run.keyElev) keyStop();
     if (et) {
       fb = null; fl = null; ct = null; d = null; run.hold = 0; run.cut = 0; run.cutDoor = null;
@@ -3928,7 +3928,7 @@
     }
     // 2026-11-21 trader quests (R1088 Repair): a machine to repair, when it is the nearest thing in front of you
     var qt = invOpen || !window.QuestRaid ? null : QuestRaid.target(player.x, player.z, player.yaw);
-    if (qt && ((fl && fl.looking) || et || (ct && ct.dist < qt.dist) || (fb && fb.dist < qt.dist) || (d && Math.hypot(d.def.x - player.x, d.def.z - player.z) < qt.dist))) qt = null;
+    if (qt && ((fl && fl.looking) || et || (ct && ct.dist < qt.dist) || (fb && fb.dist < qt.dist) || (d && d.reachDist < qt.dist))) qt = null;
     if (!qt) run.qHold = 0;
     var qWorking = false; // 2026-11-28 (R1875): the Multitool is in hand while a repair is held
     if (qt) {

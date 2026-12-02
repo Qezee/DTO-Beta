@@ -50,7 +50,8 @@ var KeyRules = (function () {
       { id: 'lighter', name: 'LIGHTER', group: 'ACTIONS', def: [C.smoking.key, null] },
       { id: 'lightstick', name: 'LIGHT STICK (TAP DROP, HOLD TOSS)', group: 'ACTIONS', def: [C.lightsticks.key, null] },
       { id: 'weapon1', name: 'WEAPON 1', group: 'ITEMS', def: ['Digit1', null] },
-      { id: 'weapon2', name: 'WEAPON 2', group: 'ITEMS', def: ['Digit2', null] }
+      { id: 'weapon2', name: 'WEAPON 2', group: 'ITEMS', def: ['Digit2', null] },
+      { id: 'swapWeapon', name: 'SWAP WEAPON', group: 'ITEMS', def: ['KeyU', null] } // 2026-12-02 (Laurent): primary <-> secondary, like the pad's Y [CLAUDE: U, it was free]
     ];
     QK.forEach(function (k, i) { L.push({ id: 'quick' + (i + 1), name: 'QUICK SLOT ' + (i + 1), group: 'ITEMS', def: [k, null] }); });
     L.push({ id: 'inventory', name: 'INVENTORY', group: 'ITEMS', def: ['Tab', null] });

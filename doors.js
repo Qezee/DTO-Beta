@@ -541,7 +541,7 @@ var Doors = (function () {
       sp.visible = false; live.add(sp); faces.push(sp);
     });
     g.add(live);
-    return { live: live, cv: cv, tex: tex, ledMat: ledMat, sparks: faces, shown: '', nextSpark: 0, sparkEnd: -1 };
+    return { live: live, cv: cv, tex: tex, ledMat: ledMat, sparks: faces, shown: '', nextSpark: 0, sparkEnd: -1, x: x }; // x: along the door, from its centre (Doors.target)
   }
   function showPanel(d, live) {
     var K = CONFIG.doors.marks.panel, pn = d.panel, s = d.state, ty = s.locked ? s.type : null;
@@ -735,22 +735,48 @@ var Doors = (function () {
   // The door the player is looking at and close enough to use
   // swimEye (2026-11-29 diving, R2009): your eye height while swimming or diving; then only a door whose height your eyes are at is in
   // reach (a W room door 7 m under the surface is not worked from the surface). On foot it is left out and height is not checked.
+  // 2026-12-02 (Laurent: "Door interact to open/close work both directly on the door, and on the door panel"): a door is in reach
+  // where you aim at it: anywhere across its width or at its keycard panel beside it (marks style B), within doorReach of that
+  // spot; before, only within doorReach of the door's centre. The old centre test still counts. d.reachDist: m to the spot used.
+  function reachSpots(d, px, pz, fx, fz) { // the points of the door you may work it from: [{ x, z, dist, aimed }]
+    var ax = d.def.axis === 'x', lx = ax ? 0 : 1, lz = ax ? -1 : 0, R = CONFIG.player.doorReach || CONFIG.player.interactRange;
+    var rx = px - d.def.x, rz = pz - d.def.z, s0 = rx * lx + rz * lz, out = [];
+    function spot(s, aimed, centre) { var x = d.def.x + lx * s, z = d.def.z + lz * s; out.push({ x: x, z: z, dist: Math.hypot(x - px, z - pz), aimed: aimed, centre: centre }); }
+    spot(0, false, true); // the centre, as before
+    // the aimed spot on the door's line (its plane, flat): across the doorway or on the panel
+    var nx = -lz, nz = lx, den = fx * nx + fz * nz, num = -(rx * nx + rz * nz);
+    if (Math.abs(den) > 1e-3) {
+      var tt = num / den, s = s0 + tt * (fx * lx + fz * lz), P = CONFIG.doors.marks && CONFIG.doors.marks.panel, M = CONFIG.doors.reachMargin || 0.15;
+      if (tt > 0 && (Math.abs(s) <= d.w / 2 + M || (d.panel && P && Math.abs(s - d.panel.x) <= P.w / 2 + M))) spot(s, true);
+    }
+    // standing right at its edge or panel, not quite aimed: the nearest point across the doorway
+    spot(Math.max(-d.w / 2, Math.min(d.w / 2, s0)), false);
+    if (d.panel) spot(d.panel.x, false);
+    return out.filter(function (p) { return p.dist <= R; });
+  }
   function target(px, pz, yaw, swimEye) {
     var fx = -Math.sin(yaw), fz = -Math.cos(yaw), best = null, bestD = 1e9, SD = CONFIG.swim && CONFIG.swim.dive;
     list.forEach(function (d) {
       if (d.def.elevator || d.def.fake) return; // F4: the elevator's doors are worked by its buttons (Elevator.target), never by hand; 2026-11-23: a fake airlock door is never used
       if (typeof swimEye === 'number' && SD && typeof SwimRules !== 'undefined') { var y0 = d.def.base || 0; if (!SwimRules.doorInReach(swimEye, y0, (d.def.h || CONFIG.doors.height) - y0, SD)) return; }
-      var dx = d.def.x - px, dz = d.def.z - pz, dist = Math.sqrt(dx * dx + dz * dz);
-      if (dist > (CONFIG.player.doorReach || CONFIG.player.interactRange)) return;
-      var dot = dist > 1e-3 ? (dx * fx + dz * fz) / dist : 1;
-      if (dot < 0.55 && dist > 0.9) return;
-      if (dist < bestD) { bestD = dist; best = d; }
+      reachSpots(d, px, pz, fx, fz).forEach(function (p) {
+        var dx = p.x - px, dz = p.z - pz;
+        var dot = p.dist > 1e-3 ? (dx * fx + dz * fz) / p.dist : 1;
+        if (!p.aimed && dot < 0.55 && !(p.centre && p.dist <= 0.9)) return; // only the centre counts unaimed, right by it (as before)
+        if (p.dist < bestD) { bestD = p.dist; best = d; }
+      });
     });
+    if (best) best.reachDist = bestD;
     return best;
+  }
+  // m from you to the nearest spot the door may be worked from (its width or its panel); Infinity when none is in reach
+  function reachDist(d, px, pz) {
+    var R = CONFIG.player.doorReach || CONFIG.player.interactRange, sp = reachSpots(d, px, pz, 0, 0);
+    return sp.length ? Math.min.apply(null, sp.map(function (p) { return p.dist; })) : (R + 1e9);
   }
 
   return { misfits: function () { return misfits.slice(); }, // 2026-11-28: doors whose open panels do not fit in walls with any look
     mergeInfo: function () { return merged; }, foldAll: function () { list.forEach(foldDoor); return merged; }, // foldAll: debug, merge doors built with ?doormerge=0
-     build: build, reset: reset, update: update, stepCheck: stepCheck, colliders: colliders, shotBoxes: shotBoxes, passable: passable, target: target, sideOf: sideOf, setPower: setPower, setExit: setExit, powered: powered, isAirlock: isAirlock, canPry: canPry, canDisable: canDisable, disable: disable, all: function () { return list; },
+     build: build, reset: reset, update: update, stepCheck: stepCheck, colliders: colliders, shotBoxes: shotBoxes, passable: passable, target: target, reachDist: reachDist, sideOf: sideOf, setPower: setPower, setExit: setExit, powered: powered, isAirlock: isAirlock, canPry: canPry, canDisable: canDisable, disable: disable, all: function () { return list; },
     byId: function (id) { for (var i = 0; i < list.length; i++) if (list[i].def.id === id) return list[i]; return null; } };
 })();
