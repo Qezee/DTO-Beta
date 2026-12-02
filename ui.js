@@ -452,9 +452,16 @@ var UI = (function () {
   }
   // 2026-11-28 (Laurent): the empty-magazine RELOAD note only on CONFIG.hub.reloadNoteModes (not Hardcore); no save: shown
   function reloadNote() { var M = CONFIG.hub && CONFIG.hub.reloadNoteModes, s = typeof Save !== 'undefined' && Save.live && Save.live() ? Save.current() : null; return !M || !s || M.indexOf(s.mode) >= 0; }
-  function toast(text, secs) { // secs: how long it stays (default 1.4 s)
-    var el = $('toast'); el.textContent = text; el.classList.add('on');
-    clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, (secs || 1.4) * 1000);
+  // free: shown even where the HUD is hidden (the walkable HUB), on its own element outside #hud (2026-12-01, Laurent: the HUB's
+  // face-covered refusal was never seen)
+  function toast(text, secs, free) { // secs: how long it stays (default 1.4 s)
+    var el = $('toast');
+    if (free && $('hud').classList.contains('hidden')) {
+      el = $('freeToast');
+      if (!el) { el = document.createElement('div'); el.id = 'freeToast'; document.body.appendChild(el); }
+    }
+    el.textContent = text; el.classList.add('on');
+    clearTimeout(el._t); el._t = setTimeout(function () { el.classList.remove('on'); }, (secs || 1.4) * 1000); // one timer per element
   }
 
   // 2026-11-26 (Laurent): the quest nod, a small tick and the quest's name near the top right (CONFIG.hub.quests.nod).

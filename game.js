@@ -1333,7 +1333,7 @@
     if (player.using) { Sfx.deny(); return false; }
     if (colaLocked()) { Sfx.deny(); return false; } // 2026-11-21: drinking (or tossing the can): nothing else in hand meanwhile
     if ((usable(it) || isCig(it) || isCola(it) || isFood(it)) && watchRaised()) return watchDeny(); // 2026-11-28 (Laurent): nothing consumed while the watch is up (no third arm)
-    if ((isCig(it) || isCola(it) || isFood(it)) && headCover().faceCovered) { UI.toast(CONFIG.helmets.hud.refuse); Sfx.deny(); return false; } // 2026-11-21 (R1106): no smoking or drinking with the face covered
+    if ((isCig(it) || isCola(it) || isFood(it)) && headCover().faceCovered) { UI.toast(CONFIG.helmets.hud.refuse, 0, true); Sfx.deny(); return false; } // 2026-11-21 (R1106): no smoking or drinking with the face covered
     if (held && held.smoking && SmokeRules.lit(Smoking.state())) { var cq = candyNow(); held = null; Smoking.discard(); Sfx.cigDragStop(); flickSfx(cq); run.cigsSmoked = (run.cigsSmoked || 0) + 1; } // a lit cigarette is used up, never put back: flicked away (seen thrown)
     if (held) putAway(true);
     var spot = from === 'box' ? { x: -1, y: -1, rot: it.rot } : spotOf(it) || { x: -1, y: -1, rot: it.rot }; // R420: from the worn grid it comes back to any free spot
@@ -2648,6 +2648,7 @@
     blackout(0); lastCause = null;
     CircleRules.respawned(circle.m, 'you', CONFIG.circle); // R2104: with the spawn shield
     state = 'playing'; UI.show(null);
+    headChanged(); // 2026-12-01: circleKit ran while the state was still circleDead, which hid the visor (the Worker's Welding Mask); show it now
     if (typeof Circle !== 'undefined') Circle.alive();
     if (!noLock) lock();
   }

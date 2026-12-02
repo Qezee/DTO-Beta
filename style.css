@@ -101,6 +101,9 @@ table.stats td:last-child { color: var(--txt); text-align: right; }
 #hurt { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, rgba(160,0,0,0) 45%, rgba(170,20,10,0.75) 100%); }
 #toast { position: absolute; left: 50%; top: 66%; transform: translateX(-50%); color: var(--txt); font-size: 13px; letter-spacing: 2px; opacity: 0; transition: opacity 0.3s; }
 #toast.on { opacity: 1; transition: none; }
+/* 2026-12-01: a toast shown while the HUD is hidden (the walkable HUB), UI.toast(text, secs, true) */
+#freeToast { position: fixed; left: 50%; top: 66%; transform: translateX(-50%); z-index: 5; pointer-events: none; color: var(--txt); font-size: 13px; letter-spacing: 2px; opacity: 0; transition: opacity 0.3s; }
+#freeToast.on { opacity: 1; transition: none; }
 #godTag { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); color: #9fc4c0; font-size: 11px; letter-spacing: 3px; }
 .deadTitle { color: var(--red) !important; }
 #blackout { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 9; } /* 2026-11-16: the airlock closed (extraction window) */
