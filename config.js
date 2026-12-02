@@ -1349,7 +1349,7 @@ var CONFIG = {
     // Side effects, share per point (R1975 to R1980, [CLAUDE numbers] accepted by Laurent). A "less" share is taken off a point at a
     // time, never under sideMin; a "more" or "faster" share is added a point at a time, no cap (R995).
     statsSide: {
-      hp:        { bleedFade: 0.04,  // Bleed stacks wear off this much sooner (CONFIG.bleed.decayEvery / (1 + share))
+      hp:        { bleedFade: 0.04,  // Bleed stacks wear off this much sooner (CONFIG.bleed.duration / (1 + share))
                    heal: 0.02,       // meds and food heal this much more
                    biteShake: 0.04 },// the screen shakes this much less when you are hit (CONFIG.player.biteHit)
       speed:     { swim: 0.03,       // swim and front crawl this much faster
@@ -3558,19 +3558,25 @@ var CONFIG = {
     on: true,
     hpPerStack: 1,           // HP each stack takes every `every` s (Laurent)
     every: 3,                // s
-    decayEvery: 600,         // s: one stack goes away by itself every 10 minutes (Laurent). The clock keeps running when a stack is
-                             // added, and starts again from 0 once you have none [CLAUDE]
-    maxStacks: 0,            // most stacks at once; 0 = no limit [CLAUDE]
-    chance: 1 / 6,           // a hit from an enemy that takes health (R1925: a hit the armour layer soaks whole never rolls) adds a stack
-    // Chances by source, used when the weapon or ammo kind has no bleedChance of its own. A weapon (CONFIG.weapons.<id>.bleedChance,
-    // the Shiv 1/4) or an ammo kind (CONFIG.ammoKinds.<family>.<kind>.bleedChance) wins over these. Pirate guns read their own weapon.
-    sources: {
-      pirateMelee: 1 / 4,    // a Pirate's blow (Laurent)
-      astropod: 1 / 6, mangler: 1 / 6, manglerBlast: 1 / 6, // Astropod and Mangler bites, the Mangler's death blast [CLAUDE: the base chance]
-      thrown: 1 / 6, blast: 1 / 6, // what you throw at a Pirate, your grenades on a Pirate [CLAUDE: the base chance]
-      pirate: 1 / 6          // a Pirate's round when its gun has no bleedChance
-    },
-    // Never a roll (R1924: drains never cause Bleed): Leeches, the Centipede bite, hatchlings, Astropods biting a Pirate, fire patches,
+    // 2026-12-02 (Laurent): "Each bleed stack deals 1 damage each 3 seconds"; "Make it last 16 seconds instead, it should tick 5 times,
+    // every new stack of bleed refreshes the countdown": one countdown for all stacks (ticks at 3, 6, 9, 12, 15 s), back to `duration`
+    // at each new stack; the 3 s tick clock keeps running through a refresh [CLAUDE]. The Health skill's bleedFade shortens it
+    // (duration / (1 + share)).
+    duration: 16,            // s [FIXED: Laurent 2026-12-02]
+    maxStacks: 5,            // most stacks at once [FIXED: Laurent 2026-12-02]; a new stack at the cap still refreshes the countdown
+    chance: 0.10,            // [FIXED: Laurent 2026-12-02] every hit that takes health (R1925), unless a bonus increases it: a weapon's or
+                             // ammo kind's bleedChance (the Shiv 1/4) counts only when it is higher
+    sources: {},             // 2026-12-02: no source has its own chance any more (was a Pirate blow 1/4, the rest 1/6); a source listed
+                             // here would replace `chance` for it
+    // 2026-12-02 (Laurent): never a Bleed stack from these. "Small Astropods cannot apply bleed stacks": size under smallPodBelow
+    // (Tiny and Small, the same line as CONFIG.astropods.timid.below; Manglers always can). "Mangler explosions, plasma damage, shock
+    // damage, and fire cannot": the sources, weapon families (the Hydra counts by the ammo it fires), ammo kinds and hit tints below.
+    smallPodBelow: 1.0,
+    never: { sources: ['manglerBlast'], families: ['plasma', 'fuel'], ammoKinds: ['shock'], tints: ['shock', 'fire'], stun: true, waterShock: true },
+    // 2026-12-02 (Laurent): "Receiving fire damage actually heals all bleed stacks": fire patches, flame streams and cones, Flame
+    // Grenades, on the player and on Pirates (BleedRules.cure)
+    fireCures: true,
+    // Never a roll either (R1924: drains never cause Bleed): Leeches, the Centipede bite, hatchlings, Astropods biting a Pirate, fire patches,
     // flame streams (the Cutting Torch), live cables, falls, coughs, water shocks, your own grenades on you. Hit kinds on a Pirate that never roll:
     noRollKinds: ['stream', 'burn', 'burnWall', 'leech'],
     sameHit: 0.05,           // s: hits from one shooter inside this roll once (a shotgun's pellets are one hit) [CLAUDE]

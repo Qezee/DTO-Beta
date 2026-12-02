@@ -1777,7 +1777,7 @@
     if (circle) { var gb = src && src.by && src.by.cb ? src.by.cb.id : null; circle.killer = gb; circle.killerT = run.time; circle.killerHow = src && src.grenade ? 'grenade:' + src.grenade : src && src.family === 'fuel' ? 'fire' : 'grenade'; } // The Circle: your own grenade or fire is a self kill (R2088)
     blame(src && src.by ? 'pirate:' + (src.by.type === 'raider' && src.by.leader ? 'raiderLeader' : src.by.type) : src && src.mangler ? 'mangler' : src && src.family === 'fuel' ? 'fire' : src && src.grenade ? 'grenade' : 'blast'); // 2026-11-29 (P1): a Pirate's grenade
     var gh0 = player.hp; if (src && src.mangler) bleedHit(gh0, d, src, 'manglerBlast', src, 'blast'); else bleedNext = null; // 2026-11-28 Bleeds: the Mangler's blast; your own grenades and fire never
-    if (HealthRules.damage(player, d, false) > 0) { run.damageTaken += d; var fuel = !!(src && src.family === 'fuel'); if (fuel) fireFlash = Math.min(1, fireFlash + 0.6 + CONFIG.player.biteHit.flash); else hurtFlash = Math.min(1, hurtFlash + 0.6); biteHit(from, fuel); } // 2026-11-22: a Flame Grenade tints orange
+    if (HealthRules.damage(player, d, false) > 0) { run.damageTaken += d; var fuel = !!(src && src.family === 'fuel'); if (fuel) { fireFlash = Math.min(1, fireFlash + 0.6 + CONFIG.player.biteHit.flash); bleedFireCure(); } else hurtFlash = Math.min(1, hurtFlash + 0.6); biteHit(from, fuel); } // 2026-11-22: a Flame Grenade tints orange
     bleedRoll(gh0);
   }
   // Heal button, double-click or double tap A on a med: the med comes into your hand and you start using it
@@ -3820,7 +3820,7 @@
     var burn = god || (circle && CircleRules.shielded(circle.m, 'you')) ? 0 : playerBurnDps(); // R2104: the spawn shield
     if (burn > 0) {
       var bd = burn * dt;
-      blame('fire'); if (HealthRules.damage(player, bd, false, !CONFIG.armour.hazards) > 0) { run.damageTaken += bd; fireFlash = Math.min(1, fireFlash + dt * 3); } // 2026-11-22: burnt, orange
+      blame('fire'); if (HealthRules.damage(player, bd, false, !CONFIG.armour.hazards) > 0) { run.damageTaken += bd; fireFlash = Math.min(1, fireFlash + dt * 3); bleedFireCure(); } // 2026-11-22: burnt, orange; 2026-12-02 fire clears Bleeds
       if (run.time - (run.burnSoundT || -9) > 0.3) { Sfx.burn(); run.burnSoundT = run.time; }
     }
     Power.update(dt); // the fusebox lever swing and its 5 s delay
@@ -4174,8 +4174,8 @@
     if (circle && from && from.cb) { circle.killer = from.cb.id; circle.killerT = run.time; circle.killerHow = from.weaponId || null; } // The Circle: this bot gets the kill if you die of it
     blame(from && from.type ? 'pirate:' + (from.type === 'raider' && from.leader ? 'raiderLeader' : from.type) : 'pirate');
     var hp0 = player.hp, pwd = from && from.wd;
-    if (how === 'melee') bleedHit(hp0, dmg, null, 'pirateMelee', from, 'melee'); // 2026-11-28 Bleeds: a blow 1 in 4 (rolled after the damage below)
-    if (HealthRules.damage(player, dmg, false, part === 'head' && CONFIG.armour.headshotsIgnore, plate) > 0) { run.damageTaken += dmg; var hwd = how === 'melee' ? null : from && from.wd, tinted = tintOf(hwd) !== 'hit'; hitTint(hwd, 0.5 + (tinted ? CONFIG.player.biteHit.flash : 0)); biteHit(from, tinted); Sfx.hitBody('gun'); } // TODO sound: a player-hit-by-bullet cue // tinted: the hit flash's share goes to its colour, so it is as strong as the red
+    if (how === 'melee') bleedHit(hp0, dmg, null, 'pirateMelee', from, 'melee'); // 2026-11-28 Bleeds: a blow 10% (2026-12-02; rolled after the damage below)
+    if (HealthRules.damage(player, dmg, false, part === 'head' && CONFIG.armour.headshotsIgnore, plate) > 0) { run.damageTaken += dmg; var hwd = how === 'melee' ? null : from && from.wd, tinted = tintOf(hwd) !== 'hit'; hitTint(hwd, 0.5 + (tinted ? CONFIG.player.biteHit.flash : 0)); biteHit(from, tinted); Sfx.hitBody('gun'); if (BleedRules.fire(hwd)) bleedFireCure(); } // TODO sound: a player-hit-by-bullet cue // tinted: the hit flash's share goes to its colour, so it is as strong as the red
     if (how === 'melee') bleedRoll(hp0); else if (!(pwd && pwd.fireMode === 'stream')) { bleedHit(hp0, dmg, pwd, 'pirate', from, 'gun'); bleedRoll(hp0); } // a flame stream is a drain: never (R1924)
   }
   // ---- 2026-11-28 (Laurent): Bleeds (CONFIG.bleed, rules/bleed.js). An enemy hit that took health (R1925: not one the armour layer
@@ -4192,13 +4192,18 @@
     if (got) run.bleedStacks = (run.bleedStacks || 0) + 1;
     return got;
   }
+  // 2026-12-02 (Laurent): "Receiving fire damage actually heals all bleed stacks" (fire patches, flame streams and cones, Flame Grenades)
+  function bleedFireCure() {
+    if (!player.bleed || !CONFIG.bleed.fireCures || !player.bleed.stacks) return;
+    run.bleedBurnt = (run.bleedBurnt || 0) + BleedRules.cure(player.bleed);
+  }
   // The ticks: 1 HP a stack every 3 s, straight off health (armour skipped [CLAUDE]); no hurt slow unless CONFIG.bleed.hurtSlow
-  // 2026-11-29 (Health, R1975): Bleed stacks wear off sooner (decayEvery / bleedFadeMul), cached per stat set
+  // 2026-11-29 (Health, R1975): Bleed stacks wear off sooner (duration / bleedFadeMul, 2026-12-02), cached per stat set
   var bleedEased = { fx: null, base: null, cfg: null };
   function bleedCfg() {
     var fx = statFx(), B = CONFIG.bleed;
     if (!(fx.bleedFadeMul > 0) || fx.bleedFadeMul === 1) return B;
-    if (bleedEased.fx !== fx || bleedEased.base !== B) { var o = {}; for (var q in B) o[q] = B[q]; o.decayEvery = B.decayEvery / fx.bleedFadeMul; bleedEased = { fx: fx, base: B, cfg: o }; }
+    if (bleedEased.fx !== fx || bleedEased.base !== B) { var o = {}; for (var q in B) o[q] = B[q]; o.duration = B.duration / fx.bleedFadeMul; bleedEased = { fx: fx, base: B, cfg: o }; }
     return bleedEased.cfg;
   }
   // 2026-11-29 (Health, R1975): meds and food heal more (a copy of the med with heal x healMul; a full heal stays full)
@@ -4304,7 +4309,7 @@
     biteChunks = biteChunks.filter(function (c) { return c.t > 0; });
     due.forEach(function (c) {
       if (god || c.pod.hp <= 0 || state !== 'playing') return; // a bite from an Astropod killed mid-bite doesn't land
-      blame(c.pod.mangler ? 'mangler' : 'astropod'); var bh0 = player.hp; bleedHit(bh0, c.dmg, null, c.pod.mangler ? 'mangler' : 'astropod', c.pod, 'bite');
+      blame(c.pod.mangler ? 'mangler' : 'astropod'); var bh0 = player.hp; if (BleedRules.podCan(CONFIG.bleed, c.pod)) bleedHit(bh0, c.dmg, null, c.pod.mangler ? 'mangler' : 'astropod', c.pod, 'bite'); else bleedNext = null; // 2026-12-02 (Laurent): small Astropods never bleed you
       if (HealthRules.damage(player, c.dmg, true) > 0) { run.damageTaken += c.dmg; hurtFlash = Math.min(1, hurtFlash + CONFIG.astropods.biteChunks.flash); }
       bleedRoll(bh0); // 2026-11-28 Bleeds: each bite chunk that took health
     });
@@ -4724,7 +4729,7 @@
   window.DTO = {
     // 2026-11-28 Bleeds: info(), add(n) stacks on you, pirates(n) stacks on every living Pirate, fx() the squirt counts
     bleed: {
-      info: function () { var b = player.bleed || {}; return { stacks: b.stacks, tickT: +(b.tickT || 0).toFixed(2), decayT: +(b.decayT || 0).toFixed(1), immuneT: +(b.immuneT || 0).toFixed(1), hp: +player.hp.toFixed(2), rolled: run.bleedStacks || 0, bled: run.bledHp || 0, patched: run.bleedPatched || 0, kills: Object.assign({}, run.killsBy) }; },
+      info: function () { var b = player.bleed || {}; return { stacks: b.stacks, tickT: +(b.tickT || 0).toFixed(2), left: +(b.left || 0).toFixed(1), immuneT: +(b.immuneT || 0).toFixed(1), hp: +player.hp.toFixed(2), rolled: run.bleedStacks || 0, bled: run.bledHp || 0, patched: run.bleedPatched || 0, burnt: run.bleedBurnt || 0, kills: Object.assign({}, run.killsBy) }; },
       add: function (n) { if (player.bleed) BleedRules.add(player.bleed, CONFIG.bleed, n == null ? 1 : n); return this.info(); },
       pirates: function (n) { var out = []; Pirates.targets().forEach(function (t) { var p = t.pirate; if (p && p.bleed && p.hp > 0) { BleedRules.add(p.bleed, CONFIG.bleed, n == null ? 1 : n, player); out.push({ id: p.id, stacks: p.bleed.stacks, hp: +p.hp.toFixed(1) }); } }); return out; },
       pirateInfo: function () { return Pirates.targets().map(function (t) { var p = t.pirate; return p && p.bleed ? { id: p.id, type: p.type, stacks: p.bleed.stacks, hp: +p.hp.toFixed(1) } : null; }).filter(Boolean); },

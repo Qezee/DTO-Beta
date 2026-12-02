@@ -1822,7 +1822,7 @@ var Pirates = (function () {
     var soak = 0, hpBefore = p.hp;
     if (p.armourHp > 0 && !head && !CombatRules.ignoresArmour(src)) { soak = Math.min(p.armourHp, raw * tier.plate); p.armourHp -= soak; }
     p.hp -= dmg; p.hurtT = 0.3; p.slowT = C.hurtSlow.time;
-    if (dmg > 0) bleedRoll(p, kind, src, byActor); // 2026-11-28 Bleeds: only a hit that took health (R1925)
+    if (dmg > 0) { if (p.bleed && CONFIG.bleed.fireCures && BleedRules.fire(src)) BleedRules.cure(p.bleed); else bleedRoll(p, kind, src, byActor); } // 2026-11-28 Bleeds: only a hit that took health (R1925); 2026-12-02 (Laurent): fire clears them
     var byYou = !!(byActor && env.ctx && byActor === env.ctx.player);
     // 2026-11-18 (Rogue playtest): what the plate took, for the armour clank (game.js) and the run report
     p.lastHit = { soak: soak, through: Math.max(0, Math.min(dmg, hpBefore)), broke: soak > 0 && p.armourHp <= 0, helmet: helm > 0 }; // helmet (2026-11-21): the round met its helmet: the clank
@@ -1836,7 +1836,7 @@ var Pirates = (function () {
   }
 
   // ---- 2026-11-28 (Laurent): Bleeds on Pirates (CONFIG.bleed, rules/bleed.js). A hit that took health rolls its chance: the weapon's or
-  // ammo kind's bleedChance (the Shiv 1/4), else its source's, else 1/6. Drains never roll (R1924: CONFIG.bleed.noRollKinds: flame
+  // ammo kind's bleedChance when higher (the Shiv 1/4), else 10% (2026-12-02); plasma, shock, fire and the Mangler's blast never. Drains never roll (R1924: CONFIG.bleed.noRollKinds: flame
   // streams, fire, Astropods biting it, cables, falls, Leeches and hatchlings). Who gave the last stack gets the kill if it bleeds out.
   function bleedRoll(p, kind, src, byActor) {
     var B = CONFIG.bleed; if (!p.bleed || !B || !B.on || (B.noRollKinds || []).indexOf(kind) >= 0) return;
@@ -1979,6 +1979,7 @@ var Pirates = (function () {
     (ctx.fires || []).forEach(function (f) { if (CIf && f.by && f.by !== p && !CIf.canHurt(f.by === 'player' ? ctx.player : f.by, p)) return; if (f.surf !== 'wall' && f.dps > best && dist2(p.x, p.z, f.x, f.z) < f.r + CONFIG.fire.playerMargin && Math.abs((p.y || 0) - (f.y || 0)) < 1) { best = f.dps; bestBy = f.by; } }); // 2026-11-29: on the patch's floor, not a walkway over or under it
     // 2026-11-30 The Circle (R2087): a bot burning in a fire someone else lit: that one gets the kill if it dies of it (its own fire: a self kill)
     if (p.cb && best > 0 && bestBy && env.ctx && env.ctx.circle) { var fb = bestBy === 'player' ? ctx.player : bestBy; if (fb && fb !== p && env.ctx.circle.canHurt(fb, p)) p.cbBy = { a: fb, t: env.t, how: 'fire' }; else if (fb === p) p.cbSelf = { t: env.t, how: 'fire' }; }
+    if (best > 0 && p.bleed && CONFIG.bleed.fireCures && p.bleed.stacks) BleedRules.cure(p.bleed); // 2026-12-02 (Laurent): standing in fire clears its Bleeds
     dmg += best * CONFIG.fire.playerShare * dt; // R353: fire patches burn Pirates as they burn the player (no Armour loss: Pirates are never ignited)
     if ((ctx.powerAt ? ctx.powerAt(p.x) : ctx.powerOn) && LEVEL.hazards && LEVEL.hazards.length && HazardRules.liveAt(LEVEL.hazards, CONFIG.hazards, p.x, p.z, p.radius, p.y || 0)) dmg += CONFIG.hazards.cable.dps * dt;
     if (dmg > 0) hit(p, dmg, 'body', 'burn', { family: 'melee' }, null, bites.length ? Astropods.all().filter(function (q) { return q.touching && q.hp > 0 && q.victim === p; })[0] : null);
