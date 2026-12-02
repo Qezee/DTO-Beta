@@ -1079,11 +1079,12 @@ var CONFIG = {
   penetration: {
     family: { fuel: 1, plasma: 2, melee: 0 },  // [FIXED]; ballistic weapons set their own (R45)
     belowFactor: 0.5,                         // old rule, used only if `tiers` is missing (and by bites: Astropod contact, eggs)
-    // 2026-11-29 (Laurent): armour tiers, by Penetration minus Armour Level. hit = x the damage that reaches health, plate = x the damage the
-    // armour plate loses (the plate no longer soaks: health takes `hit`, the plate loses `plate` of the raw damage). Level 0 = no armour.
-    // below[0] = 1 under, below[1] = 2 under, below[2] = 3 or more under. Melee and head hits ignore armour.
-    tiers: { above: { hit: 1, plate: 1 }, equal: { hit: 0.8, plate: 1 },
-      below: [{ hit: 0.6, plate: 0.8 }, { hit: 0.4, plate: 0.6 }, { hit: 0.2, plate: 0.4 }] }
+    // 2026-12-01 (Laurent): armour tiers, by Penetration minus Armour Level. hit = x the damage that reaches health, plate = x the raw damage
+    // the armour plate loses (the plate does not soak: both happen). Above and below are lists: above[0] = 1 over, [1] = 2 over, [2] = 3 or
+    // more over; below[0] = 1 under, [1] = 2 under, [2] = 3 or more under. 3 or more under: no damage to health, all of it to the plate.
+    // Level 0 = no armour: full damage. Melee and head hits ignore armour.
+    tiers: { above: [{ hit: 0.8, plate: 0.2 }, { hit: 0.9, plate: 0.1 }, { hit: 1, plate: 0 }], equal: { hit: 0.7, plate: 0.3 },
+      below: [{ hit: 0.4, plate: 0.6 }, { hit: 0.1, plate: 0.9 }, { hit: 0, plate: 1 }] }
   },
 
   // Laurent's 10 weapon picks. Every run starts with the P-9 only (R38). Test key M (was L until 2026-11-21; test only, not in the

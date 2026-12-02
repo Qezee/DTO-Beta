@@ -231,15 +231,16 @@ var CombatRules = (function () {
   // Melee (bare or a melee weapon) ignores armour altogether (Laurent, after Round 14)
   function ignoresArmour(src) { return !!src && (src.family === 'melee' || src.ignoresArmour === true); }
   // Damage after armour: unchanged if Penetration >= Armour Level, otherwise x belowFactor (half) [FIXED]
-  // 2026-11-29 (Laurent): armour tiers. gap = Penetration - Armour Level. Above: full damage through, the plate takes it all. Equal: x0.8
-  // through, the plate takes it all. Below by 1, 2, 3: x0.6, x0.4, x0.2 through and the plate takes x0.8, x0.6, x0.4 (CONFIG.penetration.tiers).
+  // 2026-11-29 (Laurent): armour tiers (re-set 2026-12-01). gap = Penetration - Armour Level; the damage the armour holds back goes to the plate instead.
+  // Over by 3+, 2, 1: x1, x0.9, x0.8 through (plate 0, 0.1, 0.2). Equal: x0.7 (plate 0.3). Under by 1, 2: x0.4, x0.1 (plate 0.6, 0.9). Under by 3+: nothing
+  // reaches health and the plate takes all of it (CONFIG.penetration.tiers).
   // Level 0 = no armour: always full. With no tiers in the config the old rule (pen >= level full, else x belowFactor) is used.
   function armourTier(pen, level) {
     var T = typeof CONFIG !== 'undefined' && CONFIG.penetration && CONFIG.penetration.tiers;
     if (!(level > 0)) return { hit: 1, plate: 1 };
     if (!T) return { hit: pen >= level ? 1 : (CONFIG.penetration.belowFactor || 0.5), plate: 1 };
     var gap = pen - level;
-    if (gap > 0) return T.above;
+    if (gap > 0) return T.above[Math.min(T.above.length, gap) - 1];
     if (gap === 0) return T.equal;
     return T.below[Math.min(T.below.length, -gap) - 1];
   }
