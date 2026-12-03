@@ -20,11 +20,13 @@ var T00bModel = (function () {
                                           // below the tube's axis, so the whole tube (y 0.023 to 0.077) runs through its upper part; top 0.08, bottom -0.02
   var PZ = -0.36, PL = 0.14;              // the pump sleeve's centre and length (back end -0.29: 7.5 cm of bare tube so it can rack back)
   var LOOKS = {
-    A: { body: 'tobYellow', bodyKind: 'plastic', plastic: 'tobYellow', grey: 'tobGrey', dark: 'tobDark', rubber: 'tobRubber', drumMag: true },
-    B: { body: 'tobOchre', bodyKind: 'paint', plastic: 'tobOchre', grey: 'tobGrey', dark: 'tobDark', rubber: 'tobRubber', drumMag: true }
+    A: { body: 'tobYellow', bodyKind: 'plastic', plastic: 'tobYellow', grey: 'tobGrey', dark: 'tobDark', rubber: 'tobRubber', drumMag: false },
+    B: { body: 'tobOchre', bodyKind: 'paint', plastic: 'tobOchre', grey: 'tobGrey', dark: 'tobDark', rubber: 'tobRubber', drumMag: false }
   };
-  // drumMag: the drum is the magazine, on its own 'mag' pivot (it drops off the tube, open side up), no loading port [FIXED: Laurent
-  // 2026-11-29, "Drum as the mag", after seeing both reloads in the Gun Motion viewer]. false: the tube-fed build (a port under the drum)
+  // drumMag: the drum is the magazine, on its own 'mag' pivot (it drops off the tube, open side up), no loading port [Laurent 2026-11-29,
+  // "Drum as the mag"]. false: the drum is fixed to the gun with a loading port under it, one round at a time [FIXED: Laurent 2026-12-03, "its
+  // drum is actually a rotating cylinder like the P-9 which reloads one bullet at a time, not needing a mag", "Loading gate"]: both looks.
+  // The cylinder turns inside, unseen (the drum stays closed, Laurent 2026-11-29)
   var OPTIONS = {
     A: { name: 'A. Yard yellow', note: 'Laurent\'s picture: a stubby yellow pump gun. Round barrel tube with a studded rubber sleeve (the pump), open spring work and a front cap with a grille and a lug, a thin action bar along the tube, a large drum round the tube as the receiver (grey rims, a raised T on each side), a dark trigger block and an orange slider behind it, a round pistol grip with a steel and glass end cap, a spine tube to a black knurled ring, a round stock with a black ribbed butt and a D-loop. The side scope is gone: a top rail takes the Sight.' },
     B: { name: 'B. Worn yellow', note: 'The same gun in a deeper ochre, chipped and grimy from yard work.' }

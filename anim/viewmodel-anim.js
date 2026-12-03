@@ -259,7 +259,7 @@ var ViewAnim = (function () {
       var rest = pose(va.restPos.clone(), va.restQ.clone(), 0);
       hand = mix(rest, hand, seg(u, 0, 0.45));
     }
-    if (va.lastU < T.seat && u >= T.seat) emit('shellIn');
+    if (va.lastU < T.seat && u >= T.seat) emit('shellIn', va.id); // the id: a gun's recorded round (the T-00B, 2026-12-03)
     return hand;
   }
 

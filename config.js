@@ -10170,7 +10170,10 @@ Object.assign(CONFIG.weaponModels.colours, {
 CONFIG.weaponModels.budget.t00b = 5000; // the pump studs, the drum, its fixed cap and the round rear receiver (about 4,960; the Hydra 5,000) [CLAUDE]
 CONFIG.weapons.t00b = { name: 'T-00B', family: 'ballistic', ammo: 'heavy', anim: 'bulkhead', fireMode: 'semi', penetration: 1,
   magSize: 5,                                // the drum holds 5 Heavy Rounds [FIXED: Laurent 2026-11-29, R1995]
-  reloadTime: 2.6,                           // the drum swapped whole [FIXED: "Drum as the mag"; 2.6 s CLAUDE] (was tube fed, a round at a time)
+  reloadTime: 2.6,                           // unused: round by round below (was the drum swapped whole, 2026-11-29 to 2026-12-03)
+  reloadMode: 'shell', shellTime: 0.5,       // 2026-12-03 (Laurent: "its drum is actually a rotating cylinder like the P-9 which reloads one bullet at a
+                                             // time, not needing a mag"; then the loading gate, "Loading gate"): one round at a time through the port under the
+                                             // drum, rounds already in are kept, firing stops the reload [CLAUDE: 0.5 s, between the Bulkhead 0.45 and the P-9 0.55]
   fireInterval: 0.7,                         // a pump between shots (the pump takes 0.54 s) [CLAUDE]
   bodyDamage: 55, headMultiplier: 3,         // P-9 60 x3, Ironwood 75 x3: 2 body hits on a 1x Astropod [CLAUDE]
   falloffStart: 30, falloffEnd: 60, falloffMin: 0.8, range: 90,
@@ -10190,10 +10193,15 @@ CONFIG.weaponAnim.t00b = 'bulkhead';
   // the Bulkhead's handling tables (the weaponAnim pass ran earlier in this file)
   [GF.shake, GF.climb, L.weaponGrid, VM.sway.weight, VM.idle && VM.idle.weight, VM.recoil, VM.lowReady && VM.lowReady.kind, VM.sprint.kind, CONFIG.ammoCheck.guns]
     .forEach(function (t) { if (t && t.t00b === undefined && t.bulkhead !== undefined) t.t00b = t.bulkhead; });
-  // the reload: the drum drops straight off the tube and a new one comes up from below, like the Pulse Cannon's cell [CLAUDE: pose, times]
-  // rackPump: after a reload from empty the pump is racked once, as the Bulkhead does [FIXED: Laurent 2026-11-29, "Yes, add the pump"]; after every reload run to the end, empty or not [FIXED: Laurent 2026-11-29]
-  VM.reload.guns.t00b = { kind: 'mag', part: 'mag', rackPump: true, axis: [0, -1, 0], pose: [-0.07, 0.1, -0.05, 0.05, 0.08, 0.5], pouch: [-0.16, -0.32, 0.18],
-    times: { out: 0.07, fetch: 0.36, entry: 0.62, seat: 0.7, home: 0.93 } };
+  // the reload: 2026-12-03 (Laurent: the drum is a rotating cylinder, loaded one round at a time, "Loading gate"): the drum stays on and
+  // stays closed; each round is pushed up into the loading port under the drum (shell pivot), the Bulkhead's shell-by-shell motion, and the
+  // cylinder inside turns one chamber (unseen: nothing inside the drum shows, Laurent 2026-11-29) [CLAUDE: pose, times]. Was the drum
+  // dropping off whole (kind 'mag', 2026-11-29 to 2026-12-03).
+  // rackPump: after a reload from empty the pump is racked once, as the Bulkhead does [FIXED: Laurent 2026-11-29, "Yes, add the pump"]; after
+  // every reload run to the end, empty or not [FIXED: Laurent 2026-11-29; kept 2026-12-03, "Keep both": the pump after each shot turns the cylinder]
+  VM.reload.guns.t00b = { kind: 'shell', rackPump: true, pose: [-0.02, 0.15, -0.04, 0.3, 0.2, -1.3], // rolled hard to the left, muzzle up: the port under the drum faces the left hand
+    pouch: [-0.12, -0.3, 0.16], port: [0, -0.012, -0.17],
+    times: { fetch: 0.0, entry: 0.42, seat: 0.62, away: 1.0 } };
   WM.muzzle.guns.t00b = WM.muzzle.guns.rifle; // a rifle round's flash
   A.weapons.push('t00b'); // every Sight and Stock fits (fits 'all' and the mounts above)
   var muzzles = ['suppressor', 'silencer', 'muffle', 'compensator', 'flashHider'];
@@ -10402,7 +10410,7 @@ CONFIG.weaponAnim.basilisk = 'pulseCannon';
 // 2026-11-29 (Laurent: "actually, use this one for the T00B", his machine gun reload take, in place of the G36C) [FIXED: which file]:
 // the drum out (t00bReloadOut, its double click 0.03 s in, on the drop at 0.07) and in (t00bReloadIn, its click 0.19 s in, on the seat
 // at 0.7). The take's bolt clacks are not used (the pump rack follows). The G36C cuts stay on the Vulcan-4. Timing and levels [CLAUDE].
-CONFIG.audio.sampleReload.guns.t00b = { cues: [
+CONFIG.audio.sampleReload.guns.t00bDrum = { cues: [ // 2026-12-03: the drum reload's cues, kept but unused (the T-00B loads round by round now)
   { at: 0.058, s: 't00bReloadOut', vol: 0.55, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.54, fade: 0.15, hp: 80, lp: 18000 },
   { at: 0.627, s: 't00bReloadIn', vol: 0.6, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.52, fade: 0.15, hp: 80, lp: 18000 } ] };
 // 2026-11-29 (Laurent: "The reload sound for the Vulcan-4 is wrong, it should be this one", the G36C take) [FIXED: which file]: the
@@ -10416,6 +10424,9 @@ CONFIG.audio.sampleReload.guns.vulcan = { cues: [
   { at: 0.04, s: 't00bMagOut', vol: 0.55, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.39, fade: 0.08, hp: 80, lp: 18000 },
   { at: 0.478, s: 't00bMagIn', vol: 0.6, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.59, fade: 0.1, hp: 80, lp: 18000 },
   { at: 0.635, s: 'g36cRack', vol: 0.55, rate: 1.0, rateVar: 0.03, volVar: 0.06, len: 0.66, fade: 0.12, hp: 80, lp: 18000 } ] };
+// 2026-12-03 (Laurent: the T-00B loads one round at a time, "Loading gate"): each round plays the P-9's recorded round going in (the shell-
+// by-shell animation's shellIn, as the round seats in the port); with roundIn set no synth shell sound plays [CLAUDE: until Laurent gives a sound]
+CONFIG.audio.sampleRevolver.guns.t00b = { shellIn: 'round', roundIn: 'round' };
 // 2026-11-29 (Laurent): the T-00B's pump sounds [FIXED: which file]: rack = the pump after a reload from empty (his variation B take),
 // shot = the pump between shots (variation A). Each plays as the pump starts back (weapons.js animateModel; pumpTime 0.42 s, the
 // shot pump pumpDelay 0.12 s after the shot). Cuts in src/tools/cut-shot-sounds-1129.sh; levels [CLAUDE]
