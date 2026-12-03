@@ -1718,7 +1718,7 @@ var Pirates = (function () {
       } else {
         // 2026-11-16: a Pirate's Ballistic rounds go through glass and shatter it too
         var thru = typeof Glass !== 'undefined' && Glass.passes(wd.family);
-        var h = CombatRules.cast(o, d, wd.range, ctx.shotNear ? ctx.shotNear(o.x, o.z, ex, ez, thru) : thru ? Glass.shotClear(env.boxes) : env.boxes, tl, 0);
+        var h = CombatRules.castSoft(o, d, wd.range, ctx.shotNear ? ctx.shotNear(o.x, o.z, ex, ez, thru) : thru ? Glass.shotClear(env.boxes) : env.boxes, tl, 0, 0, { pen: CombatRules.penetration(wd, CONFIG.penetration), rand: Math.random }); // 2026-12-03: Prop Armour rolls, as the player's bullets
         if (thru) Glass.rayBreak(o, d, h.dist, 'pirate');
         if (typeof BulletFX !== 'undefined') { // R371 / R378: tracer, landing (sparks, blood), whiz past the player's head
           var hk = h.target ? (h.target.player ? 'player' : h.target.pod ? 'pod' : h.target.pirate ? 'pirate' : 'surface') : h.box && h.dist < wd.range ? 'surface' : 'none';

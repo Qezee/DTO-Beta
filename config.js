@@ -1087,6 +1087,36 @@ var CONFIG = {
     tiers: { above: [{ hit: 0.8, plate: 0.2 }, { hit: 0.9, plate: 0.1 }, { hit: 1, plate: 0 }], equal: { hit: 0.7, plate: 0.3 },
       below: [{ hit: 0.4, plate: 0.6 }, { hit: 0.1, plate: 0.9 }, { hit: 0, plate: 1 }] }
   },
+  // 2026-12-03 (Laurent): Prop Armour. Every prop and cover (and loot container) has a score 1 to 4. Each bullet that hits it rolls:
+  // Penetration = Prop Armour: `equal` chance to go through; Penetration > Prop Armour: `above`; Penetration < Prop Armour: never.
+  // Prop Armour 4 (`never` and up) is never passed. A bullet that goes through keeps full damage and rolls again at the next prop.
+  // Every shooter's bullets (you, Pirates, Mercs, Circle bots), each pellet on its own, Plasma bolts too; not flames, flares or blasts.
+  // Walls, floors, map doors, rails and window bars have no score and stop every bullet. Ionized Charges keep their sure pass
+  // through propModels.softTypes and Quantum Charges their 2 walls; the rolls come on top (CombatRules.castSoft / castThrough).
+  // Scores: Laurent approved Claude's draft 2026-12-03 (prop-armour-draft.md). A prop type not listed gets `otherProps`.
+  propArmour: {
+    equal: 0.33, above: 0.66, never: 4, otherProps: 3,
+    props: {
+      4: ['counter', 'counterSink', 'sinkRow', 'galley', 'coverBlastDoor', 'shuttle', 'coverContainer', 'engine', 'generator',
+          'pillar', 'waterTank', 'waterTankSmall', 'wasteTank', 'holoTable', 'altar'],
+      3: ['drum', 'coverDrums', 'oxygenTank', 'tallCabinet', 'coverCabinet', 'medCabinet', 'coverVending', 'coverVendingBack',
+          'console', 'command', 'coverTerminal', 'crtSet', 'server', 'coverServer', 'coverFridge', 'cooker', 'specimenTank', 'coverCheckpoint',
+          'displayTower', 'radioTransmitter', 'relayMast', 'portableGen', 'palletJack', 'turnstile', 'treadmill', 'weightRack',
+          'workshopBench', 'scannerBed', 'suitPod', 'surgicalArm', 'fallenCeiling', 'pipe', 'block'],
+      2: ['crate', 'coverDrawers', 'shelf', 'shelfFallen', 'bed', 'bunkBed', 'bunkBedFallen', 'hospitalBed', 'operatingTable',
+          'gurney', 'sofa', 'coverCouch', 'armchair', 'workDesk', 'lDesk', 'longTable', 'messBench', 'seatRow', 'pew', 'curvedBench', 'windowSeat',
+          'gymBench', 'evaSuitRack', 'stallRow', 'toilet', 'medCart', 'planter', 'planterOvergrown'],
+      1: ['trash', 'coverPile', 'tableFlipped', 'coverTable', 'table', 'roundTable', 'lowTable', 'chair', 'officeChair', 'officeChairFallen',
+          'stool', 'stoolFallen', 'floorLamp', 'privacyCurtain', 'fuelCan', 'wheelchair', 'gurneyTipped', 'wheelchairTipped', 'ivStandFallen',
+          'wasteBin', 'bodyBag', 'mapSignPost']
+    },
+    containers: { // CONFIG.loot.containers ids
+      4: ['safe', 'blackSafe', 'vaultbox'],
+      3: ['locker', 'lockers', 'drawer', 'filing', 'fridge', 'vending', 'panel', 'drum', 'weaponRack'],
+      2: ['crate', 'bigBox', 'desk', 'stash', 'rogueStash'],
+      1: ['trash', 'luggage']
+    }
+  },
 
   // Laurent's 10 weapon picks. Every run starts with the P-9 only (R38). Test key M (was L until 2026-11-21; test only, not in the
   // final game) swaps the weapon in hand for a random one of these with a full magazine and spare ammo.
@@ -2351,7 +2381,7 @@ var CONFIG = {
     // regular, AP, Shock. Heavy kinds: regular, AP, Frag. The two AP kinds differ in name, colours and tracer (Laurent) [CLAUDE shades].
     light: {
       '':   { name: 'LIGHT ROUNDS', rarity: 'common' },
-      ap:   { name: 'LIGHT AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, pierceSoft: 3, tracer: 0x60ff70, tracerWidth: 1.5,   // green tracer [CLAUDE shade]
+      ap:   { name: 'LIGHT AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, /* 2026-12-03: no pierceSoft, Prop Armour (CONFIG.propArmour) */ tracer: 0x60ff70, tracerWidth: 1.5,   // green tracer [CLAUDE shade]
               colour: 0x3f8a3a,    // item model paint (band on looks A / B) [CLAUDE placeholder, matches the tracer]
               caseCol: 0x1c1c1c, tipCol: 0x3f8a3a }, // clip look C (Laurent 2026-11-16): black cases, green tips [CLAUDE shades]
       // 2026-11-17 (Laurent): x0.75 damage; a hit freezes the target in place (no moving, no attacking) for stun s
@@ -2364,7 +2394,7 @@ var CONFIG = {
     heavy: {
       '':   { name: 'HEAVY ROUNDS', rarity: 'common' },
       // Same numbers as Light AP (pen +1, soft surfaces); its own look: grey steel case, black tip, violet band and tracer [CLAUDE shades]
-      ap:   { name: 'HEAVY AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, pierceSoft: 3, tracer: 0xb070ff, tracerWidth: 1.8, // violet tracer
+      ap:   { name: 'HEAVY AP ROUNDS', short: 'AP', rarity: 'rare', penAdd: 1, /* 2026-12-03: no pierceSoft, Prop Armour */ tracer: 0xb070ff, tracerWidth: 1.8, // violet tracer
               colour: 0x7a4ac8,    // violet band (item model looks A / B)
               caseCol: 0x7c8086, tipCol: 0x141414 }, // clip look C: grey steel cases, black tips
       frag: { name: 'FRAG ROUNDS', short: 'FRAG', rarity: 'uncommon', damage: 1.2, recoil: 1.2, burst: { count: 2.2, speed: 1.5, size: 1.6 }, // bigger hits [CLAUDE sizes]

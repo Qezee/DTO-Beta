@@ -579,6 +579,7 @@ var World = (function () {
     }
     function coverProp(p) { return (CONFIG.propModels.coverTypes || []).indexOf(p.type) >= 0 || p.label === 'cover'; } // 2026-11-19: a prop made for cover
     function softProp(p) { return (CONFIG.propModels.softTypes || []).indexOf(p.type) >= 0; }
+    function propArmour(t, cont) { return typeof CombatRules !== 'undefined' && CombatRules.propArmourOf ? CombatRules.propArmourOf(t, cont) : 0; } // 2026-12-03: Prop Armour
     function facingYaw(p) { return typeof p.yaw === 'number' ? p.yaw : ({ s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 })[p.facing || 's'] || 0; }
     byRoom(level.props).forEach(function (p) {
       var b0 = p.base || 0; // 2026-11-18: standing on a sunk room's floor
@@ -613,7 +614,8 @@ var World = (function () {
           if (q.stepUp) sb.stepUp = q.stepUp; // S5 (2026-11-18): the shuttle's ramp, walked up like the map's ramps
           if (q.part) sb.part = q.part; // 2026-11-28: a shuttle piece (PropRules.shuttleSolids), for Pirates' obstacle list (pirates.js env.obst)
           if (q.aiFree) { sb.aiStepUp = q.aiStepUp; sb.aiFree = true; } // ...and by Pirates (PropRules.aiGround)
-          if (softProp(p)) sb.soft = true;   // 2026-11-21: AP Rounds pass through it (CONFIG.propModels.softTypes)
+          if (softProp(p)) sb.soft = true;   // 2026-11-21: Ionized Charges pass through it (CONFIG.propModels.softTypes)
+          sb.armour = propArmour(p.type, false); sb.armourKey = 'p:' + (p.id || (p.type + '@' + p.x + ',' + p.z)); // 2026-12-03: Prop Armour (one roll per prop)
           if (CONFIG.fuelSpill && (CONFIG.fuelSpill.types || []).indexOf(p.type) >= 0) sb.fuelCan = { id: p.id || (p.type + '@' + p.x + ',' + p.z), x: p.x, z: p.z, base: b0 }; // 2026-11-23 (R1361): it spills when shot (fuel-spill.js)
           if (coverProp(p)) sb.cover = true; // 2026-11-19: made for cover (Pirates prefer it)
           if (q.noOver) sb.noOver = true;    // 2026-11-19: glass above it (the checkpoint barrier): Pirates step out, never fire over
@@ -629,7 +631,7 @@ var World = (function () {
       if (p.type === 'crate') addBox(group, p.w + 0.02, 0.1, p.d + 0.02, p.x, b0 + p.h * 0.5, p.z, mm.trim);
       if (p.type === 'shelf') { addBox(group, p.w + 0.02, 0.06, p.d + 0.02, p.x, b0 + 0.8, p.z, mm.trim); addBox(group, p.w + 0.02, 0.06, p.d + 0.02, p.x, b0 + 1.6, p.z, mm.trim); }
       if (p.type === 'console') propRoots.push(addBox(group, p.w * 0.8, 0.05, p.d * 0.6, p.x, b0 + p.h + 0.03, p.z, mm.lampCorridor));
-      solids.push({ minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2, top: b0 + p.h, base: b0, mat: p.type === 'crate' ? 'crate' : 'metal', cover: coverProp(p) || undefined, soft: softProp(p) || undefined }); // mat: R83 melee impact sound; cover: the grey 'cover' placeholder (2026-11-19)
+      solids.push({ minX: p.x - p.w / 2, maxX: p.x + p.w / 2, minZ: p.z - p.d / 2, maxZ: p.z + p.d / 2, top: b0 + p.h, base: b0, mat: p.type === 'crate' ? 'crate' : 'metal', cover: coverProp(p) || undefined, soft: softProp(p) || undefined, armour: propArmour(p.type, false) }); // armour 2026-12-03: Prop Armour // mat: R83 melee impact sound; cover: the grey 'cover' placeholder (2026-11-19)
     });
 
     // BluuPrints walls standing inside a room, and lintels over doorways in them (2026-11-16): boxes centred on the line
@@ -840,14 +842,15 @@ var World = (function () {
       var ct = CONFIG.loot.containers[c.type || 'locker'] || {};
       if (ct.floor) return; // Free loot: an item on the floor, nothing to walk into
       var cb = c.base || 0; // 2026-11-18: on a sunk room's floor
-      if (ct.rack) { solids.push({ minX: c.x - c.w / 2, maxX: c.x + c.w / 2, minZ: c.z - c.d / 2, maxZ: c.z + c.d / 2, top: cb + c.h, base: cb, mat: 'metal' }); return; } // the weapon rack draws itself (loot.js)
+      var cArm = propArmour(c.type || 'locker', true); // 2026-12-03: Prop Armour
+      if (ct.rack) { solids.push({ minX: c.x - c.w / 2, maxX: c.x + c.w / 2, minZ: c.z - c.d / 2, maxZ: c.z + c.d / 2, top: cb + c.h, base: cb, mat: 'metal', armour: cArm }); return; } // the weapon rack draws itself (loot.js)
       if (ct.wall) return; // F1: a wall cabinet or first aid box hangs on the wall face and blocks nothing
       if (c.type === 'desk') fillTops(c, boxTops(c, 'desk'), new THREE.Vector3(c.x, cb, c.z), facingYaw(c)); // F1: Contents on the Office desk's top
       if (!(typeof ContainerLook !== 'undefined' ? ContainerLook.lookFor(c.type || 'locker') : ct.look)) { // types with a model draw themselves (loot.js, models/container-look.js)
         addBox(group, c.w, c.h, c.d, c.x, cb + c.h / 2, c.z, mm.container);
         addBox(group, c.w + 0.04, 0.08, c.d + 0.04, c.x, cb + c.h - 0.1, c.z, c.big ? mm.lampAirlock : mm.trim);
       }
-      solids.push({ minX: c.x - c.w / 2, maxX: c.x + c.w / 2, minZ: c.z - c.d / 2, maxZ: c.z + c.d / 2, top: cb + c.h, base: cb, mat: 'metal' });
+      solids.push({ minX: c.x - c.w / 2, maxX: c.x + c.w / 2, minZ: c.z - c.d / 2, maxZ: c.z + c.d / 2, top: cb + c.h, base: cb, mat: 'metal', armour: cArm });
     });
 
     // Lamps for the textured look (Rounds 30 and 32): fixture boxes plus a glowing face each; Look owns the real lights
@@ -915,7 +918,7 @@ var World = (function () {
     // Boxes that stop bullets: every solid (floor to its top) plus the lintels
     // 2026-11-23 (Laurent: gun stuck in low ready on the Crew Quarters stairs): from the floor under it, so a solid in a sunk room starts
     // at the sunk floor; from 0 its box was upside down (0 to -3 m) and filled the stairwell and the room above its props for shots and the gun
-    var shotBoxes = solids.filter(function (b) { return !b.rail && !b.hole; }).map(function (b) { return { minX: b.minX, maxX: b.maxX, minY: Math.min(LevelGraph.floorAt(level, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2), b.top), maxY: b.top, minZ: b.minZ, maxZ: b.maxZ, mat: b.mat, soft: b.soft, fuelCan: b.fuelCan }; }).concat(lintels); // 2026-11-20: !hole: a sunk room's floor marker has no top; as a shot box it stopped some sloped shots and sight lines at 0 m
+    var shotBoxes = solids.filter(function (b) { return !b.rail && !b.hole; }).map(function (b) { return { minX: b.minX, maxX: b.maxX, minY: Math.min(LevelGraph.floorAt(level, (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2), b.top), maxY: b.top, minZ: b.minZ, maxZ: b.maxZ, mat: b.mat, soft: b.soft, fuelCan: b.fuelCan, armour: b.armour, armourKey: b.armourKey }; }).concat(lintels); // 2026-11-20: !hole: a sunk room's floor marker has no top; as a shot box it stopped some sloped shots and sight lines at 0 m
     // 2026-11-28 (Laurent: no going through the wall over a doorway): the lintels as boxes the player walks against, hanging from
     // its underside (the doorway's top) to the wall's top. It stops you only once your feet are CONFIG.player.lintelReach m under its
     // underside or higher (feetFrom, PropRules.blocks): climbed up beside the door, never on an ordinary jump through it.

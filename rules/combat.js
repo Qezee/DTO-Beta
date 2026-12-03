@@ -376,14 +376,39 @@ var CombatRules = (function () {
     return out.sort(function (a, b) { return a.dist - b.dist; });
   }
 
-  // 2026-11-21 (Laurent): AP rounds go through soft surfaces (a box with soft: true: crates, drawers, trash, the tipped table).
-  // Like cast, but a soft box hit is skipped (up to maxPierce of them) and the ray goes on; what is behind it is hit
-  // normally (wall, another box, a target). maxPierce 0 / missing = plain cast. Returns the cast result plus pierced: the soft boxes passed.
-  function castSoft(o, d, maxDist, boxes, targets, extraRadius, maxPierce) {
-    var left = boxes, pierced = [], h = cast(o, d, maxDist, left, targets, extraRadius);
-    while (maxPierce > 0 && h.box && h.box.soft && !h.target && pierced.length < maxPierce) {
+  // 2026-12-03 (Laurent): Prop Armour (CONFIG.propArmour). A prop's or container's score by its type (container: a loot container id).
+  function propArmourOf(type, container, PA) {
+    PA = PA || (typeof CONFIG !== 'undefined' && CONFIG.propArmour); if (!PA) return 0;
+    var L = container ? PA.containers : PA.props;
+    for (var k in L) if (L[k].indexOf(type) >= 0) return +k;
+    return container ? 0 : PA.otherProps || 0;
+  }
+  // The chance a bullet of Penetration pen goes through a box of Prop Armour armour: equal 33%, above 66%, below or 4+ never
+  function propPassChance(pen, armour, PA) {
+    PA = PA || (typeof CONFIG !== 'undefined' && CONFIG.propArmour) || {};
+    if (!armour || armour >= (PA.never || 4) || pen < armour) return 0;
+    return pen === armour ? PA.equal : PA.above;
+  }
+  // pa = { pen, rand } (a bullet): rolls once per prop (boxes of one prop share armourKey) and says if it goes through
+  function propRoll(pa, b) {
+    if (!pa || !b.armour) return false;
+    var key = b.armourKey || b, seen = pa.rolled || (pa.rolled = []);
+    for (var i = 0; i < seen.length; i++) if (seen[i].k === key) return seen[i].v;
+    var v = (pa.rand || Math.random)() < propPassChance(pa.pen, b.armour, pa.PA);
+    seen.push({ k: key, v: v });
+    return v;
+  }
+
+  // 2026-11-21 (Laurent): AP rounds go through soft surfaces (a box with soft: true). Since 2026-12-03 only Ionized Charges keep that
+  // sure pass (maxPierce); every bullet (pa = { pen, rand }) also rolls Prop Armour at each box with armour. A box passed is skipped and
+  // the ray goes on; what is behind it is hit normally (wall, another box, a target). Returns the cast result plus pierced: the boxes passed.
+  function castSoft(o, d, maxDist, boxes, targets, extraRadius, maxPierce, pa) {
+    var left = boxes, pierced = [], ns = 0, h = cast(o, d, maxDist, left, targets, extraRadius);
+    while (h.box && !h.target && pierced.length < 16) {
+      if (h.box.soft && ns < (maxPierce || 0)) ns++;
+      else if (!propRoll(pa, h.box)) break;
       pierced.push(h.box);
-      left = left.filter(function (b) { return b !== h.box; });
+      var hb = h.box; left = left.filter(function (b) { return b !== hb; });
       h = cast(o, d, maxDist, left, targets, extraRadius);
     }
     h.pierced = pierced;
@@ -393,7 +418,7 @@ var CombatRules = (function () {
   // 2026-11-21 (Laurent, R1086, R1087): Quantum Charges go through walls. Hard boxes (walls, doors, metal props) are passed, at most
   // maxWalls of them; soft boxes pass free, at most maxSoft (missing = no limit). The next box over a limit stops the ray. maxWalls missing = no limit.
   // Returns the cast result plus pierced: the boxes it went through, nearest first.
-  function castThrough(o, d, maxDist, boxes, targets, extraRadius, maxWalls, maxSoft) {
+  function castThrough(o, d, maxDist, boxes, targets, extraRadius, maxWalls, maxSoft, pa) { // pa (2026-12-03): a box over the caps still rolls its Prop Armour
     var hw = maxWalls === undefined ? Infinity : maxWalls, hs = maxSoft === undefined ? Infinity : maxSoft;
     var hits = [];
     boxes.forEach(function (b) { var t = rayBox(o, d, b); if (t >= 0 && t < maxDist) hits.push({ b: b, t: t }); });
@@ -401,7 +426,7 @@ var CombatRules = (function () {
     var nw = 0, ns = 0, stop = null, pierced = [];
     for (var i = 0; i < hits.length; i++) {
       var soft = !!hits[i].b.soft;
-      if (soft ? ns >= hs : nw >= hw) { stop = hits[i]; break; }
+      if (soft ? ns >= hs : nw >= hw) { if (propRoll(pa, hits[i].b)) { pierced.push(hits[i]); continue; } stop = hits[i]; break; }
       if (soft) ns++; else nw++;
       pierced.push(hits[i]);
     }
@@ -479,7 +504,7 @@ var CombatRules = (function () {
 
   return {
     weaponDef: weaponDef, spreadDir: spreadDir, castAll: castAll, centre: centre, chainTargets: chainTargets, coneTargets: coneTargets,
-    castSoft: castSoft, castThrough: castThrough, createWeapon: createWeapon, fire: fire, startReload: startReload, sprintCancel: sprintCancel, step: step, addAmmo: addAmmo,
+    castSoft: castSoft, castThrough: castThrough, propArmourOf: propArmourOf, propPassChance: propPassChance, createWeapon: createWeapon, fire: fire, startReload: startReload, sprintCancel: sprintCancel, step: step, addAmmo: addAmmo,
     falloff: falloff, gunDamage: gunDamage, meleeDamage: meleeDamage, contactDamage: contactDamage,
     reloadDuration: reloadDuration, toggleSelect: toggleSelect, selectOf: selectOf, selectModes: selectModes, fireInterval: interval, penetration: penetration, armourLevel: armourLevel, armoured: armoured, armourTier: armourTier, ignoresArmour: ignoresArmour, sweepHits: sweepHits, smashHits: smashHits, wrapAngle: wrapAngle,
     raySphere: raySphere, rayBox: rayBox, cast: cast,

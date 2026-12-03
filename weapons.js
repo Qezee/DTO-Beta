@@ -827,6 +827,15 @@ var Weapons = (function () {
     return best;
   }
   // 2026-11-23 (R1361): a shot that hits a box tagged fuelCan, or an AP round passing through one, tells the game (FuelSpill)
+  // 2026-12-03 (Laurent): Prop Armour. A bullet's roll state (CombatRules.castSoft / castThrough): its Penetration, a fresh roll per prop
+  function bullet(cfg) { return { pen: CombatRules.penetration(cfg, CONFIG.penetration), rand: Math.random }; }
+  // A puff where a shot went through each prop it passed (at most 6) [CLAUDE]
+  function passPuffs(o, d, h, cfg, ctx) {
+    if (!h.pierced || !h.pierced.length || typeof BulletFX === 'undefined') return;
+    h.pierced.slice(0, 6).forEach(function (sb) {
+      var tp = CombatRules.rayBox(o, d, sb), q = { x: o.x + d.x * tp, y: o.y + d.y * tp, z: o.z + d.z * tp }; if (tp >= 0 && tp < h.dist) BulletFX.impact({ x: q.x, y: q.y, z: q.z, kind: 'surface', mat: sb.mat || 'crate', n: boxNormal(sb, q), d: d, family: cfg.family, floor: ctx.feetY || 0, by: 'player', quiet: true, tint: cfg.plasmaFx });
+    });
+  }
   function struck(ctx, h) {
     if (!ctx.onStruck || !h) return;
     if (h.box && h.box.fuelCan && !h.target) ctx.onStruck(h.box);
@@ -1168,9 +1177,10 @@ var Weapons = (function () {
       var tally = [], np = cfg.shotCost > 1 ? Math.round(cfg.pellets * (s.state.lastCost || cfg.shotCost) / cfg.shotCost) : cfg.pellets; // one shell left: half the pellets
       for (var i = 0; i < np; i++) {
         var pd = CombatRules.spreadDir(ctx.dir, spread, Math.random(), Math.random(), cfg.spreadFlat);
-        var ph = CombatRules.cast(o, pd, cfg.range, ctx.boxes, ctx.targets, 0), pp = point(pd, ph.dist);
+        var ph = CombatRules.castSoft(o, pd, cfg.range, ctx.boxes, ctx.targets, 0, 0, bullet(cfg)), pp = point(pd, ph.dist); // 2026-12-03: each pellet rolls Prop Armour
         struck(ctx, ph);
         glassHit(pd, ph.dist);
+        passPuffs(o, pd, ph, cfg, ctx);
         if (cfg.spitFire) spitFire(ctx, cfg, pd, ph);
         if (fx) fxShot(cfg, ctx, from, pd, ph, np > 1 && !cfg.twin); else tracer(o, pp.x, pp.y, pp.z, 0xffe6b0, 0.04); // a Slug draws as a full round; the Raptor's two bullets too (2026-11-29, cfg.twin)
         if (ph.target) {
@@ -1191,7 +1201,7 @@ var Weapons = (function () {
 
     if (charged) { // Coil Rifle charged shot: pierces every Astropod in line
       // Quantum (R1086, R1087): the charged shot goes through up to 2 walls too; stopAt: the box that stops it (or nothing, full range)
-      var stopAt = cfg.pierceAll ? CombatRules.castThrough(o, d, cfg.range, ctx.boxes, [], 0, cfg.pierceWalls, cfg.pierceSoft) : CombatRules.cast(o, d, cfg.range, ctx.boxes, [], 0);
+      var stopAt = cfg.pierceAll ? CombatRules.castThrough(o, d, cfg.range, ctx.boxes, [], 0, cfg.pierceWalls, cfg.pierceSoft, bullet(cfg)) : CombatRules.castSoft(o, d, cfg.range, ctx.boxes, [], 0, 0, bullet(cfg)); // 2026-12-03: Prop Armour
       var wallD = stopAt.dist, end = point(d, wallD);
       struck(ctx, stopAt);
       var all = CombatRules.castAll(o, d, wallD, [], ctx.targets);
@@ -1217,13 +1227,12 @@ var Weapons = (function () {
       flameFloor(ctx, d, cfg);
       return;
     }
-    var h = cfg.pierceAll ? CombatRules.castThrough(o, d, cfg.range, ctx.boxes, ctx.targets, 0, cfg.pierceWalls, cfg.pierceSoft) // Quantum (R1086, R1087): through up to 2 walls
-      : CombatRules.castSoft(o, d, cfg.range, ctx.boxes, ctx.targets, 0, cfg.pierceSoft || 0), hp = point(d, h.dist); // AP, Ionized: soft boxes are passed through
+    var ba = mode === 'flare' ? null : bullet(cfg); // 2026-12-03: Prop Armour rolls (a flare is not a bullet)
+    var h = cfg.pierceAll ? CombatRules.castThrough(o, d, cfg.range, ctx.boxes, ctx.targets, 0, cfg.pierceWalls, cfg.pierceSoft, ba) // Quantum (R1086, R1087): through up to 2 walls
+      : CombatRules.castSoft(o, d, cfg.range, ctx.boxes, ctx.targets, 0, cfg.pierceSoft || 0, ba), hp = point(d, h.dist); // Ionized: soft boxes passed; every bullet: Prop Armour
     struck(ctx, h);
-    if (h.pierced && h.pierced.length > 6) h.pierced = h.pierced.slice(0, 6); // puffs: at most 6 per shot [CLAUDE]
     glassHit(d, h.dist);
-    if (h.pierced && h.pierced.length && typeof BulletFX !== 'undefined') h.pierced.forEach(function (sb) { // a puff where it went through each soft box
-      var tp = CombatRules.rayBox(o, d, sb); if (tp >= 0 && tp < h.dist) BulletFX.impact({ x: o.x + d.x * tp, y: o.y + d.y * tp, z: o.z + d.z * tp, kind: 'surface', mat: sb.mat || 'crate', n: boxNormal(sb, point(d, tp)), d: d, family: cfg.family, floor: ctx.feetY || 0, by: 'player', quiet: true, tint: cfg.plasmaFx }); });
+    passPuffs(o, d, h, cfg, ctx);
     // Arc Pistol (2026-11-12): a shot that lands in a puddle before anything else shocks the whole puddle
     var shockPuddle = null;
     if (cfg.waterShock && ctx.waterHere) shockPuddle = ctx.waterHere(o); // 2026-11-29 (R2017): fired under the water, the shock is in that water whatever it hits
